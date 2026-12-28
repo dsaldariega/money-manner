@@ -1,8 +1,10 @@
-# BudgetNest
+# MoneyManner
 
-**BudgetNest** is a local-first personal finance workspace for organizing accounts, tracking cash flow, planning budgets, and monitoring savings and recurring commitments.
+**MoneyManner** (formerly BudgetNest) is a simple personal finance manager for organizing accounts, income, expenses, loans, savings, budgets, and financial commitments.
 
-The web app is built with **Next.js, React, TypeScript, Material UI, and IndexedDB (Dexie)**. Financial records are stored in the browser on the device where you use the app. A BudgetNest account or hosted financial-data backend is not required for normal use.
+*Manage money your way.*
+
+The web app is built with **Next.js, React, TypeScript, Material UI, and IndexedDB (Dexie)**. Financial records are stored in the browser on the device where you use the app. A MoneyManner account or hosted financial-data backend is not required for normal use.
 
 ## Features
 
@@ -22,16 +24,16 @@ The web app is built with **Next.js, React, TypeScript, Material UI, and Indexed
 ## Data storage and privacy
 
 - The browser's **IndexedDB** database is the source of truth for web financial records.
-- Normal app workflows do not require an Express API, Supabase project, BudgetNest-hosted financial database, or mandatory user account.
+- Normal app workflows do not require an Express API, Supabase project, MoneyManner-hosted financial database, or mandatory user account.
 - Data is local to the browser profile and device. Clearing browser site data, losing the browser profile, or losing the device can remove records.
-- BudgetNest does not connect to banks or e-wallets, fetch balances automatically, or initiate payments.
+- MoneyManner does not connect to banks or e-wallets, fetch balances automatically, or initiate payments.
 - Keep regular backups in a private, secure location.
 
 ### Backups and Google Drive
 
-BudgetNest supports portable, versioned JSON backups and a separate CSV workflow for transaction portability.
+MoneyManner supports portable, versioned JSON backups and a separate CSV workflow for transaction portability.
 
-Optional Google Drive backup is **user-initiated** and stores dated backup files in a normal, user-visible BudgetNest folder in the user's Google Drive. It is a backup destination—not a live database or synchronization service.
+Optional Google Drive backup is **user-initiated** and stores dated backup files in a normal, user-visible `BudgetNest` folder in the user's Google Drive. It is a backup destination—not a live database or synchronization service.
 
 Important limitations:
 
@@ -40,6 +42,12 @@ Important limitations:
 - Drive restore validates and previews the selected backup and currently requires an empty local web workspace.
 - Disconnecting Google Drive does not delete local browser data.
 - Mobile SQLite backup/restore parity is not implied by the web Drive workflow.
+
+### Rebrand and data compatibility
+
+The public brand and repository name changed to MoneyManner. Existing database identifiers, backup formats (`budgetnest.sync-snapshot`), browser preference keys, and Google Drive folder and filename conventions remain unchanged for compatibility. A new browser origin has separate IndexedDB storage: export a backup from the old origin and restore it on the new origin only after the migration workflow has been validated. Do not delete or redirect the old origin before users can access their existing data.
+
+The Tailwind CSS migration, backup hardening, analytics, and production domain cutover are separate planned phases. The current development branch still uses Material UI.
 
 ## Tech stack
 
@@ -59,8 +67,8 @@ Important limitations:
 ### Install and run
 
 ```bash
-git clone https://github.com/dsaldariega/budgetnest-web.git
-cd budgetnest-web
+git clone https://github.com/dsaldariega/money-manner.git
+cd money-manner
 npm ci
 npm run dev
 ```
@@ -128,4 +136,4 @@ Other important files:
 
 ## Important note
 
-BudgetNest is a personal finance tracking tool, not a bank or financial institution. It does not provide financial, tax, or investment advice. Verify important records independently and never store banking passwords, card PINs, or other banking credentials in the app.
+MoneyManner is a personal finance tracking tool, not a bank or financial institution. It does not provide financial, tax, or investment advice. Verify important records independently and never store banking passwords, card PINs, or other banking credentials in the app.

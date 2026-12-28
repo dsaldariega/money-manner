@@ -25,7 +25,7 @@ const features = [
 const faqs = [
   {
     question: "Do I need to create an account for every bank or e-wallet?",
-    answer: "Create one BudgetNest account for each place where you keep or manage money. You can name each one yourself, choose its type and currency, and enter its starting balance. BudgetNest does not connect to or fetch balances from your bank automatically.",
+    answer: "Create one MoneyManner account for each place where you keep or manage money. You can name each one yourself, choose its type and currency, and enter its starting balance. MoneyManner does not connect to or fetch balances from your bank automatically.",
   },
   {
     question: "How are account balances calculated?",
@@ -33,11 +33,11 @@ const faqs = [
   },
   {
     question: "Can I use more than one currency?",
-    answer: "Yes. Each account has its own currency. BudgetNest keeps totals in different currencies separate instead of adding unlike currencies together. Choose a single currency in the dashboard when you want a directly comparable view.",
+    answer: "Yes. Each account has its own currency. MoneyManner keeps totals in different currencies separate instead of adding unlike currencies together. Choose a single currency in the dashboard when you want a directly comparable view.",
   },
   {
     question: "How does budget tracking work?",
-    answer: "A budget is linked to one account and one expense category. BudgetNest compares eligible expense transactions from that same account and category with the budget's current period. Transfers and transactions from other accounts are not included.",
+    answer: "A budget is linked to one account and one expense category. MoneyManner compares eligible expense transactions from that same account and category with the budget's current period. Transfers and transactions from other accounts are not included.",
   },
   {
     question: "Do savings goals, loan repayments, or subscription payments change my account balance?",
@@ -45,7 +45,7 @@ const faqs = [
   },
   {
     question: "Can I import transactions from Excel?",
-    answer: "Save your spreadsheet as CSV using the BudgetNest template, then import it from Settings. Imports support income and expense rows, require an active matching account, and skip duplicate rows. Transfers should be created in BudgetNest so both sides stay linked.",
+    answer: "Save your spreadsheet as CSV using the MoneyManner template, then import it from Transactions. Imports support income and expense rows, require an active matching account, and skip duplicate rows. Transfers should be created in MoneyManner so both sides stay linked.",
   },
   {
     question: "How do I back up my information?",
@@ -53,14 +53,14 @@ const faqs = [
   },
   {
     question: "Where is my financial data stored?",
-    answer: "BudgetNest stores your records in this browser using IndexedDB. There is no BudgetNest account, Express API, or Supabase service required for normal use. Your browser profile and device are important: clearing site data or losing the device can remove local records, so export backups regularly.",
+    answer: "MoneyManner stores your records in this browser using IndexedDB. There is no MoneyManner account, Express API, or Supabase service required for normal use. Your browser profile and device are important: clearing site data or losing the device can remove local records, so export backups regularly.",
   },
   {
     question: "How do I make a backup?",
     answer: "Open Settings and choose Export complete backup to download a versioned JSON snapshot of your supported financial records. You can also export or import transaction CSV files. Store backup files somewhere private and secure.",
   },
   {
-    question: "Does BudgetNest sync my data online?",
+    question: "Does MoneyManner sync my data online?",
     answer: "No. Ordinary use is local to this browser. Optional Google Drive backup is separate and is not required for the app to work. Review the backup settings and permissions before connecting an external account.",
   },
 ];
@@ -80,10 +80,10 @@ export default function AboutPage() {
         <Stack spacing={2} sx={{ position: "relative", maxWidth: 720 }}>
           <Stack direction="row" spacing={1} alignItems="center" sx={{ alignSelf: "flex-start", px: 1.5, py: 0.8, borderRadius: 99, color: "#fff", bgcolor: "rgba(255,255,255,.15)", fontWeight: 700, fontSize: 13 }}><AutoAwesomeOutlined sx={{ fontSize: 18 }} /><Typography component="span" variant="body2" fontWeight={700}>A little more clarity, every day</Typography></Stack>
           <Typography variant="h3" fontWeight={850} letterSpacing={-1.5} sx={{ fontSize: { xs: 34, md: 48 }, lineHeight: 1.08 }}>
-            Your money, with a little more clarity.
+            Manage money your way.
           </Typography>
           <Typography sx={{ color: "rgba(255,255,255,.88)", fontSize: { xs: 15, md: 17 }, lineHeight: 1.8, maxWidth: 650 }}>
-            BudgetNest is a personal finance workspace designed to make everyday money decisions feel more manageable. Bring your accounts, spending, budgets, savings goals, and recurring commitments into one clear picture.
+            MoneyManner (formerly BudgetNest) is a simple personal finance manager. Bring your accounts, income, expenses, loans, savings goals, budgets, and recurring commitments into one clear picture.
           </Typography>
         </Stack>
       </Paper>
@@ -94,12 +94,12 @@ export default function AboutPage() {
           <Typography variant="h5" fontWeight={800} letterSpacing={-0.5}>A home for your financial picture</Typography>
         </Stack>
         <Typography color="text.secondary" sx={{ maxWidth: 780, lineHeight: 1.8 }}>
-          Money management is not just about recording every peso. It is about understanding where money comes from, where it goes, and what you want it to do next. BudgetNest brings those pieces together while keeping the details organized around the accounts you create.
+          Money management is not just about recording every peso. It is about understanding where money comes from, where it goes, and what you want it to do next. MoneyManner brings those pieces together while keeping the details organized around the accounts you create.
         </Typography>
       </Box>
 
       <Box>
-        <Typography variant="h5" fontWeight={800} letterSpacing={-0.5} sx={{ mb: 2 }}>What you can do with BudgetNest</Typography>
+        <Typography variant="h5" fontWeight={800} letterSpacing={-0.5} sx={{ mb: 2 }}>What you can do with MoneyManner</Typography>
         <Grid container spacing={2}>
           {features.map((feature) => (
             <Grid key={feature.title} size={{ xs: 12, sm: 6, lg: 3 }}>
@@ -159,14 +159,14 @@ export default function AboutPage() {
         <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ xs: "flex-start", sm: "center" }} justifyContent="space-between" spacing={2}>
           <Box>
             <Typography fontWeight={800}>Want to know how your information is handled?</Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>Read the full BudgetNest privacy policy, including the data we store and the controls available to you.</Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>Read the full MoneyManner privacy policy, including the data we store and the controls available to you.</Typography>
           </Box>
           <Button href="/privacy" variant="outlined" sx={{ flexShrink: 0 }}>Read privacy policy</Button>
         </Stack>
       </Paper>
 
       <Typography variant="caption" color="text.disabled" textAlign="center">
-        BudgetNest · Personal finance, made a little clearer.
+        MoneyManner · Manage money your way.
       </Typography>
     </Stack>
   );

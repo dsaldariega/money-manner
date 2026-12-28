@@ -9,8 +9,8 @@ const sections = [
     icon: <StorageRounded />,
     title: "Local storage",
     paragraphs: [
-      "BudgetNest stores financial records in IndexedDB in the browser profile where you use the app. Normal use does not require a BudgetNest account, Express API, Supabase database, or hosted financial-data service.",
-      "People with access to your unlocked device and browser profile may be able to access the local app data. Use your device's security controls and avoid using BudgetNest on a shared or public browser profile.",
+      "MoneyManner stores financial records in IndexedDB in the browser profile where you use the app. Normal use does not require a MoneyManner account, Express API, Supabase database, or hosted financial-data service.",
+      "People with access to your unlocked device and browser profile may be able to access the local app data. Use your device's security controls and avoid using MoneyManner on a shared or public browser profile.",
       "Clearing browser site data, removing the browser profile, or losing the device may permanently remove local records. Export backups regularly and keep them somewhere private."
     ],
   },
@@ -19,15 +19,15 @@ const sections = [
     title: "Information you enter",
     paragraphs: [
       "You may enter account names, balances, income, expenses, transfers, budgets, savings goals, loans, repayments, subscriptions, schedules, and activity history. These records are used by the app to calculate and display your financial workspace.",
-      "BudgetNest does not connect to your bank or e-wallet, fetch balances from financial institutions, initiate payments, or ask for bank passwords, card PINs, or banking credentials. Do not put secrets in descriptions or notes.",
-      "The web application may load its static application assets from its hosting provider. This is separate from storing your financial records in a BudgetNest backend."
+      "MoneyManner does not connect to your bank or e-wallet, fetch balances from financial institutions, initiate payments, or ask for bank passwords, card PINs, or banking credentials. Do not put secrets in descriptions or notes.",
+      "The web application may load its static application assets from its hosting provider. This is separate from storing your financial records in a MoneyManner backend."
     ],
   },
   {
     icon: <BackupOutlined />,
     title: "Backups and external services",
     paragraphs: [
-      "You can export a complete versioned JSON backup and transaction CSV files from Settings. Exported files may contain sensitive financial information; protect them and delete copies you no longer need.",
+      "You can export a complete versioned JSON backup and transaction CSV files from Transactions. Exported files may contain sensitive financial information; protect them and delete copies you no longer need.",
       "Optional Google Drive backup is an external feature and is not needed for normal local use. If you connect it, Google handles its own account, authorization, and data policies. Review the permissions and backup status before use.",
       "A backup file stored outside this browser is governed by the security and retention controls of the location where you choose to keep it."
     ],
@@ -37,7 +37,7 @@ const sections = [
     title: "Retention and deletion",
     paragraphs: [
       "Your local records remain in the browser profile until you delete them through available app controls or clear the browser's site data. Browser and device backups may retain separate copies.",
-      "BudgetNest does not maintain a central user account or hosted financial-record database for ordinary app use. Removing the app from a device does not necessarily remove exported backup files or copies held by your browser or operating-system backup tools."
+      "MoneyManner does not maintain a central user account or hosted financial-record database for ordinary app use. Removing the app from a device does not necessarily remove exported backup files or copies held by your browser or operating-system backup tools."
     ],
   },
 ];
@@ -48,11 +48,11 @@ export default function PrivacyPage() {
       <Box>
         <Button href="/about" startIcon={<ArrowBackRounded />} color="inherit" sx={{ mb: 1 }}>Back to About & Help</Button>
         <Typography variant="h4" fontWeight={700} letterSpacing={-0.8}>Privacy policy</Typography>
-        <Typography color="text.secondary" sx={{ mt: 0.7 }}>How BudgetNest stores local records and how you can protect your data.</Typography>
+        <Typography color="text.secondary" sx={{ mt: 0.7 }}>How MoneyManner stores local records and how you can protect your data.</Typography>
       </Box>
       <Paper variant="outlined" sx={{ p: { xs: 2.5, md: 3 }, borderRadius: 1.5 }}>
         <Typography variant="body2" color="text.secondary" lineHeight={1.8}>
-          <strong>Last updated: December 2, 2026.</strong> This product notice describes the intended local-first behavior of BudgetNest. It is not legal advice.
+          <strong>Last updated: December 29, 2026.</strong> This product notice describes the local-first behavior of MoneyManner (formerly BudgetNest). The name change does not change how your financial records are stored. It is not legal advice.
         </Typography>
       </Paper>
       <Grid container spacing={2}>

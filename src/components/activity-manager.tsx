@@ -191,7 +191,7 @@ export function ActivityManager() {
             Activity Log
           </Typography>
           <Typography color="text.secondary" sx={{ mt: 0.7 }}>
-            A clear timeline of the changes you make across BudgetNest.
+            A clear timeline of the changes you make across MoneyManner.
           </Typography>
         </Box>
         <Button

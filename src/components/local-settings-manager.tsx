@@ -91,7 +91,7 @@ export function LocalSettingsManager() {
       const deviceId = typeof deviceSetting?.value === "string" && deviceSetting.value
         ? deviceSetting.value : crypto.randomUUID();
       const snapshot = await createCompleteWebCanonicalSnapshot(deviceId);
-      const filename = "budgetnest-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+      const filename = "moneymanner-backup-" + new Date().toISOString().slice(0, 10) + ".json";
       downloadBackup(filename, snapshot);
       setToast({ severity: "success", message: "Backup saved to this device successfully." });
     } catch (cause) {
@@ -117,7 +117,7 @@ export function LocalSettingsManager() {
     let safetyBackupCreated = false;
     try {
       if (file.size > 10 * 1024 * 1024) {
-        throw new Error("Choose a BudgetNest JSON backup smaller than 10 MB.");
+        throw new Error("Choose a MoneyManner or legacy BudgetNest JSON backup smaller than 10 MB.");
       }
       const parsed = JSON.parse(await file.text()) as unknown;
       validateCanonicalSnapshot(parsed);
@@ -133,7 +133,7 @@ export function LocalSettingsManager() {
         const deviceId = typeof deviceSetting?.value === "string" && deviceSetting.value
           ? deviceSetting.value : crypto.randomUUID();
         const safetySnapshot = await createCompleteWebCanonicalSnapshot(deviceId);
-        downloadBackup("budgetnest-before-restore-" + new Date().toISOString().slice(0, 10) + ".json", safetySnapshot);
+        downloadBackup("moneymanner-before-restore-" + new Date().toISOString().slice(0, 10) + ".json", safetySnapshot);
         safetyBackupCreated = true;
       }
 
@@ -146,7 +146,7 @@ export function LocalSettingsManager() {
           : "Backup restored successfully.",
       });
     } catch (cause) {
-      const message = cause instanceof Error ? cause.message : "Unable to import the BudgetNest backup.";
+      const message = cause instanceof Error ? cause.message : "Unable to import the MoneyManner backup.";
       setToast({ severity: "error", message });
     } finally {
       setImportingBackup(false);
@@ -160,7 +160,7 @@ export function LocalSettingsManager() {
       <Box className="budgetnest-page-header">
         <Typography variant="h4" fontWeight={700} letterSpacing={-0.8}>Settings</Typography>
         <Typography color="text.secondary" sx={{ mt: 0.7 }}>
-          Manage your preferences and keep your BudgetNest data portable.
+          Manage your preferences and keep your MoneyManner data portable.
         </Typography>
       </Box>
 
@@ -202,7 +202,7 @@ export function LocalSettingsManager() {
               <Typography variant="h6" fontWeight={700}>Appearance</Typography>
             </Stack>
             <Typography variant="body2" color="text.secondary">
-              Choose how BudgetNest looks on this device.
+              Choose how MoneyManner looks on this device.
             </Typography>
             <ToggleButtonGroup
               exclusive
@@ -252,7 +252,7 @@ export function LocalSettingsManager() {
               <Typography variant="h6" fontWeight={700}>Backup & Restore</Typography>
             </Stack>
             <Typography variant="body2" color="text.secondary" sx={{ mt: 0.7 }}>
-              Save a complete copy of your BudgetNest data or restore it on another device.
+              Save a complete copy of your MoneyManner data or restore it on another device.
               Choose your device or Google Drive as the backup location.
             </Typography>
           </Box>
@@ -291,7 +291,7 @@ export function LocalSettingsManager() {
                   </Button>
                 </Stack>
                 <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
-                  <Button fullWidth variant="text" color="inherit" startIcon={<FileDownloadRounded />} onClick={() => downloadBackup("budgetnest-import-template.json", {
+                  <Button fullWidth variant="text" color="inherit" startIcon={<FileDownloadRounded />} onClick={() => downloadBackup("moneymanner-import-template.json", {
                     format: "budgetnest.sync-snapshot", protocolVersion: 1, schemaVersion: 1,
                     exportedAt: new Date().toISOString(), deviceId: "replace-with-a-unique-device-id",
                     collections: { accounts: [], categories: [], recurring_rules: [], transactions: [], budgets: [], savings_goals: [], goal_contributions: [], subscriptions: [], subscription_payments: [], loans: [], loan_payments: [], activity_logs: [], app_settings: [] },
@@ -309,7 +309,7 @@ export function LocalSettingsManager() {
           </Stack>
 
           <Alert severity="warning">
-            JSON backups replace the complete workspace when restored. Before replacing existing data, BudgetNest automatically downloads a safety backup of the current workspace. Portable JSON backups are not encrypted, so store them securely.
+            JSON backups replace the complete workspace when restored. Before replacing existing data, MoneyManner automatically downloads a safety backup of the current workspace. Portable JSON backups are not encrypted, so store them securely.
           </Alert>
           <Typography variant="caption" color="text.secondary">
             {totalRecords.toLocaleString()} records currently stored on this device across {Object.keys(recordCounts).length} collections. Backups include supported accounts, transactions, budgets, goals, recurring schedules, subscriptions, loans, payments, activity history, and portable preferences.
@@ -327,11 +327,11 @@ export function LocalSettingsManager() {
         <DialogContent>
           <Typography color="text.secondary">
             {pendingBackupFile
-              ? `You selected “${pendingBackupFile.name}”. BudgetNest will validate this backup and replace the current workspace with its contents.`
+              ? `You selected “${pendingBackupFile.name}”. MoneyManner will validate this backup and replace the current workspace with its contents.`
               : ""}
           </Typography>
           <Alert severity="warning" sx={{ mt: 2 }}>
-            This will replace all current BudgetNest data, including accounts, transactions, budgets, goals, loans, subscriptions, and settings. If your workspace already has data, a safety JSON backup will be downloaded automatically before replacement.
+            This will replace all current MoneyManner data, including accounts, transactions, budgets, goals, loans, subscriptions, and settings. If your workspace already has data, a safety JSON backup will be downloaded automatically before replacement.
           </Alert>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2.5 }}>

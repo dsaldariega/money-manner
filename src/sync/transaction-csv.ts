@@ -91,7 +91,7 @@ export function parseTransactionsCsv(source: string): TransactionCsvParseResult 
   if (!records.length) return { rows: [], errors: ["The CSV file is empty."] };
   if (records[0].length !== TRANSACTION_CSV_HEADERS.length ||
       records[0].some((header, index) => header.trim() !== TRANSACTION_CSV_HEADERS[index])) {
-    return { rows: [], errors: ["This is not a BudgetNest transactions CSV file. Export transactions from BudgetNest and try again."] };
+    return { rows: [], errors: ["This is not a supported MoneyManner or BudgetNest transactions CSV file. Export transactions from MoneyManner and try again."] };
   }
 
   const rows: TransactionCsvRow[] = [];

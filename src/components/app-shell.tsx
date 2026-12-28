@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { buildNotifications } from "@/lib/notifications";
 import type { AppNotification } from "@/lib/notifications";
@@ -63,7 +62,8 @@ import { useTheme } from "@mui/material/styles";
 import { useThemeMode } from "@/components/theme-provider";
 import { revokeGoogleDriveSession } from "@/sync/google-drive-session";
 import { PageContentSkeleton } from "@/components/page-content-skeleton";
-import { BudgetNestMuiIcon } from "@/assets/web/react/BudgetNestMuiIcon";
+import { MoneyMannerIcon } from "@/assets/web/react/MoneyMannerIcon";
+import { BRAND_NAME, BRAND_TAGLINE } from "@/lib/brand";
 
 const drawerWidth = 252;
 const WELCOME_DISMISSED_EVENT = "budgetnest:welcome-dismissed";
@@ -286,14 +286,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           borderColor: "divider",
         }}
       >
-        <Image
-          src={require("@/assets/svg/budgetnest-logo-horizontal.svg").default}
-          alt="BudgetNest"
-          width={190}
-          height={48}
-          priority
-          style={{ width: isDesktop ? 190 : 160, height: "auto", flexShrink: 0, display: "block" }}
-        />
+        <Stack direction="row" alignItems="center" spacing={1} sx={{ minWidth: 0, flexShrink: 0 }}>
+          <Box sx={{ width: 36, height: 36, borderRadius: "10px", display: "grid", placeItems: "center", bgcolor: "#355C4A", color: "#FFFFFF", flexShrink: 0 }}>
+            <MoneyMannerIcon sx={{ fontSize: 28 }} aria-hidden="true" />
+          </Box>
+          <Typography component="span" fontWeight={800} sx={{ fontSize: { xs: 18, sm: 20 }, letterSpacing: "-0.65px", color: "text.primary", whiteSpace: "nowrap" }}>
+            {BRAND_NAME}
+          </Typography>
+        </Stack>
         {!isDesktop && <Box sx={{ flexGrow: 1, minWidth: 0 }} />}
         {!isDesktop && (
           <IconButton
@@ -751,21 +751,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {(() => {
               const slides = [
                 {
-                  eyebrow: "Welcome to BudgetNest",
-                  title: "A calmer place for your money.",
-                  description: "BudgetNest helps you keep your spending, budgets, and financial goals in one simple place.",
-                  icon: <BudgetNestMuiIcon sx={{ fontSize: 28 }} />,
+                  eyebrow: `Welcome to ${BRAND_NAME}`,
+                  title: BRAND_TAGLINE,
+                  description: "Manage your accounts, income, expenses, loans, savings, budgets, and financial commitments in one simple place.",
+                  icon: <MoneyMannerIcon sx={{ fontSize: 28 }} />,
                 },
                 {
                   eyebrow: "Take control of your finances",
                   title: "See where your money is going.",
-                  description: "Track everyday spending, set budgets, and keep an eye on your progress without making money management feel complicated.",
+                  description: "Track everyday money, manage repayments and commitments, and keep an eye on your progress without making finances feel complicated.",
                   icon: <AssessmentOutlined />,
                 },
                 {
                   eyebrow: "Your money, your device",
                   title: "Start with your local workspace.",
-                  description: "Your financial records are stored in this browser. No account or online service is required to use BudgetNest.",
+                  description: "Your financial records are stored in this browser. No account or online service is required to use MoneyManner.",
                   icon: <TrendingUpOutlined />,
                 },
               ];
@@ -973,7 +973,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             fontWeight: 650,
                           }}
                         >
-                          Continue to BudgetNest
+                          Continue to {BRAND_NAME}
                         </Button>
                       ) : (
                         <Stack
@@ -1227,7 +1227,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           }}
         >
           <Typography variant="caption" color="text.disabled">
-            BudgetNest · Your money, with a little more clarity.
+            {BRAND_NAME} · {BRAND_TAGLINE}
           </Typography>
         </Box>
       </Box>

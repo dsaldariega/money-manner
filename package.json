@@ -1,8 +1,8 @@
 {
-  "name": "budgetnest",
+  "name": "money-manner",
   "private": true,
   "version": "0.1.0",
-  "description": "BudgetNest local-first personal finance web application",
+  "description": "MoneyManner — simple personal finance management",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

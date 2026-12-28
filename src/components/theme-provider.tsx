@@ -107,13 +107,13 @@ export function ThemeProvider({
           main: dark ? "#A8C6AE" : "#355C4A",
           light: dark ? "#C6D9C9" : "#789B82",
           dark: dark ? "#789B82" : "#244536",
-          contrastText: "#FFFFFF",
+          contrastText: dark ? "#15221B" : "#FFFFFF",
         },
         secondary: {
           main: dark ? "#9BB9A0" : "#789B82",
           light: "#DCE8DC",
           dark: "#526E85",
-          contrastText: "#FFFFFF",
+          contrastText: "#15221B",
         },
         success: {
           main: dark ? "#789B82" : "#355C4A",

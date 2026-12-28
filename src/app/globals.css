@@ -87,7 +87,7 @@ a { color: inherit; text-decoration: none; }
 }
 
 
-/* Shared BudgetNest page layout tokens and headings. */
+/* Shared MoneyManner page layout tokens and headings. */
 :root {
   --bn-page-gutter: clamp(16px, 2.4vw, 32px);
   --bn-content-max: 1440px;
@@ -124,7 +124,7 @@ html[data-theme="dark"] {
   .budgetnest-page-header > .MuiButton-root { width: 100%; }
 }
 
-/* BudgetNest shared visual system — semantic tokens and component defaults. */
+/* MoneyManner shared visual system — semantic tokens and component defaults. */
 :root {
   --bn-forest: #355C4A;
   --bn-sage: #789B82;
@@ -458,3 +458,36 @@ html[data-theme="dark"] .MuiLinearProgress-root {
   .reports-scroll-area { scrollbar-gutter: auto; }
 }
 
+
+
+/* Semantic brand tokens for the incremental Tailwind migration. Legacy CSS names
+   remain available while existing Material UI components are still in use. */
+:root {
+  --mm-brand: var(--bn-forest);
+  --mm-primary: var(--bn-forest);
+  --mm-on-primary: #FFFFFF;
+  --mm-accent: var(--bn-sage);
+  --mm-background: var(--bn-cream);
+  --mm-surface: var(--bn-white);
+  --mm-text: var(--bn-text);
+  --mm-muted-text: #526257;
+  --mm-border: var(--bn-divider);
+  --mm-income: var(--budgetnest-income);
+  --mm-expense: var(--budgetnest-expense);
+  --mm-savings: var(--budgetnest-savings);
+  --mm-warning: var(--budgetnest-warning);
+  --mm-control-height: var(--bn-control-height);
+  --mm-radius-control: var(--bn-control-radius);
+  --mm-radius-card: var(--bn-card-radius);
+  --mm-radius-dialog: var(--bn-dialog-radius);
+  --mm-focus-ring: var(--bn-focus-ring);
+  --mm-font-family: var(--font-roboto), Arial, sans-serif;
+}
+html[data-theme="dark"] {
+  --mm-primary: #A8C6AE;
+  --mm-on-primary: #15221B;
+  --mm-background: #15221B;
+  --mm-surface: #202F27;
+  --mm-text: #F5F8F3;
+  --mm-muted-text: #B8C6BA;
+}

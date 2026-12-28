@@ -560,7 +560,7 @@ export function TransactionsManager() {
       transfer_group_id: item.transfer_group_id,
       transfer_direction: item.transfer_direction,
     }));
-    downloadCsvFile(`budgetnest-transactions-${todayLocal()}.csv`, csvRows);
+    downloadCsvFile(`moneymanner-transactions-${todayLocal()}.csv`, csvRows);
     setNotice(`Exported ${csvRows.length} transaction entries.`);
   }
 
@@ -1017,7 +1017,7 @@ export function TransactionsManager() {
           <Button size="small" variant="outlined" startIcon={<UploadFileRounded />} onClick={() => fileInputRef.current?.click()} disabled={loading || accounts.length === 0} sx={{ minHeight: 40 }}>
             Import CSV
           </Button>
-          <Button size="small" color="inherit" variant="text" startIcon={<FileDownloadRounded />} onClick={() => downloadCsvFile("budgetnest-transactions-template.csv", [])} sx={{ minHeight: 40 }}>
+          <Button size="small" color="inherit" variant="text" startIcon={<FileDownloadRounded />} onClick={() => downloadCsvFile("moneymanner-transactions-template.csv", [])} sx={{ minHeight: 40 }}>
             Download template
           </Button>
           <Button size="small" color="inherit" variant="text" startIcon={<FileDownloadRounded />} disabled={activeAccounts.length === 0} onClick={() => {
@@ -1076,7 +1076,7 @@ export function TransactionsManager() {
                 };
               },
             );
-            downloadCsvFile("budgetnest-transactions-sample-1500.csv", sampleRows);
+            downloadCsvFile("moneymanner-transactions-sample-1500.csv", sampleRows);
             setNotice(`Generated ${sampleRows.length.toLocaleString()} sample transactions for your ${account.name} account. Review the CSV before importing.`);
           }} sx={{ minHeight: 40 }}>
             Sample CSV (1,500)
@@ -1266,12 +1266,12 @@ export function TransactionsManager() {
         </>
       )}
       <Dialog open={importOpen} onClose={() => !importing && setImportOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle fontWeight={700}>Import BudgetNest CSV</DialogTitle>
+        <DialogTitle fontWeight={700}>Import MoneyManner CSV</DialogTitle>
         <DialogContent>
           <Stack spacing={1.5}>
             <Typography variant="body2" color="text.secondary">{importName}</Typography>
             <Alert severity="info">
-              Only BudgetNest transaction CSV exports are supported. Accounts must already exist on this device. Existing records and linked system transactions are not imported again.
+              MoneyManner and legacy BudgetNest transaction CSV exports are supported. Accounts must already exist on this device. Existing records and linked system transactions are not imported again.
             </Alert>
             <Stack direction="row" spacing={1}>
               <Chip label={`${importRows.length} ready to import`} color="success" variant="outlined" />

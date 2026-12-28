@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import "./globals.css";
+import { BRAND_NAME, BRAND_DESCRIPTION } from "@/lib/brand";
 import { AppRouterCacheProvider } from "@mui/material-nextjs/v16-appRouter";
 import { Roboto } from "next/font/google";
 import { AppShell } from "@/components/app-shell";
@@ -15,10 +16,13 @@ const roboto = Roboto({
 
 export const metadata: Metadata = {
   title: {
-    default: "BudgetNest",
-    template: "%s | BudgetNest"
+    default: BRAND_NAME,
+    template: `%s | ${BRAND_NAME}`
   },
-  description: "A clearer, calmer way to manage your personal finances."
+  description: BRAND_DESCRIPTION,
+  applicationName: BRAND_NAME,
+  openGraph: { title: BRAND_NAME, description: BRAND_DESCRIPTION, type: "website", siteName: BRAND_NAME },
+  twitter: { card: "summary", title: BRAND_NAME, description: BRAND_DESCRIPTION }
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

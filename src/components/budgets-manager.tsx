@@ -822,7 +822,7 @@ export function BudgetsManager() {
             <Typography color="text.secondary" variant="body2">
               {budgets.length
                 ? "Try adjusting your filters."
-                : "Create a budget for a category, choose an account, and BudgetNest will track matching expenses automatically."}
+                : "Create a budget for a category, choose an account, and MoneyManner will track matching expenses automatically."}
             </Typography>
             {budgets.length === 0 && !accounts.every((a) => a.is_archived) && (
               <Button

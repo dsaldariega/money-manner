@@ -171,7 +171,7 @@ export function PortableGoogleDriveBackup({ token }: { token: string }) {
           {preview && (
             <Stack spacing={1.5}>
               <Alert severity="warning">
-                This backup can only be restored into an empty BudgetNest workspace. Review its contents before continuing.
+                This backup can only be restored into an empty MoneyManner workspace. Review its contents before continuing.
               </Alert>
               <Typography variant="body2"><strong>Backup date:</strong> {new Date(preview.exportedAt).toLocaleString()}</Typography>
               <Typography variant="body2"><strong>Source device:</strong> {preview.deviceId}</Typography>
