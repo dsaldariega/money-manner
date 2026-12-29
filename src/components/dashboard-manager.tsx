@@ -202,7 +202,8 @@ export function DashboardManager() {
       !account.is_archived &&
       (selectedCurrency === "all" || account.currency === selectedCurrency),
   );
-  const balances=activeAccounts.map(account=>({...account,balance:accountBalance(account,transactions)}));
+  const entriesByAccount=useMemo(()=>{const map=new Map<string,Transaction[]>();for(const row of transactions){const rows=map.get(row.account_id);if(rows)rows.push(row);else map.set(row.account_id,[row]);}return map;},[transactions]);
+  const balances=activeAccounts.map(account=>({...account,balance:accountBalance(account,entriesByAccount.get(account.id)??[])}));
   const range = useMemo(() => now ? getRange(period, now) : null, [period, now]);
   const periodTransactions = useMemo(() => range
     ? transactions.filter(
@@ -344,15 +345,15 @@ export function DashboardManager() {
     .filter((b) => b.window?.state==="active")
     .sort((a, b) => b.spent / Number(b.amount) - a.spent / Number(a.amount))
     .slice(0, 4);
-  const upcomingSubscriptions = subscriptions
+  const sortedSubscriptions = subscriptions
     .filter(
       (s) =>
         selectedCurrency === "all" ||
         accountMap.get(s.account_id)?.currency === selectedCurrency,
     )
     .filter(s=>s.is_active)
-    .sort((a,b)=>a.next_billing_date.localeCompare(b.next_billing_date))
-    .slice(0, 5);
+    .sort((a,b)=>a.next_billing_date.localeCompare(b.next_billing_date));
+  const upcomingSubscriptions=sortedSubscriptions.slice(0,5);
   const recentTransactions = transactions
     .filter(
       (t) =>
@@ -362,7 +363,7 @@ export function DashboardManager() {
     .sort((a,b)=>b.transaction_date.localeCompare(a.transaction_date))
     .slice(0, 6);
   const dueSoonCount = now
-    ? upcomingSubscriptions.filter((s) => {
+    ? sortedSubscriptions.filter((s) => {
         const days =
           (new Date(s.next_billing_date + "T00:00:00Z").getTime() -
             dateOnly(now).getTime()) /

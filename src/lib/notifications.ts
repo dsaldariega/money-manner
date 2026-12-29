@@ -1,4 +1,5 @@
-"use client";
+import {budgetWindow,budgetSpent} from "@/domain/budget";
+import {formatCurrency} from "@/domain/currency";
 
 export type AppNotification = {
   id: string;
@@ -26,48 +27,10 @@ type Subscription = {
   is_active: boolean; account_id: string;
 };
 
-const dateOnly = (date: Date) => date.toISOString().slice(0, 10);
 const localDateOnly = (date: Date) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
 const parseDate = (value: string) => new Date(`${value}T00:00:00.000Z`);
 const dayDiff = (a: Date, b: Date) => Math.floor((b.getTime() - a.getTime()) / 86400000);
-const money = (value: number, currency = "PHP") =>
-  new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: 0 }).format(value);
-
-function budgetRange(budget: Budget, today: Date) {
-  const anchor = parseDate(budget.start_date);
-  if (today < anchor) return null;
-  if (budget.end_date && today > parseDate(budget.end_date)) return null;
-  if (budget.period === "custom") return { start: budget.start_date, end: budget.end_date ?? budget.start_date };
-  if (budget.period === "weekly") {
-    const start = new Date(anchor);
-    start.setUTCDate(start.getUTCDate() + Math.floor(dayDiff(anchor, today) / 7) * 7);
-    const end = new Date(start);
-    end.setUTCDate(end.getUTCDate() + 6);
-    return { start: dateOnly(start), end: budget.end_date && end > parseDate(budget.end_date) ? budget.end_date : dateOnly(end) };
-  }
-  if (budget.period === "monthly") {
-    let months = (today.getUTCFullYear() - anchor.getUTCFullYear()) * 12 + today.getUTCMonth() - anchor.getUTCMonth();
-    const makeStart = (offset: number) => new Date(Date.UTC(
-      anchor.getUTCFullYear(), anchor.getUTCMonth() + offset,
-      Math.min(anchor.getUTCDate(), new Date(Date.UTC(anchor.getUTCFullYear(), anchor.getUTCMonth() + offset + 1, 0)).getUTCDate()),
-    ));
-    if (today < makeStart(months)) months -= 1;
-    const start = makeStart(months);
-    const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0));
-    return { start: dateOnly(start), end: budget.end_date && end > parseDate(budget.end_date) ? budget.end_date : dateOnly(end) };
-  }
-  let years = today.getUTCFullYear() - anchor.getUTCFullYear();
-  const makeYearStart = (offset: number) => new Date(Date.UTC(
-    anchor.getUTCFullYear() + offset, anchor.getUTCMonth(),
-    Math.min(anchor.getUTCDate(), new Date(Date.UTC(anchor.getUTCFullYear() + offset, anchor.getUTCMonth() + 1, 0)).getUTCDate()),
-  ));
-  if (today < makeYearStart(years)) years -= 1;
-  const start = makeYearStart(years);
-  const nextStart = makeYearStart(years + 1);
-  const end = new Date(nextStart);
-  end.setUTCDate(end.getUTCDate() - 1);
-  return { start: dateOnly(start), end: budget.end_date && end > parseDate(budget.end_date) ? budget.end_date : dateOnly(end) };
-}
+const money = (value:number,currency="PHP")=>formatCurrency(value,currency);
 
 export function buildNotifications(data: {
   accounts: Account[];
@@ -81,23 +44,17 @@ export function buildNotifications(data: {
   const notifications: AppNotification[] = [];
 
   for (const budget of data.budgets) {
-    const range = budgetRange(budget, today);
-    if (!range) continue;
-    const spent = data.expenses
-      .filter(expense => expense.account_id === budget.account_id
-        && expense.transaction_type === "expense"
-        && (expense.category ?? "").toLowerCase() === budget.category.toLowerCase()
-        && expense.transaction_date >= range.start
-        && expense.transaction_date <= range.end)
-      .reduce((total, expense) => total + Number(expense.amount || 0), 0);
+    const range=budgetWindow(budget,today.toISOString().slice(0,10));
+    if(range.state!=="active")continue;
+    const spent=budgetSpent(budget,range,data.expenses,currencyByAccount.get(budget.account_id)??"PHP");
     const percent = Number(budget.amount) > 0 ? spent / Number(budget.amount) * 100 : 0;
     if (percent < 80) continue;
-    const exceeded = percent >= 100;
+    const exceeded = percent > 100;
     notifications.push({
       id: `budget:${budget.id}:${range.start}`,
       type: "budget",
       severity: exceeded ? "error" : "warning",
-      title: exceeded ? "Budget limit exceeded" : "Budget getting close",
+      title: exceeded ? "Budget limit exceeded" : percent>=100?"Budget limit reached":"Budget getting close",
       message: `${budget.name}: you've used ${Math.round(percent)}% of your ${money(Number(budget.amount), currencyByAccount.get(budget.account_id))} budget (${money(spent, currencyByAccount.get(budget.account_id))} spent).`,
       href: "/budgets",
       createdAt: new Date().toISOString(),

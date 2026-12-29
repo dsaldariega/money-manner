@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeftRight, Wallet, TrendingUp, PiggyBank, RefreshCw, History } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -44,6 +44,11 @@ const actionLabels: Record<string, string> = {
   "loan.status_updated": "Changed a loan status",
   "loan.payment_recorded": "Recorded a loan payment",
   "loan.payment_deleted": "Deleted a loan payment",
+  "recurring.created": "Created a recurring schedule",
+  "recurring.updated": "Updated a recurring schedule",
+  "recurring.paused": "Paused a recurring schedule",
+  "recurring.resumed": "Resumed a recurring schedule",
+  "subscription.payment_deleted": "Deleted a subscription payment",
   "recurring.deleted": "Deleted a recurring schedule",
   "recurring.entries_generated": "Generated recurring entries",
   "subscription.created": "Created a subscription",
@@ -139,7 +144,7 @@ export function ActivityManager() {
     };
   }, [load]);
 
-  const filtered = items.filter((item) => {
+  const filtered = useMemo(()=>items.filter((item) => {
     const text = [
       actionLabels[item.action] ?? titleCase(item.action),
       item.entity_type ?? "",
@@ -149,7 +154,7 @@ export function ActivityManager() {
       .join(" ")
       .toLowerCase();
     return !search || text.includes(search.toLowerCase());
-  });
+  }),[items,search]);
   const pageCount = Math.max(1, Math.ceil(filtered.length / rowsPerPage));
   const currentPage = Math.min(page, pageCount - 1);
   const paginatedFiltered = filtered.slice(currentPage * rowsPerPage, (currentPage + 1) * rowsPerPage);

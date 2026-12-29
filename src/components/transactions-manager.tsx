@@ -484,7 +484,7 @@ export function TransactionsManager() {
     [accounts],
   );
   const activeAccounts = accounts.filter((a) => !a.is_archived);
-  const filtered = transactions.filter((t) => {
+  const filtered = useMemo(()=>transactions.filter((t) => {
     const account = accountById.get(t.account_id);
     const text = [t.category, t.description, account?.name]
       .join(" ")
@@ -496,7 +496,7 @@ export function TransactionsManager() {
         t.transaction_date.slice(0, 7) === monthFilter) &&
       (!search || text.includes(search.toLowerCase()))
     );
-  });
+  }).sort((a,b)=>b.transaction_date.localeCompare(a.transaction_date)||b.created_at.localeCompare(a.created_at)),[transactions,accountById,typeFilter,accountFilter,monthFilter,search]);
   const pageCount = Math.max(1, Math.ceil(filtered.length / rowsPerPage));
   const currentPage = Math.min(page, pageCount - 1);
   const paginatedFiltered = filtered.slice(currentPage * rowsPerPage, (currentPage + 1) * rowsPerPage);
@@ -526,7 +526,8 @@ export function TransactionsManager() {
       ) || "—"
     );
   };
-  const balanceFor=(account:Account)=>accountBalance(account,ledger);
+  const balanceById=useMemo(()=>{const byAccount=new Map<string,Transaction[]>();for(const row of ledger){const items=byAccount.get(row.account_id);if(items)items.push(row);else byAccount.set(row.account_id,[row]);}return new Map(accounts.map(account=>[account.id,accountBalance(account,byAccount.get(account.id)??[])]));},[accounts,ledger]);
+  const balanceFor=(account:Account)=>balanceById.get(account.id)??account.opening_balance;
   const monthsLabel = (m: string) =>
     new Date(m + "-01T00:00:00").toLocaleDateString("en-PH", {
       month: "long",
