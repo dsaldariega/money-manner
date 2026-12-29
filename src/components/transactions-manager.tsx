@@ -1,54 +1,20 @@
 "use client";
-
-import { useCallback, useEffect, useMemo, useState, useRef } from "react";
+import { useCallback,useEffect,useMemo,useState,useRef } from "react";
 import { useRouter } from "next/navigation";
-import {
-  AddRounded,
-  ArrowDownwardRounded,
-  ArrowUpwardRounded,
-  CompareArrowsRounded,
-  DeleteOutlineRounded,
-  DownloadRounded,
-  UploadFileRounded,
-  FileDownloadRounded,
-  EditOutlined,
-  FilterAltOffRounded,
-  MoreHorizRounded,
-  RefreshRounded,
-  SearchRounded,
-  SwapHorizRounded,
-} from "@mui/icons-material";
-import {
-  Alert,
-  Avatar,
-  Box,
-  Button,
-  Chip,
-  CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  FormControl,
-  IconButton,
-  InputAdornment,
-  InputLabel,
-  Menu,
-  MenuItem,
-  Paper,
-  Select,
-  Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  TablePagination,
-  TextField,
-  Tooltip,
-  Typography,
-} from "@mui/material";
+import { Plus,RefreshCw,Pencil,Trash2,Download,Upload,ArrowLeftRight,ArrowDown,ArrowUp } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { Modal } from "@/components/ui/modal";
+import { Alert } from "@/components/ui/alert";
+import { LoadingState } from "@/components/ui/loading-state";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
+import { Pagination } from "@/components/ui/pagination";
+import { DataTable } from "@/components/ui/data-table";
+import { cx } from "@/components/ui/classes";
 import { listLocalAccounts, listLocalTransactions, saveLocalTransaction, saveLocalTransfer, updateLocalTransaction, removeLocalTransaction, recordLocalActivity } from "@/database";
 import { parseTransactionsCsv, serializeTransactionsCsv, type TransactionCsvRow } from "@/sync/transaction-csv";
 import { SuccessToast } from "@/components/success-toast";
@@ -158,16 +124,17 @@ function downloadCsvFile(filename: string, rows: TransactionCsvRow[]) {
   URL.revokeObjectURL(url);
 }
 
+
 function TransactionDialog({
-  open,
   accounts,
+  editing,
   initial,
   saving,
   onClose,
   onSave,
 }: {
-  open: boolean;
   accounts: Account[];
+  editing: boolean;
   initial: FormValue;
   saving: boolean;
   onClose: () => void;
@@ -204,172 +171,25 @@ function TransactionDialog({
       description: form.description.trim(),
     });
   }
-  return (
-    <Dialog
-      scroll="paper"
-      open={open}
-      onClose={saving ? undefined : onClose}
-      fullWidth
-      maxWidth="sm"
-    >
-      <Box
-        component="form"
-        onSubmit={submit}
-        sx={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}
-      >
-        <DialogTitle sx={{ fontWeight: 700 }}>
-          {initial.account_id ? "Edit transaction" : "Add a transaction"}
-        </DialogTitle>
-        <DialogContent>
-          <Typography color="text.secondary" variant="body2" sx={{ mb: 2 }}>
-            Record money moving into, out of, or between your accounts.
-          </Typography>
-          <Stack spacing={2}>
-            <FormControl fullWidth>
-              <InputLabel id="transaction-type-label">
-                Transaction type
-              </InputLabel>
-              <Select
-                labelId="transaction-type-label"
-                label="Transaction type"
-                value={form.transaction_type}
-                onChange={(e) =>
-                  setForm((v) => ({
-                    ...v,
-                    transaction_type: e.target.value as TransactionType,
-                    category:
-                      e.target.value === "income" ? "Salary" : "Food & dining",
-                  }))
-                }
-              >
-                <MenuItem value="expense">Expense</MenuItem>
-                <MenuItem value="income">Income</MenuItem>
-                <MenuItem value="transfer">Transfer</MenuItem>
-              </Select>
-            </FormControl>
-            <TextField
-              select
-              label={
-                form.transaction_type === "transfer"
-                  ? "From account"
-                  : "Account"
-              }
-              value={form.account_id}
-              onChange={(e) =>
-                setForm((v) => ({
-                  ...v,
-                  account_id: e.target.value,
-                  destination_account_id:
-                    v.destination_account_id === e.target.value
-                      ? ""
-                      : v.destination_account_id,
-                }))
-              }
-              fullWidth
-            >
-              {accounts.map((a) => (
-                <MenuItem key={a.id} value={a.id}>
-                  {a.name} · {a.currency}
-                </MenuItem>
-              ))}
-            </TextField>
-            {form.transaction_type === "transfer" && (
-              <TextField
-                select
-                label="To account"
-                value={form.destination_account_id}
-                onChange={(e) =>
-                  setForm((v) => ({
-                    ...v,
-                    destination_account_id: e.target.value,
-                  }))
-                }
-                fullWidth
-              >
-                {availableDestinations.map((a) => (
-                  <MenuItem key={a.id} value={a.id}>
-                    {a.name} · {a.currency}
-                  </MenuItem>
-                ))}
-              </TextField>
-            )}
-            <TextField
-              label="Amount"
-              type="number"
-              value={form.amount}
-              onChange={(e) =>
-                setForm((v) => ({ ...v, amount: e.target.value }))
-              }
-              fullWidth
-              required
-              inputProps={{ min: "0.01", step: "any" }}
-              
-            />
-            {form.transaction_type !== "transfer" && (
-              <TextField
-                select
-                label="Category"
-                value={form.category}
-                onChange={(e) =>
-                  setForm((v) => ({ ...v, category: e.target.value }))
-                }
-                fullWidth
-              >
-                {categories[form.transaction_type].map((c) => (
-                  <MenuItem key={c} value={c}>
-                    {c}
-                  </MenuItem>
-                ))}
-              </TextField>
-            )}
-            <TextField
-              label="Date"
-              type="date"
-              value={form.transaction_date}
-              onChange={(e) =>
-                setForm((v) => ({ ...v, transaction_date: e.target.value }))
-              }
-              fullWidth
-              InputLabelProps={{ shrink: true }}
-            />
-            <TextField
-              label="Description (optional)"
-              placeholder="Add a note..."
-              value={form.description}
-              onChange={(e) =>
-                setForm((v) => ({ ...v, description: e.target.value }))
-              }
-              fullWidth
-              multiline
-              minRows={2}
-              inputProps={{ maxLength: 240 }}
-            />
-            {form.transaction_type === "transfer" && (
-              <Alert severity="info">
-                Transfers are recorded as a matching outflow and inflow. Both
-                accounts must use the same currency.
-              </Alert>
-            )}
-            {formError && <Alert severity="error">{formError}</Alert>}
-          </Stack>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2.5 }}>
-          <Button color="inherit" onClick={onClose} disabled={saving}>
-            Cancel
-          </Button>
-          <Button type="submit" variant="contained" disabled={saving}>
-            {saving ? (
-              <CircularProgress size={18} color="inherit" />
-            ) : (
-              "Save transaction"
-            )}
-          </Button>
-        </DialogActions>
-      </Box>
-    </Dialog>
-  );
-}
 
+  return <Modal titleId="mm-transaction-title" busy={saving} onClose={onClose}><form onSubmit={submit} className="flex flex-col gap-3 p-5"><h2 id="mm-transaction-title" className="m-0 text-xl font-bold">{editing?"Edit transaction":"Add a transaction"}</h2><p className="m-0 text-sm text-mm-muted">Record money moving into, out of, or between your accounts.</p>
+    <Select label="Transaction type" value={form.transaction_type} onChange={e=>setForm(v=>({...v,transaction_type:e.target.value as TransactionType,category:e.target.value==="income"?"Salary":"Food & dining"}))}><option value="expense">Expense</option><option value="income">Income</option>{!editing&&<option value="transfer">Transfer</option>}</Select>
+    <Select label={form.transaction_type==="transfer"?"From account":"Account"} value={form.account_id} required onChange={e=>setForm(v=>({...v,account_id:e.target.value,destination_account_id:v.destination_account_id===e.target.value?"":v.destination_account_id}))}><option value="">Choose account</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name} · {a.currency}</option>)}</Select>
+    {form.transaction_type==="transfer"&&<Select label="To account" required value={form.destination_account_id} onChange={e=>setForm(v=>({...v,destination_account_id:e.target.value}))}><option value="">Choose destination</option>{availableDestinations.map(a=><option key={a.id} value={a.id}>{a.name} · {a.currency}</option>)}</Select>}
+    <Input label="Amount" type="number" min="0.01" step="any" required value={form.amount} onChange={e=>setForm(v=>({...v,amount:e.target.value}))}/>
+    {form.transaction_type!=="transfer"&&<Select label="Category" value={form.category} required onChange={e=>setForm(v=>({...v,category:e.target.value}))}>{!categories[form.transaction_type].includes(form.category)&&<option value={form.category}>{form.category||"Choose category"}</option>}{categories[form.transaction_type].map(c=><option key={c} value={c}>{c}</option>)}</Select>}
+    <Input label="Date" type="date" required value={form.transaction_date} onChange={e=>setForm(v=>({...v,transaction_date:e.target.value}))}/><Textarea label="Description (optional)" placeholder="Add a note..." rows={2} maxLength={240} value={form.description} onChange={e=>setForm(v=>({...v,description:e.target.value}))}/>
+    {form.transaction_type==="transfer"&&<Alert>Transfers are recorded as a matching outflow and inflow. Both accounts must use the same currency.</Alert>}{formError&&<Alert tone="error">{formError}</Alert>}
+    <div className="flex justify-end gap-2 border-t border-solid border-mm-border pt-3"><Button variant="secondary" disabled={saving} onClick={onClose}>Cancel</Button><Button type="submit" busy={saving}>Save transaction</Button></div>
+  </form></Modal>;
+}
+function transactionLabel(t:Transaction) {
+  return t.transaction_type==="transfer"?t.transfer_direction==="in"?"Transfer in":"Transfer out":t.transaction_type==="income"?"Income":"Expense";
+}
+function TransactionAmount({item,currency}:{item:Transaction;currency:string}) {
+  const incoming=item.transaction_type==="income"||(item.transaction_type==="transfer"&&item.transfer_direction==="in");
+  return <strong className={cx("whitespace-nowrap text-sm tabular-nums",incoming?"text-mm-income":item.transaction_type==="expense"?"text-mm-danger-text":"text-mm-text")}>{incoming?"+":"−"}{money(Number(item.amount),currency)}</strong>;
+}
 export function TransactionsManager() {
   const router = useRouter();
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -379,10 +199,6 @@ export function TransactionsManager() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [form, setForm] = useState<FormValue>(blankForm());
-  const [menu, setMenu] = useState<{
-    element: HTMLElement;
-    transaction: Transaction;
-  } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Transaction | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -440,7 +256,6 @@ export function TransactionsManager() {
       setNotice(
         "To change a transfer, delete it and create it again so both sides stay matched.",
       );
-      setMenu(null);
       return;
     }
     setEditing(item);
@@ -453,7 +268,6 @@ export function TransactionsManager() {
       description: item.description ?? "",
       transaction_date: item.transaction_date,
     });
-    setMenu(null);
     setDialogOpen(true);
   }
   async function saveTransaction(value: FormValue) {
@@ -694,7 +508,8 @@ export function TransactionsManager() {
     );
   });
   const pageCount = Math.max(1, Math.ceil(filtered.length / rowsPerPage));
-  const paginatedFiltered = filtered.slice(page * rowsPerPage, (page + 1) * rowsPerPage);
+  const currentPage = Math.min(page, pageCount - 1);
+  const paginatedFiltered = filtered.slice(currentPage * rowsPerPage, (currentPage + 1) * rowsPerPage);
   const months = Array.from(
     new Set(transactions.map((t) => t.transaction_date.slice(0, 7))),
   )
@@ -739,288 +554,9 @@ export function TransactionsManager() {
       year: "numeric",
     });
 
-  return (
-    <Stack spacing={3}>
-      <Stack
-        direction={{ xs: "column", sm: "row" }}
-        alignItems={{ xs: "stretch", sm: "center" }}
-        justifyContent="space-between"
-        spacing={2}
-       className="budgetnest-page-header">
-        <Box>
-          <Typography variant="h4" fontWeight={700} letterSpacing={-0.8}>
-            Transactions
-          </Typography>
-          <Typography color="text.secondary" sx={{ mt: 0.7 }}>
-            Track every peso coming in, going out, or moving between accounts.
-          </Typography>
-        </Box>
-        <Button
-          variant="contained"
-          color="primary"
-          startIcon={<AddRounded />}
-          onClick={openCreate}
-          disabled={activeAccounts.length === 0}
-          sx={{
-            bgcolor: "primary.main",
-            color: "primary.contrastText",
-            "&:hover": { bgcolor: "primary.dark" },
-            "&.Mui-disabled": {
-              bgcolor: "action.disabledBackground",
-              color: "action.disabled",
-            },
-          }}
-        >
-          Add transaction
-        </Button>
-      </Stack>
-      {error && (
-        <Alert severity="error" onClose={() => setError("")}>
-          {error}
-        </Alert>
-      )}
-      <SuccessToast message={notice} onClose={() => setNotice("")} />
-      {activeAccounts.length === 0 && !loading && (
-        <Alert
-          severity="info"
-          action={
-            <Button
-              color="inherit"
-              size="small"
-              onClick={() => router.push("/accounts")}
-            >
-              Go to accounts
-            </Button>
-          }
-        >
-          Add an active account before recording transactions.
-        </Alert>
-      )}
-      <Box
-        sx={{
-          display: "grid",
-          gridTemplateColumns: { xs: "1fr", md: "repeat(3,minmax(0,1fr))" },
-          gap: 2,
-        }}
-      >
-        <Paper variant="outlined" sx={{ p: 2.3, borderRadius: 1.5 }}>
-          <Stack direction="row" spacing={1.2} alignItems="center">
-            <Avatar sx={{ bgcolor: "success.light", color: "success.dark" }}>
-              <ArrowDownwardRounded />
-            </Avatar>
-            <Box>
-              <Typography variant="caption" color="text.secondary">
-                Income this month
-              </Typography>
-              <Typography variant="h6" fontWeight={700}>
-                {totalByCurrency(currentMonth, "income")}
-              </Typography>
-            </Box>
-          </Stack>
-        </Paper>
-        <Paper variant="outlined" sx={{ p: 2.3, borderRadius: 1.5 }}>
-          <Stack direction="row" spacing={1.2} alignItems="center">
-            <Avatar sx={{ bgcolor: "error.light", color: "error.dark" }}>
-              <ArrowUpwardRounded />
-            </Avatar>
-            <Box>
-              <Typography variant="caption" color="text.secondary">
-                Expenses this month
-              </Typography>
-              <Typography variant="h6" fontWeight={700}>
-                {totalByCurrency(currentMonth, "expense")}
-              </Typography>
-            </Box>
-          </Stack>
-        </Paper>
-        <Paper variant="outlined" sx={{ p: 2.3, borderRadius: 1.5 }}>
-          <Stack direction="row" spacing={1.2} alignItems="center">
-            <Avatar sx={{ bgcolor: "action.hover", color: "primary.main" }}>
-              <CompareArrowsRounded />
-            </Avatar>
-            <Box>
-              <Typography variant="caption" color="text.secondary">
-                Transactions this month
-              </Typography>
-              <Typography variant="h6" fontWeight={700}>
-                {
-                  currentMonth.filter((t) => t.transfer_direction !== "in")
-                    .length
-                }
-              </Typography>
-            </Box>
-          </Stack>
-        </Paper>
-      </Box>
-      {activeAccounts.length > 0 && (
-        <Box>
-          <Typography variant="h6" fontWeight={700} sx={{ mb: 1.5 }}>
-            Account balances
-          </Typography>
-          <Box
-            sx={{
-              display: "grid",
-              gridTemplateColumns: {
-                xs: "1fr",
-                sm: "repeat(2,minmax(0,1fr))",
-                xl: "repeat(3,minmax(0,1fr))",
-              },
-              gap: 1.5,
-            }}
-          >
-            {activeAccounts.map((a) => (
-              <Paper
-                key={a.id}
-                variant="outlined"
-                sx={{ p: 2, borderRadius: 1.5 }}
-              >
-                <Typography variant="body2" color="text.secondary">
-                  {a.name}
-                </Typography>
-                <Typography variant="h6" fontWeight={700} sx={{ mt: 0.5 }}>
-                  {money(balanceFor(a), a.currency)}
-                </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  Starting balance + transactions
-                </Typography>
-              </Paper>
-            ))}
-          </Box>
-        </Box>
-      )}
-      <Stack spacing={1.5}>
-        <Stack
-          direction={{ xs: "column", xl: "row" }}
-          alignItems={{ xs: "stretch", xl: "center" }}
-          justifyContent="space-between"
-          spacing={1.5}
-        >
-          <Box>
-            <Typography variant="h6" fontWeight={700}>
-              Transaction history
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              {filtered.length} records
-            </Typography>
-          </Box>
-          <Stack
-            direction="row"
-            spacing={1}
-            useFlexGap
-            flexWrap="wrap"
-            alignItems="center"
-            sx={{
-              minWidth: 0,
-              flex: { xs: "1 1 auto", xl: "0 1 auto" },
-              "& > .MuiFormControl-root, & > .MuiTextField-root": {
-                flex: { xs: "1 1 100%", sm: "0 1 auto" },
-                minWidth: { xs: "100%", sm: 125 },
-              },
-            }}
-          >
-            <TextField
-              size="small"
-              placeholder="Search transactions"
-              value={search}
-              onChange={(e) => { setSearch(e.target.value); setPage(0); }}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <SearchRounded fontSize="small" />
-                  </InputAdornment>
-                ),
-              }}
-              sx={{ minWidth: { sm: 220 }, flex: { sm: "1 1 220px" } }}
-            />
-            <TextField
-              select
-              size="small"
-              label="Type"
-              value={typeFilter}
-              onChange={(e) => { setTypeFilter(e.target.value); setPage(0); }}
-              sx={{ minWidth: { sm: 125 } }}
-            >
-              <MenuItem value="all">All types</MenuItem>
-              <MenuItem value="income">Income</MenuItem>
-              <MenuItem value="expense">Expense</MenuItem>
-              <MenuItem value="transfer">Transfer</MenuItem>
-            </TextField>
-            <TextField
-              select
-              size="small"
-              label="Account"
-              value={accountFilter}
-              onChange={(e) => { setAccountFilter(e.target.value); setPage(0); }}
-              sx={{ minWidth: { sm: 150 } }}
-            >
-              <MenuItem value="all">All accounts</MenuItem>
-              {accounts.map((a) => (
-                <MenuItem key={a.id} value={a.id}>
-                  {a.name}
-                </MenuItem>
-              ))}
-            </TextField>
-            <TextField
-              select
-              size="small"
-              label="Month"
-              value={monthFilter}
-              onChange={(e) => { setMonthFilter(e.target.value); setPage(0); }}
-              sx={{ minWidth: { sm: 145 } }}
-            >
-              <MenuItem value="all">All time</MenuItem>
-              {months.map((m) => (
-                <MenuItem key={m} value={m}>
-                  {monthsLabel(m)}
-                </MenuItem>
-              ))}
-            </TextField>
-            <Stack direction="row" spacing={0.5} alignItems="center">
-              <Tooltip title="Clear filters">
-                <span>
-                  <IconButton
-                    onClick={() => {
-                      setSearch("");
-                      setTypeFilter("all");
-                      setAccountFilter("all");
-                      setMonthFilter("all");
-                      setPage(0);
-                    }}
-                    disabled={!search && typeFilter === "all" && accountFilter === "all" && monthFilter === "all"}
-                    aria-label="Clear transaction filters"
-                  >
-                    <FilterAltOffRounded />
-                  </IconButton>
-                </span>
-              </Tooltip>
-              <Tooltip title="Refresh">
-                <span>
-                  <IconButton onClick={() => void loadData()} disabled={loading}>
-                    <RefreshRounded />
-                  </IconButton>
-                </span>
-              </Tooltip>
-            </Stack>
-          </Stack>
-        </Stack>
-        <Stack
-          direction="row"
-          spacing={1}
-          useFlexGap
-          flexWrap="wrap"
-          justifyContent="flex-end"
-          alignItems="center"
-        >
-          <Button size="small" variant="outlined" startIcon={<DownloadRounded />} onClick={exportTransactions} disabled={filtered.length === 0} sx={{ minHeight: 40 }}>
-            Export CSV
-          </Button>
-          <Button size="small" variant="outlined" startIcon={<UploadFileRounded />} onClick={() => fileInputRef.current?.click()} disabled={loading || accounts.length === 0} sx={{ minHeight: 40 }}>
-            Import CSV
-          </Button>
-          <Button size="small" color="inherit" variant="text" startIcon={<FileDownloadRounded />} onClick={() => downloadCsvFile("moneymanner-transactions-template.csv", [])} sx={{ minHeight: 40 }}>
-            Download template
-          </Button>
-          <Button size="small" color="inherit" variant="text" startIcon={<FileDownloadRounded />} disabled={activeAccounts.length === 0} onClick={() => {
+
+  function downloadSample() {
+    if (!activeAccounts.length) return;
             const account = activeAccounts[0];
             const sampleCount = 1500;
             const expenseCategories = [
@@ -1078,316 +614,31 @@ export function TransactionsManager() {
             );
             downloadCsvFile("moneymanner-transactions-sample-1500.csv", sampleRows);
             setNotice(`Generated ${sampleRows.length.toLocaleString()} sample transactions for your ${account.name} account. Review the CSV before importing.`);
-          }} sx={{ minHeight: 40 }}>
-            Sample CSV (1,500)
-          </Button>
-          <input ref={fileInputRef} type="file" accept=".csv,text/csv" hidden onChange={handleImportFile} />
-        </Stack>
-      </Stack>
-      {loading ? (
-        <Paper
-          sx={{
-            minHeight: 220,
-            display: "grid",
-            placeItems: "center",
-            borderRadius: 1.5,
-          }}
-        >
-          <CircularProgress size={28} />
-        </Paper>
-      ) : filtered.length === 0 ? (
-        <Paper
-          variant="outlined"
-          sx={{
-            p: { xs: 3, md: 5 },
-            minHeight: 240,
-            display: "grid",
-            placeItems: "center",
-            textAlign: "center",
-            borderRadius: 1.5,
-          }}
-        >
-          <Stack alignItems="center" spacing={1.2} sx={{ maxWidth: 390 }}>
-            <Avatar
-              variant="rounded"
-              sx={{
-                width: 58,
-                height: 58,
-                bgcolor: "action.hover",
-                color: "text.secondary",
-              }}
-            >
-              <SwapHorizRounded fontSize="large" />
-            </Avatar>
-            <Typography variant="h6">
-              {transactions.length
-                ? "No matching transactions"
-                : "Your money story starts here"}
-            </Typography>
-            <Typography color="text.secondary" variant="body2">
-              {transactions.length
-                ? "Try changing or clearing your filters."
-                : activeAccounts.length
-                  ? "Record your first income, expense, or transfer to see your account balances update."
-                  : "Add an active account first, then record your first transaction."}
-            </Typography>
-            {!transactions.length && activeAccounts.length > 0 && (
-              <Button
-                variant="contained"
-                color="primary"
-                startIcon={<AddRounded />}
-                onClick={openCreate}
-                sx={{
-                  mt: 1,
-                  bgcolor: "primary.main",
-                  color: "primary.contrastText",
-                  "&:hover": { bgcolor: "primary.dark" },
-                }}
-              >
-                Add your first transaction
-              </Button>
-            )}
-            {!transactions.length && activeAccounts.length === 0 && (
-              <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5 }}>
-                Create an account from the Accounts screen to get started.
-              </Typography>
-            )}
-          </Stack>
-        </Paper>
-      ) : (
-        <>
-          <Box sx={{ display: { xs: "grid", sm: "none" }, gap: 1.25 }}>
-            {paginatedFiltered.map((t) => {
-              const account = accountById.get(t.account_id);
-              const isTransfer = t.transaction_type === "transfer";
-              const isIncoming = t.transaction_type === "income" || (isTransfer && t.transfer_direction === "in");
-              const label = isTransfer ? (t.transfer_direction === "out" ? "Transfer out" : "Transfer in") : t.transaction_type;
-              return (
-                <Paper key={t.id} variant="outlined" sx={{ p: 1.75, borderRadius: 1.5, minWidth: 0 }}>
-                  <Stack spacing={1.25}>
-                    <Stack direction="row" alignItems="flex-start" justifyContent="space-between" spacing={1}>
-                      <Box sx={{ minWidth: 0, flex: 1 }}>
-                        <Typography variant="body2" fontWeight={700}>
-                          {t.category ?? (isTransfer ? "Account transfer" : "Uncategorised")}
-                        </Typography>
-                        {t.description && (
-                          <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.25, overflowWrap: "anywhere" }}>
-                            {t.description}
-                          </Typography>
-                        )}
-                      </Box>
-                      <IconButton size="small" aria-label="Transaction actions" onClick={(e) => setMenu({ element: e.currentTarget, transaction: t })} sx={{ mt: -0.75, mr: -0.75, flexShrink: 0 }}>
-                        <MoreHorizRounded />
-                      </IconButton>
-                    </Stack>
-                    <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
-                      <Chip size="small" label={label} color={t.transaction_type === "income" ? "success" : t.transaction_type === "expense" ? "error" : "default"} variant="outlined" />
-                      <Typography variant="subtitle1" fontWeight={700} color={isIncoming ? "success.main" : isTransfer ? "text.primary" : "error.main"} sx={{ textAlign: "right", overflowWrap: "anywhere" }}>
-                        {isIncoming ? "+" : "−"}{money(Number(t.amount), account?.currency ?? "PHP")}
-                      </Typography>
-                    </Stack>
-                    <Stack direction="row" justifyContent="space-between" spacing={1} sx={{ pt: 1, borderTop: 1, borderColor: "divider" }}>
-                      <Typography variant="caption" color="text.secondary">{dateLabel(t.transaction_date)}</Typography>
-                      <Typography variant="caption" color="text.secondary" sx={{ textAlign: "right", overflowWrap: "anywhere" }}>
-                        {account?.name ?? "Unknown account"}
-                      </Typography>
-                    </Stack>
-                  </Stack>
-                </Paper>
-              );
-            })}
-          </Box>
-          <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 1.5, display: { xs: "none", sm: "block" }, maxHeight: { sm: 460, md: 560 }, overflow: "auto" }}>
-            <Table size="medium" stickyHeader>
-              <TableHead>
-                <TableRow>
-                  <TableCell>Date</TableCell>
-                  <TableCell>Details</TableCell>
-                  <TableCell>Account</TableCell>
-                  <TableCell>Type</TableCell>
-                  <TableCell align="right">Amount</TableCell>
-                  <TableCell align="right"> </TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {paginatedFiltered.map((t) => {
-                  const account = accountById.get(t.account_id);
-                  const isTransfer = t.transaction_type === "transfer";
-                  const label = isTransfer ? (t.transfer_direction === "out" ? "Transfer out" : "Transfer in") : t.transaction_type;
-                  return (
-                    <TableRow key={t.id} hover>
-                      <TableCell sx={{ whiteSpace: "nowrap" }}><Typography variant="body2">{dateLabel(t.transaction_date)}</Typography></TableCell>
-                      <TableCell sx={{ minWidth: 150 }}>
-                        <Typography fontWeight={600} variant="body2">{t.category ?? (isTransfer ? "Account transfer" : "Uncategorised")}</Typography>
-                        {t.description && <Typography variant="caption" color="text.secondary">{t.description}</Typography>}
-                      </TableCell>
-                      <TableCell><Typography variant="body2">{account?.name ?? "Unknown account"}</Typography></TableCell>
-                      <TableCell>
-                        <Chip size="small" label={label} color={t.transaction_type === "income" ? "success" : t.transaction_type === "expense" ? "error" : "default"} variant="outlined" />
-                      </TableCell>
-                      <TableCell align="right">
-                        <Typography variant="body2" fontWeight={600} color={t.transaction_type === "income" || (isTransfer && t.transfer_direction === "in") ? "success.main" : isTransfer ? "text.primary" : "error.main"}>
-                          {t.transaction_type === "income" || (isTransfer && t.transfer_direction === "in") ? "+" : "−"}{money(Number(t.amount), account?.currency ?? "PHP")}
-                        </Typography>
-                      </TableCell>
-                      <TableCell align="right">
-                        <IconButton size="small" aria-label="Transaction actions" onClick={(e) => setMenu({ element: e.currentTarget, transaction: t })}>
-                          <MoreHorizRounded />
-                        </IconButton>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </TableContainer>
-          <TablePagination
-            component="div"
-            count={filtered.length}
-            page={Math.min(page, pageCount - 1)}
-            onPageChange={(_, nextPage) => setPage(nextPage)}
-            rowsPerPage={rowsPerPage}
-            onRowsPerPageChange={(event) => {
-              setRowsPerPage(Number(event.target.value));
-              setPage(0);
-            }}
-            rowsPerPageOptions={[50, 100, 250]}
-            labelRowsPerPage="Rows per page:"
-            sx={{
-              borderTop: 1,
-              borderColor: "divider",
-              ".MuiTablePagination-toolbar": {
-                minHeight: 56,
-                px: { xs: 0, sm: 2 },
-                flexWrap: "wrap",
-              },
-            }}
-          />
-        </>
-      )}
-      <Dialog open={importOpen} onClose={() => !importing && setImportOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle fontWeight={700}>Import MoneyManner CSV</DialogTitle>
-        <DialogContent>
-          <Stack spacing={1.5}>
-            <Typography variant="body2" color="text.secondary">{importName}</Typography>
-            <Alert severity="info">
-              MoneyManner and legacy BudgetNest transaction CSV exports are supported. Accounts must already exist on this device. Existing records and linked system transactions are not imported again.
-            </Alert>
-            <Stack direction="row" spacing={1}>
-              <Chip label={`${importRows.length} ready to import`} color="success" variant="outlined" />
-              {importErrors.length > 0 && <Chip label={`${importErrors.length} issues`} color="warning" variant="outlined" />}
-            </Stack>
-            {importErrors.length > 0 && (
-              <Alert severity="warning">
-                {importErrors.slice(0, 5).map((message, index) => <Typography key={index} variant="body2">{message}</Typography>)}
-                {importErrors.length > 5 && <Typography variant="caption">And {importErrors.length - 5} more issue(s).</Typography>}
-              </Alert>
-            )}
-            {importRows.length === 0 && <Alert severity="info">There are no new valid transactions to import.</Alert>}
-          </Stack>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2.5 }}>
-          <Button color="inherit" onClick={() => setImportOpen(false)} disabled={importing}>Cancel</Button>
-          <Button variant="contained" onClick={() => void confirmImport()} disabled={importing || importRows.length === 0}>
-            {importing ? <CircularProgress size={18} color="inherit" /> : `Import ${importRows.length} entries`}
-          </Button>
-        </DialogActions>
-      </Dialog>
-      <Menu
-        anchorEl={menu?.element ?? null}
-        open={Boolean(menu)}
-        onClose={() => setMenu(null)}
-      >
-        <MenuItem
-          onClick={() => menu && openEdit(menu.transaction)}
-          disabled={menu?.transaction.transaction_type === "transfer"}
-        >
-          <EditOutlined fontSize="small" sx={{ mr: 1 }} /> Edit transaction
-        </MenuItem>
-        <MenuItem
-          sx={{ color: "error.main" }}
-          onClick={() => {
-            setDeleteTarget(menu?.transaction ?? null);
-            setMenu(null);
-          }}
-        >
-          <DeleteOutlineRounded fontSize="small" sx={{ mr: 1 }} /> Delete
-          {menu?.transaction.transfer_group_id ? " transfer" : " transaction"}
-        </MenuItem>
-      </Menu>
-      {dialogOpen && <TransactionDialog
-        open={dialogOpen}
-        accounts={activeAccounts}
-        initial={form}
-        saving={saving}
-        onClose={() => setDialogOpen(false)}
-        onSave={saveTransaction}
-      />}
-      <Dialog
-        scroll="paper"
-        open={Boolean(deleteTarget)}
-        onClose={() => !saving && setDeleteTarget(null)}
-        maxWidth="xs"
-        fullWidth
-      >
-        <DialogTitle fontWeight={700}>
-          {deleteTarget?.transfer_group_id
-            ? "Delete this transfer?"
-            : "Delete this transaction?"}
-        </DialogTitle>
-        <DialogContent>
-          <Typography color="text.secondary" variant="body2">
-            {deleteTarget?.transfer_group_id
-              ? "This removes both matching entries from the source and destination accounts."
-              : "This transaction will be permanently removed and the account balance will be recalculated."}
-          </Typography>
-          {deleteTarget && (
-            <Box sx={{ mt: 2, p: 1.5, borderRadius: 1.25, bgcolor: "action.hover" }}>
-              <Typography variant="body2" fontWeight={700}>
-                {deleteTarget.category ?? (deleteTarget.transaction_type === "transfer" ? "Account transfer" : "Uncategorised")}
-              </Typography>
-              {deleteTarget.description?.trim() && (
-                <Typography variant="body2" color="text.secondary" sx={{ mt: 0.35 }}>
-                  {deleteTarget.description.trim()}
-                </Typography>
-              )}
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.35 }}>
-                {dateLabel(deleteTarget.transaction_date)} · {accountById.get(deleteTarget.account_id)?.name ?? "Unknown account"}
-              </Typography>
-              <Typography
-                variant="body1"
-                fontWeight={700}
-                sx={{ mt: 0.8 }}
-                color={deleteTarget.transaction_type === "income" || (deleteTarget.transaction_type === "transfer" && deleteTarget.transfer_direction === "in") ? "success.main" : deleteTarget.transaction_type === "expense" ? "error.main" : "text.primary"}
-              >
-                {deleteTarget.transaction_type === "income" || (deleteTarget.transaction_type === "transfer" && deleteTarget.transfer_direction === "in") ? "+" : deleteTarget.transaction_type === "expense" || (deleteTarget.transaction_type === "transfer" && deleteTarget.transfer_direction === "out") ? "−" : ""}
-                {money(Number(deleteTarget.amount), accountById.get(deleteTarget.account_id)?.currency ?? "PHP")}
-              </Typography>
-            </Box>
-          )}
-          <Alert severity="warning" sx={{ mt: 2 }}>
-            Deleting financial records cannot be undone from the Transactions screen.
-            If you may need this record later, export a backup first.
-          </Alert>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2.5 }}>
-          <Button
-            color="inherit"
-            onClick={() => setDeleteTarget(null)}
-            disabled={saving}
-          >
-            Cancel
-          </Button>
-          <Button
-            color="error"
-            variant="contained"
-            onClick={() => void deleteTransaction()}
-            disabled={saving}
-          >
-            {saving ? <CircularProgress size={18} color="inherit" /> : "Delete"}
-          </Button>
-        </DialogActions>
-      </Dialog>
-    </Stack>
-  );
+
+  }
+  const actionsFor=(t:Transaction)=><><Button variant="ghost" aria-label="Edit transaction" title="Edit transaction" disabled={t.transaction_type==="transfer"} onClick={()=>openEdit(t)}><Pencil className="size-4"/></Button><Button variant="danger" aria-label={t.transfer_group_id?"Delete transfer":"Delete transaction"} title={t.transfer_group_id?"Delete transfer":"Delete transaction"} onClick={()=>setDeleteTarget(t)}><Trash2 className="size-4"/></Button></>;
+  return <div className="flex min-w-0 flex-col gap-5">
+    <PageHeader title="Transactions" description="Track every peso coming in, going out, or moving between accounts." actions={<Button onClick={openCreate} disabled={!activeAccounts.length}><Plus className="size-4"/>Add transaction</Button>}/>
+    {error&&<Alert tone="error" onClose={()=>setError("")}>{error}</Alert>}<SuccessToast message={notice} onClose={()=>setNotice("")}/>
+    {!activeAccounts.length&&!loading&&<Alert><div className="flex flex-wrap items-center justify-between gap-2">Add an active account before recording transactions.<Button variant="ghost" onClick={()=>router.push("/accounts")}>Go to accounts</Button></div></Alert>}
+    <div className="grid gap-3 md:grid-cols-3">{[["Income this month",totalByCurrency(currentMonth,"income"),<ArrowDown key="in" className="size-5 text-mm-income"/>],["Expenses this month",totalByCurrency(currentMonth,"expense"),<ArrowUp key="out" className="size-5 text-mm-expense"/>],["Transactions this month",currentMonth.filter(t=>t.transfer_direction!=="in").length,<ArrowLeftRight key="transfer" className="size-5 text-mm-primary"/>]].map(([label,value,icon],i)=><Card key={i} className="flex items-center gap-3"><div className="grid size-10 shrink-0 place-items-center rounded-mm-control bg-mm-hover">{icon}</div><div className="min-w-0"><p className="m-0 text-xs text-mm-muted">{label}</p><p className="mt-1 mb-0 break-words text-lg font-bold tabular-nums">{value}</p></div></Card>)}</div>
+    {activeAccounts.length>0&&<section><h2 className="mt-0 mb-3 text-lg font-bold">Account balances</h2><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{activeAccounts.map(a=><Card key={a.id}><p className="m-0 text-sm text-mm-muted">{a.name}</p><p className="mt-1 mb-0 break-words text-lg font-bold tabular-nums">{money(balanceFor(a),a.currency)}</p><p className="mt-1 mb-0 text-xs text-mm-muted">Starting balance + manual transactions</p></Card>)}</div></section>}
+    <div><h2 className="m-0 text-lg font-bold">Transaction history</h2><p className="mt-1 mb-0 text-sm text-mm-muted">{filtered.length} records</p></div>
+    <div className="grid items-end gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,140px)_minmax(0,160px)_minmax(0,150px)_auto]">
+      <Input label="Search transactions" placeholder="Search transactions" value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}}/>
+      <Select label="Type" value={typeFilter} onChange={e=>{setTypeFilter(e.target.value);setPage(0);}}><option value="all">All types</option><option value="income">Income</option><option value="expense">Expense</option><option value="transfer">Transfer</option></Select>
+      <Select label="Account" value={accountFilter} onChange={e=>{setAccountFilter(e.target.value);setPage(0);}}><option value="all">All accounts</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</Select>
+      <Select label="Month" value={monthFilter} onChange={e=>{setMonthFilter(e.target.value);setPage(0);}}><option value="all">All time</option>{months.map(m=><option key={m} value={m}>{monthsLabel(m)}</option>)}</Select>
+      <div className="flex gap-1"><Button variant="ghost" disabled={!search&&typeFilter==="all"&&accountFilter==="all"&&monthFilter==="all"} onClick={()=>{setSearch("");setTypeFilter("all");setAccountFilter("all");setMonthFilter("all");setPage(0);}}>Clear</Button><Button variant="ghost" busy={loading} aria-label="Refresh transactions" onClick={()=>void loadData()}><RefreshCw className="size-4"/></Button></div>
+    </div>
+    <div className="flex flex-wrap justify-end gap-2"><Button variant="secondary" disabled={!filtered.length} onClick={exportTransactions}><Download className="size-4"/>Export CSV</Button><Button variant="secondary" disabled={loading||!accounts.length} onClick={()=>fileInputRef.current?.click()}><Upload className="size-4"/>Import CSV</Button><Button variant="ghost" onClick={()=>downloadCsvFile("moneymanner-transactions-template.csv",[])}><Download className="size-4"/>Download template</Button><Button variant="ghost" disabled={!activeAccounts.length} onClick={downloadSample}><Download className="size-4"/>Sample CSV (1,500)</Button><input ref={fileInputRef} type="file" accept=".csv,text/csv" hidden onChange={handleImportFile}/></div>
+    {loading?<Card><LoadingState/></Card>:!filtered.length?<EmptyState title={transactions.length?"No matching transactions":"Start with your first transaction"} description={transactions.length?"Try adjusting your search or filters.":"Record income, expenses, and transfers to build your transaction history."} icon={<ArrowLeftRight className="size-6"/>} action={!transactions.length&&activeAccounts.length?<Button onClick={openCreate}>Add your first transaction</Button>:undefined}/>:<>
+      <div className="flex max-h-[560px] min-w-0 flex-col gap-2 overflow-y-auto sm:hidden">{paginatedFiltered.map(t=><Card key={t.id} className="flex flex-col gap-2"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="m-0 break-words text-sm font-bold">{t.category??(t.transaction_type==="transfer"?"Account transfer":"Uncategorised")}</p>{t.description&&<p className="mt-1 mb-0 break-words text-xs text-mm-muted">{t.description}</p>}</div><TransactionAmount item={t} currency={accountById.get(t.account_id)?.currency??"PHP"}/></div><div className="flex flex-wrap items-center justify-between gap-2 text-xs text-mm-muted"><span>{dateLabel(t.transaction_date)} · {accountById.get(t.account_id)?.name??"Unknown account"}</span><span>{transactionLabel(t)}</span></div><div className="flex justify-end gap-2">{actionsFor(t)}</div></Card>)}</div>
+      <div className="hidden min-w-0 sm:block"><DataTable headers={["Date","Details","Account","Type","Amount","Actions"]} className="max-h-[560px]">{paginatedFiltered.map(t=><tr key={t.id}><td className="whitespace-nowrap">{dateLabel(t.transaction_date)}</td><td><strong>{t.category??(t.transaction_type==="transfer"?"Account transfer":"Uncategorised")}</strong>{t.description&&<p className="mt-1 mb-0 break-words text-xs text-mm-muted">{t.description}</p>}</td><td>{accountById.get(t.account_id)?.name??"Unknown account"}</td><td className="whitespace-nowrap">{transactionLabel(t)}</td><td><TransactionAmount item={t} currency={accountById.get(t.account_id)?.currency??"PHP"}/></td><td><div className="flex gap-1">{actionsFor(t)}</div></td></tr>)}</DataTable></div>
+      <Pagination count={filtered.length} page={currentPage} rowsPerPage={rowsPerPage} onPageChange={setPage} onRowsPerPageChange={n=>{setRowsPerPage(n);setPage(0);}}/>
+    </>}
+    {importOpen&&<Modal titleId="mm-csv-import-title" busy={importing} onClose={()=>setImportOpen(false)}><div className="flex flex-col gap-3 p-5"><h2 id="mm-csv-import-title" className="m-0 text-xl font-bold">Import MoneyManner CSV</h2><p className="m-0 break-all text-sm text-mm-muted">{importName}</p><Alert>MoneyManner and legacy BudgetNest transaction CSV exports are supported. Accounts must already exist on this device. Existing records and linked system transactions are not imported again.</Alert><p className="m-0 text-sm font-semibold">{importRows.length} ready to import · {importErrors.length} issues</p>{importErrors.length>0&&<Alert tone="warning">{importErrors.slice(0,5).map((message,i)=><p key={i} className="m-0 break-words">{message}</p>)}{importErrors.length>5&&<p className="m-0 text-xs">And {importErrors.length-5} more issue(s).</p>}</Alert>}{!importRows.length&&<Alert>There are no new valid transactions to import.</Alert>}{error&&<Alert tone="error">{error}</Alert>}<div className="flex justify-end gap-2"><Button variant="secondary" disabled={importing} onClick={()=>setImportOpen(false)}>Cancel</Button><Button busy={importing} disabled={!importRows.length} onClick={()=>void confirmImport()}>Import {importRows.length} entries</Button></div></div></Modal>}
+    {dialogOpen&&<TransactionDialog editing={Boolean(editing)} accounts={activeAccounts} initial={form} saving={saving} onClose={()=>setDialogOpen(false)} onSave={saveTransaction}/>}
+    {deleteTarget&&<Modal titleId="mm-delete-transaction-title" busy={saving} onClose={()=>setDeleteTarget(null)}><div className="flex flex-col gap-3 p-5"><h2 id="mm-delete-transaction-title" className="m-0 text-xl font-bold">{deleteTarget.transfer_group_id?"Delete this transfer?":"Delete this transaction?"}</h2><p className="m-0 text-sm text-mm-muted">{deleteTarget.transfer_group_id?"This removes both matching entries from the source and destination accounts.":"This transaction will be removed and the account balance will be recalculated."}</p><Card><p className="m-0 font-semibold">{deleteTarget.category??(deleteTarget.transaction_type==="transfer"?"Account transfer":"Uncategorised")}</p>{deleteTarget.description?.trim()&&<p className="mt-1 mb-0 text-sm text-mm-muted">{deleteTarget.description.trim()}</p>}<p className="mt-1 mb-2 text-xs text-mm-muted">{dateLabel(deleteTarget.transaction_date)} · {accountById.get(deleteTarget.account_id)?.name??"Unknown account"}</p><TransactionAmount item={deleteTarget} currency={accountById.get(deleteTarget.account_id)?.currency??"PHP"}/></Card><Alert tone="warning">Deleting financial records cannot be undone from the Transactions screen. If you may need this record later, export a backup first.</Alert><div className="flex justify-end gap-2"><Button variant="secondary" disabled={saving} onClick={()=>setDeleteTarget(null)}>Cancel</Button><Button variant="danger" busy={saving} onClick={()=>void deleteTransaction()}>Delete</Button></div></div></Modal>}
+  </div>;
 }
