@@ -1,4 +1,5 @@
 import type { Table } from "dexie";
+import { defaultCategoryName, resolveCategoryChoice } from "@/domain/categories";
 import { getLocalDatabase, type AccountRecord, type LocalRecord, type TransactionRecord } from "./local-database";
 import { allocateLoanPayment, calculateLoanPaymentState, loanIsPaid } from "@/domain/loan";
 import { addSubscriptionBillingPeriod, subscriptionBillingAnchor } from "@/domain/subscription";
@@ -63,7 +64,30 @@ export async function listLocalAccounts(includeDeleted = false) { return new Loc
 export async function saveLocalAccount(input: AccountInput, recordActivity = true) { const { id, ...rest } = input; const row = await new LocalRepository(getLocalDatabase().accounts).put({ id: id || newId(), ...rest }); if (recordActivity) await recordLocalActivity("account.created", "account", row.id, { name: row.name }); return row; }
 export async function updateLocalAccount(id: string, patch: Partial<Omit<AccountRecord, "id" | "createdAt" | "updatedAt">>) { const row = await new LocalRepository(getLocalDatabase().accounts).update(id, patch); await recordLocalActivity(patch.is_archived !== undefined ? "account.archived" : "account.updated", "account", row.id, { name: row.name, is_archived: row.is_archived }); return row; }
 export async function removeLocalAccount(id: string) { const row = await getLocalDatabase().accounts.get(id); await new LocalRepository(getLocalDatabase().accounts).remove(id); if (row && !row.deletedAt) await recordLocalActivity("account.deleted", "account", id, { name: row.name }); }
-export async function listLocalTransactions(includeDeleted = false) { return new LocalRepository(getLocalDatabase().transactions).list(includeDeleted); }
+export async function listLocalTransactions(includeDeleted = false) {
+ const db=getLocalDatabase();
+ const [rows,categories]=await Promise.all([new LocalRepository(db.transactions).list(includeDeleted),db.categories.toArray()]);
+ const byId=new Map(categories.map(category=>[category.id,category]));
+ return rows.map(row=>{
+  // Read legacy recurring category IDs as names, without rewriting historical rows.
+  const category=row.category&&(row.recurring_rule_id||row.id.startsWith("recurring-"))?byId.get(row.category):undefined;
+  return category&&category.type===row.transaction_type?{...row,category:category.name}:row;
+ });
+}
+export async function listLocalCategories(){return new LocalRepository(getLocalDatabase().categories).list();}
+async function ensureRecurringCategory(value:string,type:"income"|"expense") {
+ const db=getLocalDatabase(),rows=await db.categories.toArray();
+ const found=resolveCategoryChoice(rows,value,type);
+ if(found)return found;
+ if(rows.some(row=>row.id===value))throw new Error("Choose a valid category for this recurring item.");
+ const name=defaultCategoryName(value,type);
+ if(!name)throw new Error("Choose a valid category for this recurring item.");
+ const id="system-category-"+type+"-"+encodeURIComponent(name.toLowerCase()),now=timestamp();
+ const existing=await db.categories.get(id);
+ if(existing?.deletedAt)throw new Error("Choose a valid category for this recurring item.");
+ const category={id,name,type,icon:null,color:null,is_system:true,createdAt:now,updatedAt:now};
+ await db.categories.put(category);return category;
+}
 function assertValidTransactionDate(value: string, label = "transaction date") {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value + "T00:00:00.000Z")) || new Date(value + "T00:00:00.000Z").toISOString().slice(0, 10) !== value) {
     throw new Error("Enter a valid " + label + ".");
@@ -305,8 +329,7 @@ export async function saveLocalRecurringRule(input: RecurringRuleInput) {
   ]);
   if (!account || account.deletedAt || account.is_archived) throw new Error("Choose an active account.");
   if (!input.category_id.trim()) throw new Error("Choose a category.");
-  const category = await db.categories.get(input.category_id);
-  if (!category || category.deletedAt || category.type !== input.type) throw new Error("Choose a valid category for this recurring item.");
+  const category = await ensureRecurringCategory(input.category_id,input.type);
   if (existing?.deletedAt) throw new Error("Recurring schedule was deleted.");
   const hasGenerated = existing ? (await db.transactions.toArray()).some(transaction => transaction.recurring_rule_id === existing.id) : false;
   const nextDate = existing && hasGenerated ? existing.next_occurrence_date : input.start_date;
@@ -315,7 +338,7 @@ export async function saveLocalRecurringRule(input: RecurringRuleInput) {
   const now = timestamp();
   const record = {
     id: input.id || newId(), name, type: input.type, amount: input.amount,
-    account_id: input.account_id, category_id: input.category_id,
+    account_id: input.account_id, category_id: category.id,
     frequency: input.frequency, interval_count: input.interval_count,
     start_date: input.start_date, next_occurrence_date: nextDate,
     end_date: input.end_date || null, is_active: existing?.is_active ?? true,
@@ -342,7 +365,7 @@ export async function generateLocalRecurringEntries(throughDate: string) {
   const db = getLocalDatabase();
   compareDateOnly(throughDate, throughDate);
   let generatedCount = 0, skippedCount = 0;
-  await db.transaction("rw", db.recurring_rules, db.transactions, db.accounts, async () => {
+  await db.transaction("rw", db.recurring_rules, db.transactions, db.accounts, db.categories, async () => {
     const rules = (await db.recurring_rules.toArray()).filter(rule => !rule.deletedAt && rule.is_active)
       .sort((a, b) => a.next_occurrence_date.localeCompare(b.next_occurrence_date));
     const now = timestamp();
@@ -361,17 +384,17 @@ export async function generateLocalRecurringEntries(throughDate: string) {
       }
       const account = await db.accounts.get(rule.account_id);
       if (!account || account.deletedAt || account.is_archived) throw new Error("A recurring schedule uses an archived or missing account. Update the schedule before generating entries.");
-      if (!rule.category_id.trim()) throw new Error("A recurring schedule has no category. Edit the schedule before generating entries.");
+      const category=await ensureRecurringCategory(rule.category_id,rule.type);
       for (const occurrenceDate of dates) {
         const id = "recurring-" + rule.id + "-" + occurrenceDate;
         const existing = await db.transactions.get(id);
-        if (existing || hasMatchingManualRecurringTransaction(rule, occurrenceDate, existingTransactions)) {
+        if (existing || hasMatchingManualRecurringTransaction({...rule,category_id:category.name}, occurrenceDate, existingTransactions)) {
           skippedCount++;
           continue;
         }
         await db.transactions.add({
           id, account_id: rule.account_id, transaction_type: rule.type,
-          amount: rule.amount, category: rule.category_id, description: rule.name,
+          amount: rule.amount, category: category.name, description: rule.name,
           transaction_date: occurrenceDate, transfer_group_id: null, transfer_direction: null,
           recurring_rule_id: rule.id, recurring_occurrence_date: occurrenceDate,
           createdAt: now, updatedAt: now,
@@ -383,7 +406,7 @@ export async function generateLocalRecurringEntries(throughDate: string) {
       while (compareDateOnly(advanceDateForRule(rule.start_date, nextIndex, rule.frequency as RecurringFrequency), lastDate) <= 0) nextIndex += rule.interval_count;
       const nextDate = advanceDateForRule(rule.start_date, nextIndex, rule.frequency as RecurringFrequency);
       const complete = Boolean(rule.end_date && compareDateOnly(nextDate, rule.end_date) > 0);
-      await db.recurring_rules.put({ ...rule, next_occurrence_date: nextDate, is_active: !complete, updatedAt: now });
+      await db.recurring_rules.put({ ...rule, category_id:category.id, next_occurrence_date: nextDate, is_active: !complete, updatedAt: now });
     }
   });
   if (generatedCount || skippedCount) await recordLocalActivity("recurring.entries_generated", "recurring", "batch", { generated: generatedCount, skipped: skippedCount, through_date: throughDate });

@@ -76,6 +76,9 @@ export function validateCanonicalSnapshot(value: unknown): asserts value is Cano
       }
     }
     idsByCollection.set(name, ids);
+    if (name === "subscriptions") {
+      for (const row of rows as CanonicalRecord[]) if(row.billingAnchorDay!==undefined&&(!Number.isInteger(row.billingAnchorDay)||(row.billingAnchorDay as number)<1||(row.billingAnchorDay as number)>31))throw new Error("Invalid subscription billing anchor.");
+    }
     if (name === "loan_payments") {
       for (const row of rows as CanonicalRecord[]) {
         if (row.allocationMethod !== undefined &&

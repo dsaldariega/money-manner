@@ -334,3 +334,13 @@ test("subscription billing anchor survives February and latest payment removal",
  assert.equal((await getLocalDatabase().subscriptions.get(sub.id))?.next_billing_date,"2026-02-28");
  assert.equal((await getLocalDatabase().subscriptions.get(sub.id))?.billing_anchor_day,30);
 });
+
+test("recurring schedules store category IDs but generate recognizable category names",async()=>{
+ const account=await saveLocalAccount({name:"Cash",account_type:"cash",currency:"PHP",opening_balance:0,is_archived:false},false);
+ const rule=await saveLocalRecurringRule({name:"Salary",type:"income",amount:100,account_id:account.id,category_id:"Salary",frequency:"monthly",interval_count:1,start_date:"2026-01-31"});
+ const db=getLocalDatabase();
+ assert.equal((await db.categories.get(rule.category_id))?.name,"Salary");
+ await saveLocalTransaction({account_id:account.id,transaction_type:"income",amount:100,category:"Salary",description:null,transaction_date:"2026-01-31",transfer_group_id:null,transfer_direction:null},false);
+ assert.deepEqual(await generateLocalRecurringEntries("2026-02-28"),{generatedCount:1,skippedCount:1});
+ assert.equal((await db.transactions.get("recurring-"+rule.id+"-2026-02-28"))?.category,"Salary");
+});

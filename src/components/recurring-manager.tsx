@@ -12,18 +12,15 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { cx } from "@/components/ui/classes";
 import {
-  generateLocalRecurringEntries, listLocalAccounts, listLocalRecurringRules,
+  generateLocalRecurringEntries, listLocalAccounts, listLocalRecurringRules, listLocalCategories,
   listLocalTransactions, removeLocalRecurringRule, saveLocalRecurringRule,
   setLocalRecurringRuleActive,
 } from "@/database";
-import type { AccountRecord, RecurringRuleRecord } from "@/database";
+import type { AccountRecord, RecurringRuleRecord, CategoryRecord } from "@/database";
+import { DEFAULT_CATEGORIES, resolveCategoryChoice } from "@/domain/categories";
 import type { RecurringFrequency } from "@/domain/recurring";
 import { buildRecurringGenerationPreview, hasMatchingManualRecurringTransaction } from "@/domain/recurring";
 
-const categories: Record<"income" | "expense", string[]> = {
-  income: ["Salary", "Business", "Freelance", "Investment", "Gift", "Other income"],
-  expense: ["Food & dining", "Groceries", "Transportation", "Housing", "Bills & utilities", "Shopping", "Health", "Education", "Entertainment", "Travel", "Personal care", "Family", "Other expense"],
-};
 const today = () => {
   const date = new Date();
   return [date.getFullYear(), String(date.getMonth()+1).padStart(2,"0"), String(date.getDate()).padStart(2,"0")].join("-");
@@ -49,6 +46,7 @@ function repeatLabel(rule: RecurringRuleRecord) {
 export function RecurringManager() {
   const [rules, setRules] = useState<RecurringRuleRecord[]>([]);
   const [accounts, setAccounts] = useState<AccountRecord[]>([]);
+  const [categoryRows,setCategoryRows]=useState<CategoryRecord[]>([]);
   const [transactions, setTransactions] = useState<Awaited<ReturnType<typeof listLocalTransactions>>>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -62,12 +60,12 @@ export function RecurringManager() {
   const [generating, setGenerating] = useState(false);
 
   const load = useCallback(async () => {
-    const [nextRules, nextAccounts, nextTransactions] = await Promise.all([
-      listLocalRecurringRules(), listLocalAccounts(), listLocalTransactions(),
+    const [nextRules, nextAccounts, nextTransactions, nextCategories] = await Promise.all([
+      listLocalRecurringRules(), listLocalAccounts(), listLocalTransactions(), listLocalCategories(),
     ]);
     setRules(nextRules.filter(rule => !rule.deletedAt));
     setAccounts(nextAccounts.filter(account => !account.is_archived));
-    setTransactions(nextTransactions);
+    setTransactions(nextTransactions);setCategoryRows(nextCategories);
   }, []);
   useEffect(() => {
     let active = true;
@@ -84,6 +82,7 @@ export function RecurringManager() {
 
   const accountById = useMemo(() => new Map(accounts.map(account => [account.id, account] as const)), [accounts]);
   const activeRules = rules.filter(rule => rule.is_active);
+  const categoryOptions=(type:"income"|"expense")=>[...categoryRows.filter(c=>c.type===type).map(c=>({value:c.id,label:c.name})),...DEFAULT_CATEGORIES[type].filter(name=>!categoryRows.some(c=>c.type===type&&c.name.toLowerCase()===name.toLowerCase())).map(name=>({value:name,label:name}))];
   const generationPreview = useMemo(() => {
     try {
       const entries = buildRecurringGenerationPreview(rules, throughDate).map(({ rule, dates }) => ({
@@ -91,7 +90,9 @@ export function RecurringManager() {
         dates,
         manualMatchDates: dates.filter(date => {
           const sourceRule = rules.find(candidate => candidate.id === rule.id);
-          return sourceRule ? hasMatchingManualRecurringTransaction(sourceRule, date, transactions) : false;
+          if(!sourceRule)return false;
+          const label=resolveCategoryChoice(categoryRows,sourceRule.category_id,sourceRule.type)?.name??sourceRule.category_id;
+          return transactions.some(t=>t.id==="recurring-"+sourceRule.id+"-"+date)||hasMatchingManualRecurringTransaction({...sourceRule,category_id:label}, date, transactions);
         }),
       }));
       return { entries, error: "" };
@@ -101,11 +102,11 @@ export function RecurringManager() {
         error: e instanceof Error ? e.message : "Unable to preview recurring entries.",
       };
     }
-  }, [rules, throughDate, transactions]);
+  }, [rules, throughDate, transactions, categoryRows]);
   function openCreate() {
     const first = accounts[0];
     setEditing(null);
-    setForm({ ...blankForm(), account_id: first?.id ?? "" });
+    setForm({ ...blankForm(), account_id: first?.id ?? "",category_id:categoryRows.find(c=>c.type==="expense"&&c.name==="Food & dining")?.id??"Food & dining" });
     setError(""); setNotice(""); setDialogOpen(true);
   }
   function openEdit(rule: RecurringRuleRecord) {
@@ -167,15 +168,15 @@ export function RecurringManager() {
     {notice&&<Alert tone="success" onClose={()=>setNotice("")}>{notice}</Alert>}{error&&!dialogOpen&&!generateOpen&&<Alert tone="error" onClose={()=>setError("")}>{error}</Alert>}
     {loading?<Card><LoadingState/></Card>:!rules.length?<EmptyState title="No recurring schedules yet" description="Add salary, rent, utilities, allowances, or other repeating income and expenses." icon={<RefreshCw className="size-6"/>} action={<Button onClick={openCreate} disabled={!accounts.length}>Create your first schedule</Button>}/>:<>
       <div className="flex flex-wrap gap-2 text-xs">{[rules.length+" schedules",activeRules.length+" active",rules.length-activeRules.length+" paused"].map(label=><span key={label} className="rounded-full border border-solid border-mm-border px-3 py-1.5">{label}</span>)}</div>
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{rules.map(rule=>{const account=accountById.get(rule.account_id);const generatedCount=transactions.filter(t=>t.recurring_rule_id===rule.id&&!t.deletedAt).length;return <Card key={rule.id} className={cx("flex flex-col gap-3",!rule.is_active&&"opacity-75")}><div className="flex items-start justify-between gap-2"><div className="min-w-0"><h3 className="m-0 break-words text-base font-bold">{rule.name}</h3><p className="mt-1 mb-0 text-xs text-mm-muted">{rule.type==="income"?"Income":"Expense"} · {repeatLabel(rule)}</p></div><span className="rounded-full bg-mm-hover px-2.5 py-1 text-xs text-mm-primary">{rule.is_active?"Active":"Paused"}</span></div><p className={cx("m-0 break-words text-xl font-bold tabular-nums",rule.type==="income"&&"text-mm-income")}>{money(rule.amount,account?.currency??"PHP")}</p><div className="flex flex-col gap-1 text-sm text-mm-muted"><span>{account?.name??"Account unavailable"} · {rule.category_id}</span><span>Next: {rule.next_occurrence_date}</span>{rule.end_date&&<span>Ends: {rule.end_date}</span>}<span className="text-xs">{generatedCount} generated transaction(s)</span></div><div className="mt-auto flex flex-wrap justify-end gap-1 border-t border-solid border-mm-border pt-2"><Button variant="ghost" aria-label={"Edit "+rule.name} title="Edit schedule" onClick={()=>openEdit(rule)}><Pencil className="size-4"/></Button><Button variant="ghost" aria-label={(rule.is_active?"Pause ":"Resume ")+rule.name} title={rule.is_active?"Pause schedule":"Resume schedule"} onClick={()=>void toggle(rule)}>{rule.is_active?<PauseCircle className="size-4"/>:<PlayCircle className="size-4"/>}</Button><Button variant="danger" aria-label={"Delete "+rule.name} title="Delete schedule" onClick={()=>void remove(rule)}><Trash2 className="size-4"/></Button></div></Card>;})}</div>
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{rules.map(rule=>{const account=accountById.get(rule.account_id);const generatedCount=transactions.filter(t=>t.recurring_rule_id===rule.id&&!t.deletedAt).length;return <Card key={rule.id} className={cx("flex flex-col gap-3",!rule.is_active&&"opacity-75")}><div className="flex items-start justify-between gap-2"><div className="min-w-0"><h3 className="m-0 break-words text-base font-bold">{rule.name}</h3><p className="mt-1 mb-0 text-xs text-mm-muted">{rule.type==="income"?"Income":"Expense"} · {repeatLabel(rule)}</p></div><span className="rounded-full bg-mm-hover px-2.5 py-1 text-xs text-mm-primary">{rule.is_active?"Active":"Paused"}</span></div><p className={cx("m-0 break-words text-xl font-bold tabular-nums",rule.type==="income"&&"text-mm-income")}>{money(rule.amount,account?.currency??"PHP")}</p><div className="flex flex-col gap-1 text-sm text-mm-muted"><span>{account?.name??"Account unavailable"} · {categoryRows.find(c=>c.id===rule.category_id)?.name??rule.category_id}</span><span>Next: {rule.next_occurrence_date}</span>{rule.end_date&&<span>Ends: {rule.end_date}</span>}<span className="text-xs">{generatedCount} generated transaction(s)</span></div><div className="mt-auto flex flex-wrap justify-end gap-1 border-t border-solid border-mm-border pt-2"><Button variant="ghost" aria-label={"Edit "+rule.name} title="Edit schedule" onClick={()=>openEdit(rule)}><Pencil className="size-4"/></Button><Button variant="ghost" aria-label={(rule.is_active?"Pause ":"Resume ")+rule.name} title={rule.is_active?"Pause schedule":"Resume schedule"} onClick={()=>void toggle(rule)}>{rule.is_active?<PauseCircle className="size-4"/>:<PlayCircle className="size-4"/>}</Button><Button variant="danger" aria-label={"Delete "+rule.name} title="Delete schedule" onClick={()=>void remove(rule)}><Trash2 className="size-4"/></Button></div></Card>;})}</div>
     </>}
     {dialogOpen&&<Modal titleId="mm-recurring-title" busy={saving} onClose={()=>setDialogOpen(false)}><form className="flex flex-col gap-3 p-5" onSubmit={event=>{event.preventDefault();void save();}}><h2 id="mm-recurring-title" className="m-0 text-xl font-bold">{editing?"Edit recurring schedule":"New recurring schedule"}</h2>
       <Input label="Name" value={form.name} onChange={e=>setForm(v=>({...v,name:e.target.value}))} placeholder="e.g. Monthly salary" required/>
-      <Select label="Type" value={form.type} onChange={e=>setForm(v=>({...v,type:e.target.value as "income"|"expense",category_id:e.target.value==="income"?"Salary":"Food & dining"}))}><option value="income">Income</option><option value="expense">Expense</option></Select>
+      <Select label="Type" value={form.type} onChange={e=>setForm(v=>({...v,type:e.target.value as "income"|"expense",category_id:categoryOptions(e.target.value as "income"|"expense")[0]?.value??""}))}><option value="income">Income</option><option value="expense">Expense</option></Select>
       <Input label="Amount" type="number" value={form.amount} onChange={e=>setForm(v=>({...v,amount:e.target.value}))} min="0.01" step="any" required/>
       <Select label="Linked account" value={form.account_id} onChange={e=>setForm(v=>({...v,account_id:e.target.value}))} required><option value="">Choose account</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name} · {a.currency}</option>)}</Select>
-      <Select label="Category" value={form.category_id} onChange={e=>setForm(v=>({...v,category_id:e.target.value}))} required>{!categories[form.type].includes(form.category_id)&&<option value={form.category_id}>{form.category_id}</option>}{categories[form.type].map(c=><option key={c} value={c}>{c}</option>)}</Select>
-      <div className="grid gap-3 sm:grid-cols-2"><Input label="Repeat every" type="number" value={form.interval_count} onChange={e=>setForm(v=>({...v,interval_count:e.target.value}))} min={1} max={120} step={1} required/><Select label="Frequency" value={form.frequency} onChange={e=>setForm(v=>({...v,frequency:e.target.value as RecurringFrequency}))}>{form.frequency==="daily"&&<option value="daily">Day(s)</option>}<option value="weekly">Week(s)</option><option value="monthly">Month(s)</option><option value="yearly">Year(s)</option></Select></div>
+      <Select label="Category" value={form.category_id} onChange={e=>setForm(v=>({...v,category_id:e.target.value}))} required>{!categoryOptions(form.type).some(c=>c.value===form.category_id)&&<option value={form.category_id}>{form.category_id}</option>}{categoryOptions(form.type).map(c=><option key={c.value} value={c.value}>{c.label}</option>)}</Select>
+      <div className="grid gap-3 sm:grid-cols-2"><Input label="Repeat every" type="number" value={form.interval_count} onChange={e=>setForm(v=>({...v,interval_count:e.target.value}))} min={1} max={120} step={1} required/><Select label="Frequency" value={form.frequency} onChange={e=>setForm(v=>({...v,frequency:e.target.value as RecurringFrequency}))}><option value="daily">Day(s)</option><option value="weekly">Week(s)</option><option value="monthly">Month(s)</option><option value="yearly">Year(s)</option></Select></div>
       <Input label="Start date" type="date" value={form.start_date} onChange={e=>setForm(v=>({...v,start_date:e.target.value}))} required/><Input label="End date (optional)" type="date" value={form.end_date} onChange={e=>setForm(v=>({...v,end_date:e.target.value}))}/>
       {error&&<Alert tone="error">{error}</Alert>}<div className="flex justify-end gap-2 border-t border-solid border-mm-border pt-3"><Button variant="secondary" disabled={saving} onClick={()=>setDialogOpen(false)}>Cancel</Button><Button type="submit" busy={saving}>{editing?"Save changes":"Create schedule"}</Button></div>
     </form></Modal>}
