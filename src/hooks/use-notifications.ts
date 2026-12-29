@@ -47,6 +47,8 @@ export function useNotifications(){
     };
 
     const handleDataChanged = () => {
+      // Invalidate an already-running request immediately, not after the debounce delay.
+      sequence++;
       if (debounceTimer) clearTimeout(debounceTimer);
       debounceTimer = setTimeout(() => void loadNotifications(), 180);
     };

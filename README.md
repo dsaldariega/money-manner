@@ -150,3 +150,6 @@ The production-only Analytics component is integrated using @vercel/analytics 2.
 ## Phase 8 verification
 
 Before releasing, complete the local lint, typecheck, test and production build checks. See `docs/architecture/moneymanner-phase-8-11-regression-verification.md` for the current release checklist and `docs/architecture/moneymanner-phase-8-final-verification.md` for earlier verification notes. Transactions CSV exports are spreadsheet-safe and include a version marker; JSON backups remain the full-fidelity format. Populated workspace restore requires selecting a verified safety copy of the current records. Legacy loans remain tracker-only until separately reconciled.
+
+
+For the current architecture and release gate, see [`Phase 8.12E — Final verification`](docs/architecture/moneymanner-phase-8-12e-final-verification.md). The earlier Phase 8.11 financial verification matrix remains applicable. All runtime acceptance checks are pending until executed locally.

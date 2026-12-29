@@ -18,10 +18,10 @@ export function useWelcome(){
   useEffect(()=>{
     let active=true;
     const inspect=async()=>{
-      if(getLocalDatabase().name!==PERSONAL_DATABASE_NAME){if(active)setWelcomeOpen(false);return;}
-      if(welcomeWasDismissed()){persistWelcomeDismissal();if(active)setWelcomeOpen(false);return;}
       try{
         const db=getLocalDatabase();
+        if(db.name!==PERSONAL_DATABASE_NAME){if(active)setWelcomeOpen(false);return;}
+        if(welcomeWasDismissed()){persistWelcomeDismissal();if(active)setWelcomeOpen(false);return;}
         const counts=await Promise.all([db.accounts.count(),db.transactions.count(),db.budgets.count(),db.goals.count(),db.loans.count(),db.subscriptions.count(),db.recurring_rules.count(),db.activity.count()]);
         if(!active)return;
         if(counts.some(n=>n>0)){persistWelcomeDismissal();setWelcomeOpen(false);}
