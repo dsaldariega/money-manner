@@ -5,6 +5,8 @@
 @source "../components/ui";
 @source "../components/page-content-skeleton.tsx";
 @source "../components/app-shell.tsx";
+@source "../components/accounts-manager.tsx";
+@source "../components/recurring-manager.tsx";
 @source "../components/activity-manager.tsx";
 @source "../components/reports-manager.tsx";
 @source "../components/backup-restore-dialog.tsx";

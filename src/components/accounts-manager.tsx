@@ -1,44 +1,17 @@
 "use client";
-
-import { useCallback, useEffect, useState, useRef } from "react";
-import {
-  AccountBalanceOutlined,
-  AddRounded,
-  ArchiveOutlined,
-  AccountBalanceWalletOutlined,
-  CreditCardOutlined,
-  DeleteOutlineRounded,
-  EditOutlined,
-  MoreHorizRounded,
-  PaymentsOutlined,
-  RefreshRounded,
-  SavingsOutlined,
-  WalletOutlined,
-} from "@mui/icons-material";
-import {
-  Alert,
-  Avatar,
-  Box,
-  Button,
-  Chip,
-  CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  Divider,
-  FormControl,
-  IconButton,
-  InputLabel,
-  Menu,
-  MenuItem,
-  Paper,
-  Select,
-  Stack,
-  TextField,
-  Tooltip,
-  Typography,
-} from "@mui/material";
+import { useCallback,useEffect,useState,useRef } from "react";
+import { Wallet, Landmark, Banknote, CreditCard, PiggyBank, Plus, Archive, Trash2, Pencil, RefreshCw } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { Modal } from "@/components/ui/modal";
+import { Alert } from "@/components/ui/alert";
+import { ActionMenu, ActionMenuItem } from "@/components/ui/action-menu";
+import { LoadingState } from "@/components/ui/loading-state";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
+import { cx } from "@/components/ui/classes";
 import { listLocalAccounts, listLocalTransactions, saveLocalAccount, updateLocalAccount, getLocalDatabase } from "@/database";
 import { deleteLocalAccount, getLocalAccountDeleteImpact, type LocalAccountDeleteImpact } from "@/database/account-repository";
 import { SuccessToast } from "@/components/success-toast";
@@ -89,13 +62,13 @@ const emptyForm: AccountForm = {
   opening_balance: "0",
 };
 
-const typeIcon: Record<AccountType, typeof AccountBalanceWalletOutlined> = {
-  cash: WalletOutlined,
-  bank: AccountBalanceOutlined,
-  e_wallet: PaymentsOutlined,
-  credit: CreditCardOutlined,
-  investment: SavingsOutlined,
-  other: AccountBalanceWalletOutlined,
+const typeIcon: Record<AccountType, typeof Wallet> = {
+  cash: Wallet,
+  bank: Landmark,
+  e_wallet: Banknote,
+  credit: CreditCard,
+  investment: PiggyBank,
+  other: Wallet,
 };
 
 function formatMoney(amount: number, currency: string) {
@@ -110,14 +83,13 @@ function formatMoney(amount: number, currency: string) {
   }
 }
 
+
 function AccountDialog({
-  open,
   initialValue,
   saving,
   onClose,
   onSave,
 }: {
-  open: boolean;
   initialValue: AccountForm;
   saving: boolean;
   onClose: () => void;
@@ -138,94 +110,17 @@ function AccountDialog({
     onSave({ ...form, name, opening_balance: String(balance) });
   }
 
-  return (
-    <Dialog
-      scroll="paper"
-      open={open}
-      onClose={saving ? undefined : onClose}
-      fullWidth
-      maxWidth="sm"
-    >
-      <Box
-        component="form"
-        onSubmit={submit}
-        sx={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}
-      >
-        <DialogTitle sx={{ pb: 1, fontWeight: 700 }}>
-          {initialValue.name ? "Edit account" : "Add an account"}
-        </DialogTitle>
-        <DialogContent>
-          <Typography color="text.secondary" variant="body2" sx={{ mb: 2.5 }}>
-            Add a place where you keep or manage your money.
-          </Typography>
-          <Stack spacing={2}>
-            <TextField
-              label="Account name"
-              placeholder="e.g. Main Savings, GCash, Wallet"
-              value={form.name}
-              onChange={(event) =>
-                setForm((current) => ({ ...current, name: event.target.value }))
-              }
-              required
-              autoFocus
-              fullWidth
-              inputProps={{ maxLength: 80 }}
-            />
-            <FormControl fullWidth>
-              <InputLabel id="account-type-label">Account type</InputLabel>
-              <Select
-                labelId="account-type-label"
-                label="Account type"
-                value={form.account_type}
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    account_type: event.target.value as AccountType,
-                  }))
-                }
-              >
-                {accountTypes.map((type) => (
-                  <MenuItem key={type.value} value={type.value}>
-                    {type.label}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-            <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-              <TextField
-                label="Starting balance"
-                type="number"
-                value={form.opening_balance}
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    opening_balance: event.target.value,
-                  }))
-                }
-                fullWidth
-                inputProps={{ step: "any" }}
-              />
-            </Stack>
-            {formError && <Alert severity="error">{formError}</Alert>}
-          </Stack>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2.5 }}>
-          <Button onClick={onClose} disabled={saving} color="inherit">
-            Cancel
-          </Button>
-          <Button type="submit" variant="contained" disabled={saving}>
-            {saving ? (
-              <CircularProgress size={19} color="inherit" />
-            ) : (
-              "Save account"
-            )}
-          </Button>
-        </DialogActions>
-      </Box>
-    </Dialog>
-  );
-}
 
+  return <Modal titleId="mm-account-title" busy={saving} onClose={onClose}>
+    <form onSubmit={submit} className="flex flex-col gap-4 p-5"><h2 id="mm-account-title" className="m-0 text-xl font-bold">{initialValue.name?"Edit account":"Add an account"}</h2><p className="m-0 text-sm text-mm-muted">Add a place where you keep or manage your money.</p>
+      <Input label="Account name" placeholder="e.g. Main Savings, GCash, Wallet" value={form.name} onChange={event=>setForm(current=>({...current,name:event.target.value}))} required autoFocus maxLength={80} disabled={saving}/>
+      <Select label="Account type" value={form.account_type} onChange={event=>setForm(current=>({...current,account_type:event.target.value as AccountType}))} disabled={saving}>{accountTypes.map(type=><option key={type.value} value={type.value}>{type.label}</option>)}</Select>
+      <Input label="Starting balance" type="number" step="any" value={form.opening_balance} onChange={event=>setForm(current=>({...current,opening_balance:event.target.value}))} disabled={saving}/>
+      {formError&&<Alert tone="error">{formError}</Alert>}
+      <div className="flex justify-end gap-2 border-t border-solid border-mm-border pt-4"><Button variant="secondary" onClick={onClose} disabled={saving}>Cancel</Button><Button type="submit" busy={saving}>Save account</Button></div>
+    </form>
+  </Modal>;
+}
 export function AccountsManager() {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [transactions, setTransactions] = useState<BalanceTransaction[]>([]);
@@ -234,10 +129,6 @@ export function AccountsManager() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingAccount, setEditingAccount] = useState<Account | null>(null);
   const [formSeed, setFormSeed] = useState<AccountForm>(emptyForm);
-  const [activeMenu, setActiveMenu] = useState<{
-    element: HTMLElement;
-    account: Account;
-  } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Account | null>(null);
   const [deleteImpact, setDeleteImpact] = useState<LocalAccountDeleteImpact | null>(null);
   const [deleteImpactLoading, setDeleteImpactLoading] = useState(false);
@@ -299,7 +190,6 @@ export function AccountsManager() {
       account_type: account.account_type,
       opening_balance: String(account.opening_balance),
     });
-    setActiveMenu(null);
     setDialogOpen(true);
   }
 
@@ -337,7 +227,6 @@ export function AccountsManager() {
   }
 
   async function toggleArchive(account: Account) {
-    setActiveMenu(null);
     try {
       await updateLocalAccount(account.id, { is_archived: !account.is_archived });
       setNotice(
@@ -401,391 +290,15 @@ export function AccountsManager() {
       ? formatMoney(totalCurrentBalance, activeAccounts[0]?.currency ?? "PHP")
       : "Multiple currencies";
 
-  return (
-    <Stack spacing={3}>
-      <Stack
-        direction={{ xs: "column", sm: "row" }}
-        alignItems={{ xs: "stretch", sm: "center" }}
-        justifyContent="space-between"
-        spacing={2}
-       className="budgetnest-page-header">
-        <Box>
-          <Typography variant="h4" fontWeight={700} letterSpacing={-0.8}>
-            Accounts
-          </Typography>
-          <Typography color="text.secondary" sx={{ mt: 0.7 }}>
-            Keep your cash, bank accounts, and e-wallets organized in one place.
-          </Typography>
-        </Box>
-        <Button
-          variant="contained"
-          startIcon={<AddRounded />}
-          onClick={openCreate}
-          sx={{ alignSelf: { xs: "stretch", sm: "auto" } }}
-        >
-          Add account
-        </Button>
-      </Stack>
 
-      {error && (
-        <Alert severity="error" onClose={() => setError("")}>
-          {error}
-        </Alert>
-      )}
-      <SuccessToast message={notice} onClose={() => setNotice("")} />
-
-      <Box
-        sx={{
-          display: "grid",
-          gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" },
-          gap: 2,
-        }}
-      >
-        <Paper sx={{ p: 2.5, borderRadius: 1.5 }}>
-          <Stack direction="row" alignItems="center" spacing={1.2}>
-            <Avatar
-              variant="rounded"
-              sx={{
-                bgcolor: "action.hover",
-                color: "primary.main",
-                width: 42,
-                height: 42,
-              }}
-            >
-              <AccountBalanceWalletOutlined />
-            </Avatar>
-            <Box>
-              <Typography variant="caption" color="text.secondary">
-                Active accounts
-              </Typography>
-              <Typography variant="h5" fontWeight={700}>
-                {activeAccounts.length}
-              </Typography>
-            </Box>
-          </Stack>
-        </Paper>
-        <Paper sx={{ p: 2.5, borderRadius: 1.5 }}>
-          <Stack direction="row" alignItems="center" spacing={1.2}>
-            <Avatar
-              variant="rounded"
-              sx={{
-                bgcolor: "action.hover",
-                color: "success.main",
-                width: 42,
-                height: 42,
-              }}
-            >
-              <AccountBalanceWalletOutlined />
-            </Avatar>
-            <Box>
-              <Typography variant="caption" color="text.secondary">
-                Combined current balance
-              </Typography>
-              <Typography
-                variant="h5"
-                fontWeight={700}
-                sx={{ fontSize: { xs: 21, sm: 24 } }}
-              >
-                {summaryBalance}
-              </Typography>
-            </Box>
-          </Stack>
-        </Paper>
-      </Box>
-
-      <Stack direction="row" alignItems="center" justifyContent="space-between">
-        <Box>
-          <Typography variant="h6" fontWeight={700}>
-            Your accounts
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            {visibleAccounts.length}{" "}
-            {visibleAccounts.length === 1 ? "account" : "accounts"} shown
-          </Typography>
-        </Box>
-        <Stack direction="row" spacing={1} alignItems="center">
-          <Button
-            size="small"
-            color="inherit"
-            onClick={() => setShowArchived((value) => !value)}
-          >
-            {showArchived ? "Hide archived" : "Show archived"}
-          </Button>
-          <Tooltip title="Refresh accounts">
-            <span>
-              <IconButton
-                onClick={() => void loadAccounts()}
-                disabled={loading}
-                aria-label="Refresh accounts"
-              >
-                <RefreshRounded />
-              </IconButton>
-            </span>
-          </Tooltip>
-        </Stack>
-      </Stack>
-
-      {loading ? (
-        <Paper
-          sx={{
-            minHeight: 220,
-            display: "grid",
-            placeItems: "center",
-            borderRadius: 1.5,
-          }}
-        >
-          <CircularProgress size={28} />
-        </Paper>
-      ) : visibleAccounts.length === 0 ? (
-        <Paper
-          sx={{
-            p: { xs: 3, md: 5 },
-            minHeight: 260,
-            display: "grid",
-            placeItems: "center",
-            textAlign: "center",
-            borderRadius: 1.5,
-          }}
-        >
-          <Stack alignItems="center" spacing={1.2} sx={{ maxWidth: 390 }}>
-            <Avatar
-              variant="rounded"
-              sx={{
-                width: 58,
-                height: 58,
-                bgcolor: "action.hover",
-                color: "text.secondary",
-              }}
-            >
-              <AccountBalanceWalletOutlined fontSize="large" />
-            </Avatar>
-            <Typography variant="h6">
-              {showArchived
-                ? "No archived accounts"
-                : "Start with your first account"}
-            </Typography>
-            <Typography color="text.secondary" variant="body2">
-              {showArchived
-                ? "Accounts you archive will appear here."
-                : "Add the places where you keep your money. You can connect transactions, budgets, and goals to an account later."}
-            </Typography>
-            {!showArchived && (
-              <Button
-                variant="contained"
-                startIcon={<AddRounded />}
-                onClick={openCreate}
-                sx={{ mt: 1 }}
-              >
-                Add your first account
-              </Button>
-            )}
-          </Stack>
-        </Paper>
-      ) : (
-        <Box
-          sx={{
-            display: "grid",
-            gridTemplateColumns: {
-              xs: "1fr",
-              md: "repeat(2, minmax(0, 1fr))",
-              xl: "repeat(3, minmax(0, 1fr))",
-            },
-            gap: 2,
-          }}
-        >
-          {visibleAccounts.map((account) => {
-            const Icon =
-              typeIcon[account.account_type] ?? AccountBalanceWalletOutlined;
-            return (
-              <Paper
-                key={account.id}
-                sx={{
-                  p: 2.3,
-                  borderRadius: 1.5,
-                  opacity: account.is_archived ? 0.68 : 1,
-                  transition: "border-color 160ms ease, transform 160ms ease",
-                  "&:hover": {
-                    borderColor: "primary.main",
-                    transform: "translateY(-2px)",
-                  },
-                }}
-                variant="outlined"
-              >
-                <Stack direction="row" alignItems="flex-start" spacing={1.5}>
-                  <Avatar
-                    variant="rounded"
-                    sx={{
-                      width: 46,
-                      height: 46,
-                      bgcolor: "action.hover",
-                      color: "primary.main",
-                    }}
-                  >
-                    <Icon />
-                  </Avatar>
-                  <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography fontWeight={600} noWrap>
-                      {account.name}
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      {accountTypes.find(
-                        (type) => type.value === account.account_type,
-                      )?.label ?? "Account"}
-                    </Typography>
-                  </Box>
-                  <IconButton
-                    size="small"
-                    aria-label={`Actions for ${account.name}`}
-                    onClick={(event) =>
-                      setActiveMenu({ element: event.currentTarget, account })
-                    }
-                  >
-                    <MoreHorizRounded />
-                  </IconButton>
-                </Stack>
-                <Divider sx={{ my: 2 }} />
-                <Typography variant="caption" color="text.secondary">
-                  Current balance
-                </Typography>
-                <Typography
-                  variant="h5"
-                  fontWeight={700}
-                  letterSpacing={-0.5}
-                  sx={{ mt: 0.35 }}
-                >
-                  {formatMoney(currentBalance(account), account.currency)}
-                </Typography>
-                <Stack
-                  direction="row"
-                  alignItems="center"
-                  justifyContent="space-between"
-                  sx={{ mt: 2 }}
-                >
-                  <Chip
-                    size="small"
-                    label={account.currency}
-                    variant="outlined"
-                  />
-                  {account.is_archived && (
-                    <Chip size="small" label="Archived" color="default" />
-                  )}
-                </Stack>
-              </Paper>
-            );
-          })}
-        </Box>
-      )}
-
-      <Menu
-        anchorEl={activeMenu?.element ?? null}
-        open={Boolean(activeMenu)}
-        onClose={() => setActiveMenu(null)}
-      >
-        <MenuItem onClick={() => activeMenu && openEdit(activeMenu.account)}>
-          <EditOutlined fontSize="small" sx={{ mr: 1.2 }} /> Edit account
-        </MenuItem>
-        <MenuItem
-          onClick={() => activeMenu && void toggleArchive(activeMenu.account)}
-        >
-          <ArchiveOutlined fontSize="small" sx={{ mr: 1.2 }} />{" "}
-          {activeMenu?.account.is_archived
-            ? "Restore account"
-            : "Archive account"}
-        </MenuItem>
-        <Divider />
-        <MenuItem
-          sx={{ color: "error.main" }}
-          onClick={() => {
-            const target = activeMenu?.account ?? null;
-            setDeleteImpact(null);
-            setDeleteImpactLoading(Boolean(target));
-            setDeleteTarget(target);
-            setActiveMenu(null);
-          }}
-        >
-          <DeleteOutlineRounded fontSize="small" sx={{ mr: 1.2 }} /> Delete
-          account
-        </MenuItem>
-      </Menu>
-
-      {dialogOpen && <AccountDialog
-        open={dialogOpen}
-        initialValue={formSeed}
-        saving={saving}
-        onClose={() => setDialogOpen(false)}
-        onSave={saveAccount}
-      />}
-
-      <Dialog
-        scroll="paper"
-        open={Boolean(deleteTarget)}
-        onClose={() => !saving && setDeleteTarget(null)}
-        maxWidth="xs"
-        fullWidth
-      >
-        <DialogTitle fontWeight={700}>Delete this account?</DialogTitle>
-        <DialogContent>
-          <Typography color="text.secondary" variant="body2">
-            You are about to remove <strong>{deleteTarget?.name}</strong> from this browser&apos;s active data.
-            Its related financial records will also be removed from the active workspace.
-          </Typography>
-          {deleteImpactLoading ? (
-            <Stack direction="row" alignItems="center" spacing={1} sx={{ mt: 2 }}>
-              <CircularProgress size={17} />
-              <Typography variant="body2" color="text.secondary">
-                Checking related records…
-              </Typography>
-            </Stack>
-          ) : deleteImpact ? (
-            <Box sx={{ mt: 2, p: 1.5, borderRadius: 1.25, bgcolor: "action.hover" }}>
-              <Typography variant="body2" fontWeight={700} sx={{ mb: 0.7 }}>
-                Records affected
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                {[
-                  [deleteImpact.transactions, "transaction"],
-                  [deleteImpact.budgets, "budget"],
-                  [deleteImpact.goals, "goal"],
-                  [deleteImpact.loans, "loan"],
-                  [deleteImpact.subscriptions, "subscription"],
-                  [deleteImpact.recurringRules, "recurring rule"],
-                ]
-                  .filter(([count]) => Number(count) > 0)
-                  .map(([count, label]) => String(count) + " " + (Number(count) === 1 ? label : String(label) + "s"))
-                  .join(" · ") || "No related records will be removed."}
-              </Typography>
-              <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
-                Deleted records remain as tombstones for backup and sync integrity.
-              </Typography>
-            </Box>
-          ) : (
-            <Alert severity="warning" sx={{ mt: 2 }}>
-              The related-record impact could not be checked. Cancel and try again before deleting this account.
-            </Alert>
-          )}
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2.5 }}>
-          <Button
-            color="inherit"
-            onClick={() => setDeleteTarget(null)}
-            disabled={saving}
-          >
-            Cancel
-          </Button>
-          <Button
-            color="error"
-            variant="contained"
-            onClick={() => void deleteAccount()}
-            disabled={saving || deleteImpactLoading || !deleteImpact}
-          >
-            {saving ? (
-              <CircularProgress size={18} color="inherit" />
-            ) : (
-              "Delete account"
-            )}
-          </Button>
-        </DialogActions>
-      </Dialog>
-    </Stack>
-  );
+  return <div className="flex min-w-0 flex-col gap-5">
+    <PageHeader title="Accounts" description="Keep your cash, bank accounts, and e-wallets organized in one place." actions={<Button onClick={openCreate}><Plus className="size-4"/>Add account</Button>}/>
+    {error&&<Alert tone="error" onClose={()=>setError("")}>{error}</Alert>}
+    <SuccessToast message={notice} onClose={()=>setNotice("")}/>
+    <div className="grid gap-3 sm:grid-cols-2">{[["Active accounts",activeAccounts.length],["Combined current balance",summaryBalance]].map(([label,value])=><Card key={label} className="flex items-center gap-3"><div className="grid size-11 shrink-0 place-items-center rounded-mm-control bg-mm-hover text-mm-primary"><Wallet className="size-5"/></div><div className="min-w-0"><p className="m-0 text-xs text-mm-muted">{label}</p><p className="mt-1 mb-0 break-words text-xl font-bold tabular-nums">{value}</p></div></Card>)}</div>
+    <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="m-0 text-lg font-bold">Your accounts</h2><p className="mt-1 mb-0 text-sm text-mm-muted">{visibleAccounts.length} {visibleAccounts.length===1?"account":"accounts"} shown</p></div><div className="flex flex-wrap gap-2"><Button variant="ghost" onClick={()=>setShowArchived(value=>!value)}>{showArchived?"Hide archived":"Show archived"}</Button><Button variant="ghost" busy={loading} aria-label="Refresh accounts" onClick={()=>void loadAccounts()}><RefreshCw className="size-4"/></Button></div></div>
+    {loading?<Card><LoadingState/></Card>:visibleAccounts.length===0?<EmptyState title={showArchived?"No archived accounts":"Start with your first account"} description={showArchived?"Accounts you archive will appear here.":"Add the places where you keep your money. You can connect transactions, budgets, and goals to an account later."} icon={<Wallet className="size-6"/>} action={!showArchived?<Button onClick={openCreate}><Plus className="size-4"/>Add your first account</Button>:undefined}/>:<div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{visibleAccounts.map(account=>{const Icon=typeIcon[account.account_type]??Wallet;return <Card key={account.id} className={cx("flex flex-col gap-4",account.is_archived&&"opacity-70")}><div className="flex items-start gap-3"><div className="grid size-12 shrink-0 place-items-center rounded-mm-control bg-mm-hover text-mm-primary"><Icon className="size-6"/></div><div className="min-w-0 flex-1"><h3 className="m-0 break-words text-base font-semibold">{account.name}</h3><p className="mt-1 mb-0 text-xs text-mm-muted">{accountTypes.find(type=>type.value===account.account_type)?.label??"Account"}</p></div><ActionMenu label={"Actions for "+account.name}>{close=><><ActionMenuItem onClick={()=>{close();openEdit(account);}}><Pencil className="size-4"/>Edit account</ActionMenuItem><ActionMenuItem onClick={()=>{close();void toggleArchive(account);}}><Archive className="size-4"/>{account.is_archived?"Restore account":"Archive account"}</ActionMenuItem><ActionMenuItem danger onClick={()=>{close();setDeleteImpact(null);setDeleteImpactLoading(true);setDeleteTarget(account);}}><Trash2 className="size-4"/>Delete account</ActionMenuItem></>}</ActionMenu></div><div className="border-t border-solid border-mm-border pt-3"><p className="m-0 text-xs text-mm-muted">Current balance</p><p className="mt-1 mb-0 break-words text-xl font-bold tabular-nums">{formatMoney(currentBalance(account),account.currency)}</p></div><div className="flex flex-wrap justify-between gap-2 text-xs"><span className="rounded-full border border-solid border-mm-border px-2.5 py-1">{account.currency}</span>{account.is_archived&&<span className="rounded-full bg-mm-hover px-2.5 py-1 text-mm-muted">Archived</span>}</div></Card>;})}</div>}
+    {dialogOpen&&<AccountDialog initialValue={formSeed} saving={saving} onClose={()=>setDialogOpen(false)} onSave={saveAccount}/>}
+    {deleteTarget&&<Modal titleId="mm-delete-account-title" busy={saving} onClose={()=>setDeleteTarget(null)}><div className="flex flex-col gap-3 p-5"><h2 id="mm-delete-account-title" className="m-0 text-xl font-bold">Delete this account?</h2><p className="m-0 text-sm leading-6 text-mm-muted">You are about to remove <strong>{deleteTarget.name}</strong> from this browser&apos;s active data. Its related financial records will also be removed from the active workspace.</p>{deleteImpactLoading?<p role="status" className="text-sm text-mm-muted">Checking related records…</p>:deleteImpact?<div className="rounded-mm-control bg-mm-hover p-3 text-sm"><strong>Records affected</strong><p className="mt-1 mb-0">{[[deleteImpact.transactions,"transaction"],[deleteImpact.budgets,"budget"],[deleteImpact.goals,"goal"],[deleteImpact.goalContributions,"goal contribution"],[deleteImpact.loans,"loan"],[deleteImpact.loanPayments,"loan payment"],[deleteImpact.subscriptions,"subscription"],[deleteImpact.subscriptionPayments,"subscription payment"],[deleteImpact.recurringRules,"recurring rule"]].filter(([count])=>Number(count)>0).map(([count,label])=>String(count)+" "+(Number(count)===1?label:String(label)+"s")).join(" · ")||"No related records will be removed."}</p><p className="mt-2 mb-0 text-xs text-mm-muted">Deleted records remain as tombstones for backup and sync integrity.</p></div>:<Alert tone="warning">The related-record impact could not be checked. Cancel and try again before deleting this account.</Alert>}<div className="flex justify-end gap-2"><Button variant="secondary" disabled={saving} onClick={()=>setDeleteTarget(null)}>Cancel</Button><Button variant="danger" busy={saving} disabled={deleteImpactLoading||!deleteImpact} onClick={()=>void deleteAccount()}>Delete account</Button></div></div></Modal>}
+  </div>;
 }

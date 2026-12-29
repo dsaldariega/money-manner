@@ -1,15 +1,16 @@
 "use client";
-
-import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  AddRounded, AutorenewRounded, CalendarMonthRounded, DeleteOutlineRounded,
-  EditOutlined, PauseCircleOutlineRounded, PlayCircleOutlineRounded,
-} from "@mui/icons-material";
-import {
-  Alert, Box, Button, Card, CardContent, Chip, CircularProgress, Dialog,
-  DialogActions, DialogContent, DialogTitle, Divider, FormControl, Grid,
-  IconButton, InputLabel, MenuItem, Select, Stack, TextField, Tooltip, Typography,
-} from "@mui/material";
+import { useCallback,useEffect,useMemo,useState } from "react";
+import { Plus, CalendarClock, RefreshCw, Pencil, PauseCircle, PlayCircle, Trash2 } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { Modal } from "@/components/ui/modal";
+import { Alert } from "@/components/ui/alert";
+import { LoadingState } from "@/components/ui/loading-state";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
+import { cx } from "@/components/ui/classes";
 import {
   generateLocalRecurringEntries, listLocalAccounts, listLocalRecurringRules,
   listLocalTransactions, removeLocalRecurringRule, saveLocalRecurringRule,
@@ -159,133 +160,27 @@ export function RecurringManager() {
     finally { setGenerating(false); }
   }
 
-  return (
-    <Stack spacing={3}>
-      <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ xs: "stretch", sm: "center" }} justifyContent="space-between" spacing={2} className="budgetnest-page-header">
-        <Box>
-          <Typography variant="h4" fontWeight={750}>Recurring</Typography>
-          <Typography color="text.secondary" sx={{ mt: 0.5 }}>Plan regular income and expenses, then generate the entries when you’re ready.</Typography>
-        </Box>
-        <Stack direction="row" spacing={1}>
-          <Button variant="outlined" startIcon={<CalendarMonthRounded />} onClick={() => { setThroughDate(today()); setGenerateOpen(true); }}>Generate due entries</Button>
-          <Button variant="contained" startIcon={<AddRounded />} onClick={openCreate} disabled={!accounts.length}>Add schedule</Button>
-        </Stack>
-      </Stack>
-      <Alert severity="info">Nothing is added to your accounts automatically. Review your schedules and generate due entries explicitly. Generated entries are included in balances and reports, but are managed here rather than in the manual Transactions list.</Alert>
-      {notice && <Alert severity="success" onClose={() => setNotice("")}>{notice}</Alert>}
-      {error && !dialogOpen && <Alert severity="error" onClose={() => setError("")}>{error}</Alert>}
-      {loading ? <Box display="flex" justifyContent="center" py={6}><CircularProgress /></Box> :
-        !rules.length ? (
-          <Card variant="outlined"><CardContent sx={{ textAlign: "center", py: 6 }}>
-            <AutorenewRounded color="primary" sx={{ fontSize: 42 }} />
-            <Typography variant="h6" fontWeight={700} sx={{ mt: 1 }}>No recurring schedules yet</Typography>
-            <Typography color="text.secondary" sx={{ mt: 0.5, mb: 2 }}>Add salary, rent, utilities, allowances, or other repeating income and expenses.</Typography>
-            <Button variant="contained" onClick={openCreate} disabled={!accounts.length}>Create your first schedule</Button>
-          </CardContent></Card>
-        ) : (
-          <Stack spacing={2}>
-            <Stack direction="row" spacing={1} flexWrap="wrap">
-              <Chip label={rules.length + " schedules"} variant="outlined" />
-              <Chip label={activeRules.length + " active"} color="success" variant="outlined" />
-              <Chip label={rules.length - activeRules.length + " paused"} variant="outlined" />
-            </Stack>
-            <Grid container spacing={2}>
-              {rules.map(rule => {
-                const account = accountById.get(rule.account_id);
-                const generatedCount = transactions.filter(t => t.recurring_rule_id === rule.id && !t.deletedAt).length;
-                return <Grid key={rule.id} size={{ xs: 12, md: 6, xl: 4 }}>
-                  <Card variant="outlined" sx={{ height: "100%", opacity: rule.is_active ? 1 : 0.72 }}>
-                    <CardContent>
-                      <Stack direction="row" alignItems="flex-start" spacing={1}>
-                        <Box sx={{ flex: 1, minWidth: 0 }}>
-                          <Typography fontWeight={750} noWrap>{rule.name}</Typography>
-                          <Typography variant="body2" color="text.secondary">{rule.type === "income" ? "Income" : "Expense"} · {repeatLabel(rule)}</Typography>
-                        </Box>
-                        <Chip size="small" label={rule.is_active ? "Active" : "Paused"} color={rule.is_active ? "success" : "default"} />
-                      </Stack>
-                      <Typography variant="h5" fontWeight={800} sx={{ mt: 2, mb: 1 }} color={rule.type === "income" ? "success.main" : "text.primary"}>
-                        {money(rule.amount, account?.currency ?? "PHP")}
-                      </Typography>
-                      <Stack spacing={0.5}>
-                        <Typography variant="body2" color="text.secondary">{account?.name ?? "Account unavailable"} · {rule.category_id}</Typography>
-                        <Typography variant="body2" color="text.secondary">Next: {rule.next_occurrence_date}</Typography>
-                        {rule.end_date && <Typography variant="body2" color="text.secondary">Ends: {rule.end_date}</Typography>}
-                        <Typography variant="caption" color="text.secondary">{generatedCount} generated transaction(s)</Typography>
-                      </Stack>
-                      <Divider sx={{ my: 1.5 }} />
-                      <Stack direction="row" justifyContent="flex-end" spacing={0.5}>
-                        <Tooltip title="Edit schedule"><IconButton size="small" onClick={() => openEdit(rule)}><EditOutlined fontSize="small" /></IconButton></Tooltip>
-                        <Tooltip title={rule.is_active ? "Pause schedule" : "Resume schedule"}><IconButton size="small" onClick={() => void toggle(rule)}>{rule.is_active ? <PauseCircleOutlineRounded fontSize="small" /> : <PlayCircleOutlineRounded fontSize="small" />}</IconButton></Tooltip>
-                        <Tooltip title="Delete schedule"><IconButton size="small" color="error" onClick={() => void remove(rule)}><DeleteOutlineRounded fontSize="small" /></IconButton></Tooltip>
-                      </Stack>
-                    </CardContent>
-                  </Card>
-                </Grid>;
-              })}
-            </Grid>
-          </Stack>
-        )
-      }
-      <Dialog open={dialogOpen} onClose={() => !saving && setDialogOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>{editing ? "Edit recurring schedule" : "New recurring schedule"}</DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} sx={{ pt: 1 }}>
-            <TextField label="Name" value={form.name} onChange={e => setForm(v => ({ ...v, name: e.target.value }))} placeholder="e.g. Monthly salary" fullWidth required />
-            <FormControl fullWidth><InputLabel>Type</InputLabel><Select label="Type" value={form.type} onChange={e => setForm(v => ({ ...v, type: e.target.value as "income" | "expense", category_id: e.target.value === "income" ? "Salary" : "Food & dining" }))}><MenuItem value="income">Income</MenuItem><MenuItem value="expense">Expense</MenuItem></Select></FormControl>
-            <TextField label="Amount" type="number" value={form.amount} onChange={e => setForm(v => ({ ...v, amount: e.target.value }))} inputProps={{ min: "0.01", step: "any" }} fullWidth required />
-            <TextField select label="Linked account" value={form.account_id} onChange={e => setForm(v => ({ ...v, account_id: e.target.value }))} fullWidth>{accounts.map(a => <MenuItem key={a.id} value={a.id}>{a.name} · {a.currency}</MenuItem>)}</TextField>
-            <TextField select label="Category" value={form.category_id} onChange={e => setForm(v => ({ ...v, category_id: e.target.value }))} fullWidth>{categories[form.type].map(c => <MenuItem key={c} value={c}>{c}</MenuItem>)}</TextField>
-            <Stack direction="row" spacing={1}>
-              <TextField label="Repeat every" type="number" value={form.interval_count} onChange={e => setForm(v => ({ ...v, interval_count: e.target.value }))} inputProps={{ min: 1, max: 120, step: 1 }} sx={{ width: 130 }} />
-              <TextField select label="Frequency" value={form.frequency} onChange={e => setForm(v => ({ ...v, frequency: e.target.value as RecurringFrequency }))} fullWidth>
-                <MenuItem value="weekly">Week(s)</MenuItem><MenuItem value="monthly">Month(s)</MenuItem><MenuItem value="yearly">Year(s)</MenuItem>
-              </TextField>
-            </Stack>
-            <TextField label="Start date" type="date" value={form.start_date} onChange={e => setForm(v => ({ ...v, start_date: e.target.value }))} InputLabelProps={{ shrink: true }} fullWidth required />
-            <TextField label="End date (optional)" type="date" value={form.end_date} onChange={e => setForm(v => ({ ...v, end_date: e.target.value }))} InputLabelProps={{ shrink: true }} fullWidth />
-            {error && <Alert severity="error">{error}</Alert>}
-          </Stack>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2.5 }}><Button color="inherit" onClick={() => setDialogOpen(false)} disabled={saving}>Cancel</Button><Button variant="contained" onClick={() => void save()} disabled={saving}>{saving ? "Saving…" : editing ? "Save changes" : "Create schedule"}</Button></DialogActions>
-      </Dialog>
-      <Dialog open={generateOpen} onClose={() => !generating && setGenerateOpen(false)} fullWidth maxWidth="xs">
-        <DialogTitle>Generate due entries?</DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} sx={{ pt: 1 }}>
-            <Typography color="text.secondary" variant="body2">This creates scheduled income and expenses due through the selected date. A manual transaction is treated as already entered only when its account, type, amount, category, and date match exactly.</Typography>
-            <TextField label="Generate through" type="date" value={throughDate} onChange={e => setThroughDate(e.target.value)} InputLabelProps={{ shrink: true }} fullWidth />
-            {generationPreview.error ? (
-              <Alert severity="error">{generationPreview.error}</Alert>
-            ) : (
-              <Box>
-                <Alert severity="info" sx={{ mb: 1.5 }}>
-                  Preview: {generationPreview.entries.reduce((total, entry) => total + entry.dates.length - entry.manualMatchDates.length, 0)} transaction(s) to generate across {generationPreview.entries.length} schedule(s).
-                  {generationPreview.entries.reduce((total, entry) => total + entry.manualMatchDates.length, 0)} matching manual transaction(s) will be skipped.
-                </Alert>
-                {generationPreview.entries.length ? (
-                  <Stack spacing={1} divider={<Divider flexItem />}>
-                    {generationPreview.entries.map(({ rule, dates, manualMatchDates }) => (
-                      <Box key={rule.id}>
-                        <Stack direction="row" justifyContent="space-between" spacing={1}>
-                          <Typography variant="body2" fontWeight={650}>{rule.name}</Typography>
-                          <Typography variant="body2" color="text.secondary">{dates.length - manualMatchDates.length} to generate · {manualMatchDates.length} already entered</Typography>
-                        </Stack>
-                        <Typography variant="caption" color="text.secondary">
-                          {dates.map(date => new Date(date + "T00:00:00").toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" })).join(" · ")}
-                        </Typography>
-                      </Box>
-                    ))}
-                  </Stack>
-                ) : (
-                  <Typography variant="body2" color="text.secondary">No active recurring entries are due through this date.</Typography>
-                )}
-              </Box>
-            )}
-            {error && <Alert severity="error">{error}</Alert>}
-          </Stack>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2.5 }}><Button color="inherit" onClick={() => setGenerateOpen(false)} disabled={generating}>Cancel</Button><Button variant="contained" onClick={() => void generate()} disabled={generating || !throughDate}>{generating ? <CircularProgress size={18} color="inherit" /> : "Generate entries"}</Button></DialogActions>
-      </Dialog>
-    </Stack>
-  );
+
+  return <div className="flex min-w-0 flex-col gap-5">
+    <PageHeader title="Recurring" description="Plan regular income and expenses, then generate the entries when you’re ready." actions={<><Button variant="secondary" onClick={()=>{setThroughDate(today());setGenerateOpen(true);}}><CalendarClock className="size-4"/>Generate due entries</Button><Button onClick={openCreate} disabled={!accounts.length}><Plus className="size-4"/>Add schedule</Button></>}/>
+    <Alert>Nothing is added to your accounts automatically. Review your schedules and generate due entries explicitly. Generated entries are included in balances and reports, but are managed here rather than in the manual Transactions list.</Alert>
+    {notice&&<Alert tone="success" onClose={()=>setNotice("")}>{notice}</Alert>}{error&&!dialogOpen&&!generateOpen&&<Alert tone="error" onClose={()=>setError("")}>{error}</Alert>}
+    {loading?<Card><LoadingState/></Card>:!rules.length?<EmptyState title="No recurring schedules yet" description="Add salary, rent, utilities, allowances, or other repeating income and expenses." icon={<RefreshCw className="size-6"/>} action={<Button onClick={openCreate} disabled={!accounts.length}>Create your first schedule</Button>}/>:<>
+      <div className="flex flex-wrap gap-2 text-xs">{[rules.length+" schedules",activeRules.length+" active",rules.length-activeRules.length+" paused"].map(label=><span key={label} className="rounded-full border border-solid border-mm-border px-3 py-1.5">{label}</span>)}</div>
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{rules.map(rule=>{const account=accountById.get(rule.account_id);const generatedCount=transactions.filter(t=>t.recurring_rule_id===rule.id&&!t.deletedAt).length;return <Card key={rule.id} className={cx("flex flex-col gap-3",!rule.is_active&&"opacity-75")}><div className="flex items-start justify-between gap-2"><div className="min-w-0"><h3 className="m-0 break-words text-base font-bold">{rule.name}</h3><p className="mt-1 mb-0 text-xs text-mm-muted">{rule.type==="income"?"Income":"Expense"} · {repeatLabel(rule)}</p></div><span className="rounded-full bg-mm-hover px-2.5 py-1 text-xs text-mm-primary">{rule.is_active?"Active":"Paused"}</span></div><p className={cx("m-0 break-words text-xl font-bold tabular-nums",rule.type==="income"&&"text-mm-income")}>{money(rule.amount,account?.currency??"PHP")}</p><div className="flex flex-col gap-1 text-sm text-mm-muted"><span>{account?.name??"Account unavailable"} · {rule.category_id}</span><span>Next: {rule.next_occurrence_date}</span>{rule.end_date&&<span>Ends: {rule.end_date}</span>}<span className="text-xs">{generatedCount} generated transaction(s)</span></div><div className="mt-auto flex flex-wrap justify-end gap-1 border-t border-solid border-mm-border pt-2"><Button variant="ghost" aria-label={"Edit "+rule.name} title="Edit schedule" onClick={()=>openEdit(rule)}><Pencil className="size-4"/></Button><Button variant="ghost" aria-label={(rule.is_active?"Pause ":"Resume ")+rule.name} title={rule.is_active?"Pause schedule":"Resume schedule"} onClick={()=>void toggle(rule)}>{rule.is_active?<PauseCircle className="size-4"/>:<PlayCircle className="size-4"/>}</Button><Button variant="danger" aria-label={"Delete "+rule.name} title="Delete schedule" onClick={()=>void remove(rule)}><Trash2 className="size-4"/></Button></div></Card>;})}</div>
+    </>}
+    {dialogOpen&&<Modal titleId="mm-recurring-title" busy={saving} onClose={()=>setDialogOpen(false)}><form className="flex flex-col gap-3 p-5" onSubmit={event=>{event.preventDefault();void save();}}><h2 id="mm-recurring-title" className="m-0 text-xl font-bold">{editing?"Edit recurring schedule":"New recurring schedule"}</h2>
+      <Input label="Name" value={form.name} onChange={e=>setForm(v=>({...v,name:e.target.value}))} placeholder="e.g. Monthly salary" required/>
+      <Select label="Type" value={form.type} onChange={e=>setForm(v=>({...v,type:e.target.value as "income"|"expense",category_id:e.target.value==="income"?"Salary":"Food & dining"}))}><option value="income">Income</option><option value="expense">Expense</option></Select>
+      <Input label="Amount" type="number" value={form.amount} onChange={e=>setForm(v=>({...v,amount:e.target.value}))} min="0.01" step="any" required/>
+      <Select label="Linked account" value={form.account_id} onChange={e=>setForm(v=>({...v,account_id:e.target.value}))} required><option value="">Choose account</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name} · {a.currency}</option>)}</Select>
+      <Select label="Category" value={form.category_id} onChange={e=>setForm(v=>({...v,category_id:e.target.value}))} required>{!categories[form.type].includes(form.category_id)&&<option value={form.category_id}>{form.category_id}</option>}{categories[form.type].map(c=><option key={c} value={c}>{c}</option>)}</Select>
+      <div className="grid gap-3 sm:grid-cols-2"><Input label="Repeat every" type="number" value={form.interval_count} onChange={e=>setForm(v=>({...v,interval_count:e.target.value}))} min={1} max={120} step={1} required/><Select label="Frequency" value={form.frequency} onChange={e=>setForm(v=>({...v,frequency:e.target.value as RecurringFrequency}))}>{form.frequency==="daily"&&<option value="daily">Day(s)</option>}<option value="weekly">Week(s)</option><option value="monthly">Month(s)</option><option value="yearly">Year(s)</option></Select></div>
+      <Input label="Start date" type="date" value={form.start_date} onChange={e=>setForm(v=>({...v,start_date:e.target.value}))} required/><Input label="End date (optional)" type="date" value={form.end_date} onChange={e=>setForm(v=>({...v,end_date:e.target.value}))}/>
+      {error&&<Alert tone="error">{error}</Alert>}<div className="flex justify-end gap-2 border-t border-solid border-mm-border pt-3"><Button variant="secondary" disabled={saving} onClick={()=>setDialogOpen(false)}>Cancel</Button><Button type="submit" busy={saving}>{editing?"Save changes":"Create schedule"}</Button></div>
+    </form></Modal>}
+    {generateOpen&&<Modal titleId="mm-generate-title" busy={generating} onClose={()=>setGenerateOpen(false)}><div className="flex flex-col gap-3 p-5"><h2 id="mm-generate-title" className="m-0 text-xl font-bold">Generate due entries?</h2><p className="m-0 text-sm leading-6 text-mm-muted">This creates scheduled income and expenses due through the selected date. A manual transaction is treated as already entered only when its account, type, amount, category, and date match exactly.</p><Input label="Generate through" type="date" value={throughDate} onChange={e=>setThroughDate(e.target.value)}/>
+      {generationPreview.error?<Alert tone="error">{generationPreview.error}</Alert>:<><Alert>Preview: {generationPreview.entries.reduce((total,entry)=>total+entry.dates.length-entry.manualMatchDates.length,0)} transaction(s) to generate across {generationPreview.entries.length} schedule(s). {generationPreview.entries.reduce((total,entry)=>total+entry.manualMatchDates.length,0)} matching manual transaction(s) will be skipped.</Alert>{generationPreview.entries.length?<div className="flex flex-col gap-2">{generationPreview.entries.map(({rule,dates,manualMatchDates})=><div key={rule.id} className="border-b border-solid border-mm-border pb-2"><div className="flex flex-wrap justify-between gap-1 text-sm"><strong>{rule.name}</strong><span className="text-mm-muted">{dates.length-manualMatchDates.length} to generate · {manualMatchDates.length} already entered</span></div><p className="mt-1 mb-0 text-xs text-mm-muted">{dates.map(date=>new Date(date+"T00:00:00").toLocaleDateString("en-PH",{month:"short",day:"numeric",year:"numeric"})).join(" · ")}</p></div>)}</div>:<p className="m-0 text-sm text-mm-muted">No active recurring entries are due through this date.</p>}</>}
+      {error&&<Alert tone="error">{error}</Alert>}<div className="flex justify-end gap-2 border-t border-solid border-mm-border pt-3"><Button variant="secondary" disabled={generating} onClick={()=>setGenerateOpen(false)}>Cancel</Button><Button busy={generating} disabled={!throughDate||Boolean(generationPreview.error)} onClick={()=>void generate()}>Generate entries</Button></div></div></Modal>}
+  </div>;
 }
