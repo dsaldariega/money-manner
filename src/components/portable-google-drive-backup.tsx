@@ -1,11 +1,8 @@
 "use client";
-
-import { useEffect, useState } from "react";
-import {
-  Alert, Button, CircularProgress,
-  Box, Paper, Stack, Typography,
-} from "@mui/material";
-import { CloudDownloadRounded, CloudUploadRounded } from "@mui/icons-material";
+import { useEffect,useState } from "react";
+import { Download, Upload } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { cx } from "@/components/ui/classes";
 import { createCompleteWebCanonicalSnapshot } from "@/sync/complete-adapters";
 import { prepareBrowserRestore, restoreBrowserBackup } from "@/sync/browser-restore";
 import { BackupRestoreDialog } from "@/components/backup-restore-dialog";
@@ -93,65 +90,13 @@ export function PortableGoogleDriveBackup({ token }: { token: string }) {
     setPending(null);
   }
 
-  return (
-    <Stack spacing={1.5} sx={{ width: "100%" }}>
-      {error && <Alert severity="error">{error}</Alert>}
-      {status && <Alert severity="success">{status}</Alert>}
 
-      <Box>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-          {files.length ? "Select a backup below, then choose an action." : "Create your first backup or connect later to import one."}
-        </Typography>
-        {files.length > 0 && (
-          <Stack spacing={1} sx={{ mb: 1.5 }}>
-            {files.map(file => (
-              <Paper
-                key={file.id}
-                variant="outlined"
-                sx={{ p: 1.25, borderColor: selectedId === file.id ? "primary.main" : "divider" }}
-              >
-                <Button
-                  color={selectedId === file.id ? "primary" : "inherit"}
-                  variant="text"
-                  onClick={() => setSelectedId(file.id)}
-                  sx={{ justifyContent: "flex-start", textTransform: "none", width: "100%", minWidth: 0 }}
-                >
-                  <Stack alignItems="flex-start" sx={{ minWidth: 0 }}>
-                    <Typography variant="body2" fontWeight={600} sx={{ overflowWrap: "anywhere" }}>{file.name}</Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      {file.modifiedTime ? new Date(file.modifiedTime).toLocaleString() : "Date unavailable"}
-                    </Typography>
-                  </Stack>
-                </Button>
-              </Paper>
-            ))}
-          </Stack>
-        )}
-        <Stack direction="row" spacing={1} alignItems="center">
-          <Button
-            fullWidth
-            variant="contained"
-            startIcon={busy ? <CircularProgress size={16} color="inherit" /> : <CloudUploadRounded />}
-            onClick={() => void saveToDrive()}
-            disabled={busy || !folder}
-            sx={{ minWidth: 0 }}
-          >
-            {busy ? "Working…" : "Back up"}
-          </Button>
-          <Button
-            fullWidth
-            variant="outlined"
-            startIcon={busy ? <CircularProgress size={16} /> : <CloudDownloadRounded />}
-            onClick={() => void prepareImport()}
-            disabled={busy || !selectedId}
-            sx={{ minWidth: 0 }}
-          >
-            Restore
-          </Button>
-        </Stack>
-      </Box>
-
-      {pending && <BackupRestoreDialog source={pending.name} preview={pending.preview} busy={busy} onCancel={cancelImport} onConfirm={() => void confirmImport()} />}
-    </Stack>
-  );
+  return <div className="flex w-full min-w-0 flex-col gap-3">
+    {error&&<div role="alert" className="rounded-mm-control bg-mm-danger-surface p-3 text-sm text-mm-danger-text">{error}</div>}
+    {status&&<div role="status" className="rounded-mm-control bg-mm-hover p-3 text-sm text-mm-primary">{status}</div>}
+    <p className="m-0 text-sm leading-6 text-mm-muted">{files.length?"Select a backup below, then choose an action.":"Create your first backup or connect later to import one."}</p>
+    {files.length>0&&<div className="flex max-h-[280px] flex-col gap-2 overflow-y-auto">{files.map(file=><button type="button" key={file.id} aria-pressed={selectedId===file.id} disabled={busy} onClick={()=>setSelectedId(file.id)} className={cx("mm-focus flex min-h-[52px] cursor-pointer flex-col items-start gap-1 rounded-mm-control border border-solid px-3 py-2 text-left text-mm-text",selectedId===file.id?"border-mm-primary bg-mm-hover":"border-mm-border bg-mm-surface hover:bg-mm-hover")}><span className="w-full break-all text-sm font-semibold">{file.name}</span><span className="text-xs text-mm-muted">{file.modifiedTime?new Date(file.modifiedTime).toLocaleString():"Date unavailable"}</span></button>)}</div>}
+    <div className="flex flex-wrap gap-2"><Button className="flex-1" busy={busy} disabled={!folder} onClick={()=>void saveToDrive()}><Upload className="size-4"/>{busy?"Working…":"Back up"}</Button><Button className="flex-1" variant="secondary" busy={busy} disabled={!selectedId} onClick={()=>void prepareImport()}><Download className="size-4"/>Restore</Button></div>
+    {pending&&<BackupRestoreDialog source={pending.name} preview={pending.preview} busy={busy} onCancel={cancelImport} onConfirm={()=>void confirmImport()}/>}
+  </div>;
 }

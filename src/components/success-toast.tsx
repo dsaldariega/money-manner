@@ -1,19 +1,10 @@
 "use client";
-
-import { Alert, Slide, Snackbar, useMediaQuery } from "@mui/material";
-import { useTheme } from "@mui/material/styles";
-import {
-  CheckCircleRounded, DeleteOutlineRounded, EditRounded, ErrorOutlineRounded,
-  InfoOutlined, WarningAmberRounded,
-} from "@mui/icons-material";
-import type { ReactElement } from "react";
-
+import { useEffect, useRef } from "react";
+import { CircleCheck, Pencil, Trash2, CircleAlert, Info, TriangleAlert, X } from "lucide-react";
+import { cx } from "@/components/ui/classes";
 type ToastKind = "success" | "update" | "delete" | "warning" | "error" | "info";
 type SuccessToastProps = { message: string; onClose: () => void; type?: ToastKind };
 
-function SlideFromRight(props: React.ComponentProps<typeof Slide>) {
-  return <Slide {...props} direction="left" />;
-}
 
 function getToastKind(message: string): ToastKind {
   if (/\b(deleted|removed)\b/i.test(message)) return "delete";
@@ -24,51 +15,19 @@ function getToastKind(message: string): ToastKind {
   return "success";
 }
 
-const styles: Record<ToastKind, { severity: "success" | "info" | "warning" | "error"; icon: ReactElement; background?: string }> = {
-  success: { severity: "success", icon: <CheckCircleRounded /> },
-  update: { severity: "info", icon: <EditRounded /> },
-  delete: { severity: "error", icon: <DeleteOutlineRounded /> },
-  warning: { severity: "warning", icon: <WarningAmberRounded /> },
-  error: { severity: "error", icon: <ErrorOutlineRounded /> },
-  info: { severity: "info", icon: <InfoOutlined /> },
-};
 
-export function SuccessToast({ message, onClose, type }: SuccessToastProps) {
-  const theme = useTheme();
-  const mobile = useMediaQuery(theme.breakpoints.down("sm"));
-  const kind = type ?? getToastKind(message);
-  const style = styles[kind];
-  return (
-    <Snackbar
-      open={Boolean(message)}
-      autoHideDuration={kind === "error" ? 6000 : 4000}
-      onClose={(_, reason) => { if (reason !== "clickaway") onClose(); }}
-      anchorOrigin={{ vertical: "top", horizontal: mobile ? "center" : "right" }}
-      TransitionComponent={SlideFromRight}
-      sx={{
-        width: mobile ? "calc(100vw - 32px)" : 380,
-        maxWidth: "calc(100vw - 32px)",
-        zIndex: theme.zIndex.snackbar,
-        mt: { xs: 1, sm: 1.5 },
-        mr: { sm: 1.5 },
-      }}
-    >
-      <Alert
-        severity={style.severity}
-        variant="filled"
-        icon={style.icon}
-        onClose={onClose}
-        elevation={6}
-        sx={{
-          width: "100%", alignItems: "center", px: 1.8, py: 1.15,
-          borderRadius: 2, boxShadow: 5,
-          ...(style.background ? { bgcolor: style.background, "& .MuiAlert-icon": { color: "#fff" } } : {}),
-          "& .MuiAlert-message": { fontSize: "0.9rem", lineHeight: 1.45, fontWeight: 550 },
-          "& .MuiAlert-action": { alignItems: "center", pt: 0, mr: -0.5 },
-        }}
-      >
-        {message}
-      </Alert>
-    </Snackbar>
-  );
+const icons={success:CircleCheck,update:Pencil,delete:Trash2,warning:TriangleAlert,error:CircleAlert,info:Info};
+
+export function SuccessToast({message,onClose,type}:SuccessToastProps) {
+  const kind=type??getToastKind(message);
+  const Icon=icons[kind];
+  const closeRef=useRef(onClose);
+  useEffect(()=>{closeRef.current=onClose;},[onClose]);
+  useEffect(()=>{
+    if(!message)return;
+    const timer=window.setTimeout(()=>closeRef.current(),kind==="error"?6000:4000);
+    return ()=>window.clearTimeout(timer);
+  },[message,kind]);
+  if(!message)return null;
+  return <div role={kind==="error"?"alert":"status"} className={cx("fixed top-3 right-3 left-3 z-[1500] flex items-start gap-3 rounded-mm-card border border-solid border-mm-border p-3 shadow-lg sm:left-auto sm:w-[380px]",kind==="error"||kind==="delete"?"bg-mm-danger-surface text-mm-danger-text":"bg-mm-surface text-mm-text")}><Icon aria-hidden="true" className="mt-1 size-5 shrink-0"/><span className="min-w-0 flex-1 break-words pt-0.5 text-sm font-medium leading-6">{message}</span><button type="button" onClick={onClose} aria-label="Dismiss notification" className="mm-focus cursor-pointer rounded-mm-control border-0 bg-transparent p-2 text-current"><X className="size-4"/></button></div>;
 }

@@ -207,7 +207,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Navigation pathname={pathname}/>
         <div className="m-3 rounded-mm-card bg-mm-hover p-3 text-xs leading-5 text-mm-muted"><strong className="text-mm-text">A little progress adds up.</strong><div>Build a clearer picture of your money, one entry at a time.</div></div>
       </aside>
-      {mobileOpen&&<Modal titleId="mm-navigation-title" onClose={()=>setMobileOpen(false)} className="inset-y-0 right-auto left-0 m-0 h-dvh max-h-dvh w-[min(280px,calc(100vw-40px))] max-w-none rounded-none">
+      {mobileOpen&&<Modal titleId="mm-navigation-title" onClose={()=>setMobileOpen(false)} drawer>
         <div className="flex h-full min-h-0 flex-col">
           <div id="mm-navigation-title" className="flex h-[68px] shrink-0 items-center justify-between gap-2 border-b border-solid border-mm-border px-3"><Brand/><button type="button" className={iconButton} aria-label="Close navigation" onClick={()=>setMobileOpen(false)}><X className="size-5"/></button></div>
           <Navigation pathname={pathname} onSelect={()=>setMobileOpen(false)}/>

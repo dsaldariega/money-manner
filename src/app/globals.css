@@ -8,6 +8,10 @@
 @source "../components/activity-manager.tsx";
 @source "../components/reports-manager.tsx";
 @source "../components/backup-restore-dialog.tsx";
+@source "../components/local-settings-manager.tsx";
+@source "../components/google-drive-sync-manager.tsx";
+@source "../components/portable-google-drive-backup.tsx";
+@source "../components/success-toast.tsx";
 @source "./about";
 @source "./privacy";
 
@@ -70,7 +74,7 @@ html[data-theme="dark"] {
   --budgetnest-category-terracotta: #DFA08E;
 }
 body { margin: 0; }
-a { color: inherit; text-decoration: none; }
+@layer base { a { color: inherit; text-decoration: none; } }
 ::selection { background: rgba(120, 155, 130, 0.24); }
 
 /* Shared MUI interaction language */
@@ -89,7 +93,7 @@ a { color: inherit; text-decoration: none; }
   from { opacity: 0; transform: translateY(5px); }
   to { opacity: 1; transform: translateY(0); }
 }
-:focus-visible { outline-color: var(--mui-palette-primary-main, #355C4A); }
+@layer base { :focus-visible { outline-color: var(--mm-primary, #355C4A); } }
 .MuiButton-root:focus-visible,
 .MuiIconButton-root:focus-visible,
 .MuiListItemButton-root:focus-visible {

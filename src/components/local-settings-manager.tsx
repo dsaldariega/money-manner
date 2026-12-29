@@ -1,14 +1,11 @@
 "use client";
+import { type ChangeEvent, useEffect, useRef, useState } from "react";
+import { Download, Upload, FolderOpen, Monitor, Sun, Moon, Settings, Palette } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
+import { PageHeader } from "@/components/ui/page-header";
 
-import { ChangeEvent, useEffect, useState } from "react";
-import {
-  Alert, Box, Button, CircularProgress,
-  MenuItem, Paper, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
-} from "@mui/material";
-import {
-  BackupRounded, CloudDownloadRounded, CloudUploadRounded, FolderOpenRounded,
-  PaletteRounded, SettingsRounded, ComputerOutlined, LightModeOutlined, DarkModeOutlined, FileDownloadRounded,
-} from "@mui/icons-material";
 import { getLocalDatabase } from "@/database";
 import { useThemeMode } from "@/components/theme-provider";
 import { GoogleDriveSyncManager } from "@/components/google-drive-sync-manager";
@@ -27,6 +24,7 @@ const currencies = [
 ];
 
 export function LocalSettingsManager() {
+  const fileInput = useRef<HTMLInputElement>(null);
   const { preference, setPreference } = useThemeMode();
   const [currency, setCurrency] = useState("PHP");
   const [loading, setLoading] = useState(true);
@@ -46,7 +44,7 @@ export function LocalSettingsManager() {
         .map(async table => [table.name, await table.count()] as const)),
     ]).then(([setting, counts]) => {
       if (!active) return;
-      if (typeof setting?.value === "string") setCurrency(setting.value);
+      setCurrency(typeof setting?.value === "string" ? setting.value : "PHP");
       setRecordCounts(Object.fromEntries(counts));
     }).catch(cause => {
       if (active) setToast({ severity: "error", message: cause instanceof Error ? cause.message : "Unable to load settings." });
@@ -122,169 +120,25 @@ export function LocalSettingsManager() {
 
   const totalRecords = Object.values(recordCounts).reduce((sum, count) => sum + count, 0);
 
-  return (
-    <Stack spacing={3}>
-      <Box className="budgetnest-page-header">
-        <Typography variant="h4" fontWeight={700} letterSpacing={-0.8}>Settings</Typography>
-        <Typography color="text.secondary" sx={{ mt: 0.7 }}>
-          Manage your preferences and keep your MoneyManner data portable.
-        </Typography>
-      </Box>
 
-      {toast && <SuccessToast message={toast.message} type={toast.severity} onClose={() => setToast(null)} /> }
-
-      <Box sx={{
-        display: "grid",
-        gridTemplateColumns: { xs: "1fr", md: "repeat(2, minmax(0, 1fr))" },
-        gap: 3,
-        alignItems: "start",
-      }}>
-        <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 1.5 }}>
-          <Stack spacing={2}>
-            <Stack direction="row" spacing={1.2} alignItems="center">
-              <SettingsRounded color="primary" />
-              <Typography variant="h6" fontWeight={700}>General preferences</Typography>
-            </Stack>
-            <TextField
-              select
-              label="Default currency"
-              value={currency}
-              onChange={event => void saveCurrency(event.target.value)}
-              disabled={loading || saving}
-              helperText="Used as the default currency when creating new accounts. Existing account currencies are not changed."
-              sx={{ maxWidth: 420 }}
-            >
-              {currencies.map(item => (
-                <MenuItem key={item.code} value={item.code}>{item.code} — {item.name}</MenuItem>
-              ))}
-            </TextField>
-            {loading && <CircularProgress size={20} />}
-          </Stack>
-        </Paper>
-
-        <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 1.5 }}>
-          <Stack spacing={2}>
-            <Stack direction="row" spacing={1.2} alignItems="center">
-              <PaletteRounded color="primary" />
-              <Typography variant="h6" fontWeight={700}>Appearance</Typography>
-            </Stack>
-            <Typography variant="body2" color="text.secondary">
-              Choose how MoneyManner looks on this device.
-            </Typography>
-            <ToggleButtonGroup
-              exclusive
-              value={preference}
-              onChange={(_, value: "system" | "light" | "dark" | null) => { if (value) setPreference(value); }}
-              size="small"
-              aria-label="Appearance preference"
-              sx={{
-                alignSelf: { xs: "stretch", sm: "flex-start" },
-                p: 0.35,
-                gap: 0.25,
-                border: 1,
-                borderColor: "divider",
-                borderRadius: 1,
-                bgcolor: "action.hover",
-                "& .MuiToggleButtonGroup-grouped": {
-                  border: 0,
-                  borderRadius: "8px !important",
-                  mx: 0,
-                  px: { xs: 1, sm: 1.25 },
-                  py: 0.65,
-                  color: "text.secondary",
-                  flex: { xs: 1, sm: "initial" },
-                  gap: 0.75,
-                  textTransform: "none",
-                },
-                "& .Mui-selected": {
-                  bgcolor: "background.paper !important",
-                  color: "primary.main",
-                  boxShadow: 1,
-                },
-              }}
-            >
-              <ToggleButton value="system" aria-label="Use system appearance"><ComputerOutlined fontSize="small" />System</ToggleButton>
-              <ToggleButton value="light" aria-label="Use light appearance"><LightModeOutlined fontSize="small" />Light</ToggleButton>
-              <ToggleButton value="dark" aria-label="Use dark appearance"><DarkModeOutlined fontSize="small" />Dark</ToggleButton>
-            </ToggleButtonGroup>
-          </Stack>
-        </Paper>
-      </Box>
-
-      <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 1.5 }}>
-        <Stack spacing={2.5}>
-          <Box>
-            <Stack direction="row" spacing={1.2} alignItems="center">
-              <BackupRounded color="primary" />
-              <Typography variant="h6" fontWeight={700}>Backup & Restore</Typography>
-            </Stack>
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.7 }}>
-              Save a complete copy of your MoneyManner data or restore it on another device.
-              Choose your device or Google Drive as the backup location.
-            </Typography>
-          </Box>
-
-          <Stack spacing={2}>
-            <Paper variant="outlined" sx={{ p: 2, minWidth: 0 }}>
-              <Stack spacing={1.5}>
-                <Stack direction="row" spacing={1.2} alignItems="center">
-                  <FolderOpenRounded color="primary" />
-                  <Typography variant="subtitle1" fontWeight={700}>On this device</Typography>
-                </Stack>
-                <Typography variant="body2" color="text.secondary">
-                  Export or restore a complete JSON backup. Restoring replaces the current workspace; transaction CSV imports remain additive from the Transactions page.
-                </Typography>
-                <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
-                  <Button
-                    fullWidth
-                    variant="contained"
-                    startIcon={exportingBackup ? <CircularProgress size={16} color="inherit" /> : <CloudDownloadRounded />}
-                    onClick={() => void exportFullBackup()}
-                    disabled={exportingBackup || importingBackup}
-                    sx={{ minWidth: 0 }}
-                  >
-                    {exportingBackup ? "Preparing…" : "Export JSON backup"}
-                  </Button>
-                  <Button
-                    fullWidth
-                    variant="outlined"
-                    component="label"
-                    startIcon={importingBackup ? <CircularProgress size={16} /> : <CloudUploadRounded />}
-                    disabled={exportingBackup || importingBackup}
-                    sx={{ minWidth: 0 }}
-                  >
-                    Restore JSON backup
-                    <input hidden type="file" accept=".json,application/json" onChange={event => void chooseFullBackup(event)} />
-                  </Button>
-                </Stack>
-                <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
-                  <Button fullWidth variant="text" color="inherit" startIcon={<FileDownloadRounded />} onClick={() => downloadBackup("moneymanner-import-template.json", {
-                    format: "budgetnest.sync-snapshot", protocolVersion: 1, schemaVersion: 1,
-                    exportedAt: new Date().toISOString(), deviceId: "replace-with-a-unique-device-id",
-                    collections: { accounts: [], categories: [], recurring_rules: [], transactions: [], budgets: [], savings_goals: [], goal_contributions: [], subscriptions: [], subscription_payments: [], loans: [], loan_payments: [], activity_logs: [], app_settings: [] },
-                  })}>
-                    Download JSON template
-                  </Button>
-                  <Button fullWidth variant="text" color="inherit" startIcon={<FileDownloadRounded />} component="a" href="/templates/budgetnest-sample-data.json" download>
-                    Download sample JSON
-                  </Button>
-                </Stack>
-              </Stack>
-            </Paper>
-
-            <GoogleDriveSyncManager />
-          </Stack>
-
-          <Alert severity="warning">
-            JSON backups replace the complete workspace when restored. Before replacing existing data, MoneyManner requests a safety download of the current workspace. Verify your saved backup before restoring. Portable JSON backups are not encrypted, so store them securely.
-          </Alert>
-          <Typography variant="caption" color="text.secondary">
-            {totalRecords.toLocaleString()} records currently stored on this device across {Object.keys(recordCounts).length} collections. Backups include supported accounts, transactions, budgets, goals, recurring schedules, subscriptions, loans, payments, activity history, and portable preferences.
-          </Typography>
-        </Stack>
-      </Paper>
-
-      {pendingBackup && <BackupRestoreDialog source={pendingBackup.name} preview={pendingBackup.preview} busy={importingBackup} onCancel={() => setPendingBackup(null)} onConfirm={() => void importFullBackup()} />}
-    </Stack>
-  );
+  return <div className="flex min-w-0 flex-col gap-5">
+    <PageHeader title="Settings" description="Manage your preferences and keep your MoneyManner data portable."/>
+    {toast&&<SuccessToast message={toast.message} type={toast.severity} onClose={()=>setToast(null)}/>}
+    <div className="grid gap-4 md:grid-cols-2">
+      <Card className="flex flex-col gap-4"><h2 className="m-0 flex items-center gap-2 text-lg font-semibold"><Settings className="size-5 text-mm-primary"/>General preferences</h2><Select label="Default currency" value={currency} disabled={loading||saving} onChange={event=>void saveCurrency(event.target.value)}>{currencies.map(item=><option key={item.code} value={item.code}>{item.code} — {item.name}</option>)}</Select><p className="m-0 text-xs leading-5 text-mm-muted">Used as the default currency when creating new accounts. Existing account currencies are not changed.</p></Card>
+      <Card className="flex flex-col gap-4"><h2 className="m-0 flex items-center gap-2 text-lg font-semibold"><Palette className="size-5 text-mm-primary"/>Appearance</h2><p className="m-0 text-sm text-mm-muted">Choose how MoneyManner looks on this device.</p><div className="flex flex-wrap gap-2" aria-label="Appearance preference">{([{value:"system",label:"System",icon:Monitor},{value:"light",label:"Light",icon:Sun},{value:"dark",label:"Dark",icon:Moon}] as const).map(item=><Button key={item.value} variant={preference===item.value?"primary":"secondary"} aria-pressed={preference===item.value} onClick={()=>setPreference(item.value)}><item.icon className="size-4"/>{item.label}</Button>)}</div></Card>
+    </div>
+    <Card className="flex flex-col gap-4"><div><h2 className="m-0 flex items-center gap-2 text-lg font-semibold"><Download className="size-5 text-mm-primary"/>Backup &amp; Restore</h2><p className="mt-2 mb-0 text-sm leading-6 text-mm-muted">Save a complete copy of your MoneyManner data or restore it on another device. Choose your device or Google Drive as the backup location.</p></div>
+      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+        <Card className="flex flex-col gap-3"><h3 className="m-0 flex items-center gap-2 text-base font-semibold"><FolderOpen className="size-5 text-mm-primary"/>On this device</h3><p className="m-0 text-sm leading-6 text-mm-muted">Export or restore a complete JSON backup. Restoring replaces the current workspace; transaction CSV imports remain additive from the Transactions page.</p>
+          <div className="flex flex-wrap gap-2"><Button className="flex-1" busy={exportingBackup} disabled={importingBackup} onClick={()=>void exportFullBackup()}><Download className="size-4"/>Export JSON backup</Button><Button className="flex-1" variant="secondary" busy={importingBackup} disabled={exportingBackup} onClick={()=>fileInput.current?.click()}><Upload className="size-4"/>Restore JSON backup</Button><input ref={fileInput} type="file" hidden accept=".json,application/json" onChange={event=>void chooseFullBackup(event)}/></div>
+          <div className="flex flex-wrap gap-2"><Button variant="ghost" onClick={()=>downloadBackup("moneymanner-import-template.json",{format:"budgetnest.sync-snapshot",protocolVersion:1,schemaVersion:1,exportedAt:new Date().toISOString(),deviceId:"replace-with-a-unique-device-id",collections:{accounts:[],categories:[],recurring_rules:[],transactions:[],budgets:[],savings_goals:[],goal_contributions:[],subscriptions:[],subscription_payments:[],loans:[],loan_payments:[],activity_logs:[],app_settings:[]}})}>Download JSON template</Button><a href="/templates/budgetnest-sample-data.json" download className="mm-focus inline-flex min-h-[44px] items-center rounded-mm-control px-3 text-sm font-semibold text-mm-primary hover:bg-mm-hover">Download sample JSON</a></div>
+        </Card>
+        <GoogleDriveSyncManager/>
+      </div>
+      <div role="note" className="rounded-mm-control bg-mm-danger-surface p-3 text-sm leading-6 text-mm-danger-text">JSON backups replace the complete workspace when restored. Before replacing existing data, MoneyManner requests a safety download of the current workspace. Verify your saved backup before restoring. Portable JSON backups are not encrypted, so store them securely.</div>
+      <p className="m-0 text-xs leading-5 text-mm-muted">{totalRecords.toLocaleString()} records currently stored on this device across {Object.keys(recordCounts).length} collections. Backups include supported accounts, transactions, budgets, goals, recurring schedules, subscriptions, loans, payments, activity history, and portable preferences.</p>
+    </Card>
+    {pendingBackup&&<BackupRestoreDialog source={pendingBackup.name} preview={pendingBackup.preview} busy={importingBackup} onCancel={()=>setPendingBackup(null)} onConfirm={()=>void importFullBackup()}/>}
+  </div>;
 }

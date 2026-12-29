@@ -1,8 +1,8 @@
 "use client";
-
 import { useEffect, useRef, useState } from "react";
-import { Alert, Box, Button, CircularProgress, Paper, Stack, Typography } from "@mui/material";
-import { Google, LinkOffRounded } from "@mui/icons-material";
+import { Cloud, Unplug, X } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { PortableGoogleDriveBackup } from "@/components/portable-google-drive-backup";
 import { SuccessToast } from "@/components/success-toast";
 import { clearGoogleDriveSession, getGoogleDriveSession, setGoogleDriveSession, revokeGoogleDriveSession } from "@/sync/google-drive-session";
@@ -156,43 +156,10 @@ export function GoogleDriveSyncManager() {
     }
   }
 
-  return (
-    <Paper variant="outlined" sx={{ p: 2, borderRadius: 1.5, minWidth: 0 }}>
-      <Stack spacing={1.5}>
-        <Box>
-          <Stack direction="row" spacing={1.2} alignItems="center" justifyContent="space-between">
-            <Stack direction="row" spacing={1.2} alignItems="center">
-              <Google color="primary" />
-              <Typography variant="subtitle1" fontWeight={700}>Google Drive</Typography>
-            </Stack>
-            {token && !expired && (
-              <Button
-                size="small"
-                color="inherit"
-                startIcon={disconnecting ? <CircularProgress size={14} /> : <LinkOffRounded />}
-                disabled={disconnecting || connecting}
-                onClick={() => window.dispatchEvent(new Event(GOOGLE_DRIVE_DISCONNECT_EVENT))}
-              >
-                {disconnecting ? "Disconnecting…" : "Disconnect"}
-              </Button>
-            )}
-          </Stack>
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-            Save backups to your own Google Drive or import a backup you saved there.
-          </Typography>
-        </Box>
-        {error && <Alert severity="error" onClose={() => setError("")}>{error}</Alert>}
-        {!token || expired ? (
-          <Button variant="outlined" startIcon={connecting ? <CircularProgress size={16} /> : <Google />} onClick={connect} disabled={!ready || connecting || disconnecting}>
-            {connecting ? "Connecting to Google…" : token ? "Reconnect Google Drive" : "Connect Google Drive"}
-          </Button>
-        ) : (
-          <>
-            <PortableGoogleDriveBackup token={token} />
-          </>
-        )}
-      </Stack>
-      {toast && <SuccessToast message={toast.message} type={toast.severity} onClose={() => setToast(null)} /> }
-    </Paper>
-  );
+
+  return <Card className="flex min-w-0 flex-col gap-3"><div><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="m-0 flex items-center gap-2 text-base font-semibold"><Cloud className="size-5 text-mm-primary"/>Google Drive</h3>{token&&!expired&&<Button variant="ghost" busy={disconnecting} disabled={connecting} onClick={()=>window.dispatchEvent(new Event(GOOGLE_DRIVE_DISCONNECT_EVENT))}><Unplug className="size-4"/>{disconnecting?"Disconnecting…":"Disconnect"}</Button>}</div><p className="mt-2 mb-0 text-sm leading-6 text-mm-muted">Save backups to your own Google Drive or import a backup you saved there.</p></div>
+    {error&&<div role="alert" className="flex items-center justify-between gap-2 rounded-mm-control bg-mm-danger-surface p-3 text-sm text-mm-danger-text">{error}<button type="button" className="mm-focus border-0 bg-transparent text-mm-danger-text" aria-label="Dismiss error" onClick={()=>setError("")}><X className="size-4"/></button></div>}
+    {!token||expired?<Button variant="secondary" busy={connecting} disabled={!ready||disconnecting} onClick={connect}><Cloud className="size-4"/>{connecting?"Connecting to Google…":token?"Reconnect Google Drive":"Connect Google Drive"}</Button>:<PortableGoogleDriveBackup token={token}/>}
+    {toast&&<SuccessToast message={toast.message} type={toast.severity} onClose={()=>setToast(null)}/>}
+  </Card>;
 }
