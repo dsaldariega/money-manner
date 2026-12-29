@@ -35,7 +35,6 @@ const navItems = [
   {label:"Recurring",href:"/recurring",icon:RefreshCw},
   {label:"Reports",href:"/reports",icon:ChartNoAxesCombined},
 ];
-const secondaryTitles:Record<string,string>={"/settings":"Settings","/activity":"Activity Log","/about":"About & Help","/privacy":"Privacy"};
 const appearances = [{value:"system",label:"System",icon:Monitor},{value:"light",label:"Light",icon:Sun},{value:"dark",label:"Dark",icon:Moon}] as const;
 const iconButton = "mm-icon-action mm-focus relative inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-mm-control border-0 bg-transparent p-2 text-mm-text hover:bg-mm-hover";
 const menuItem = "mm-icon-action mm-focus flex min-h-[44px] w-full cursor-pointer items-center gap-3 rounded-mm-control border-0 bg-transparent px-3 py-2 text-left text-sm text-mm-text hover:bg-mm-hover";
@@ -208,7 +207,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         <header className="sticky top-0 z-20 flex h-16 items-center gap-1 border-b border-solid border-mm-border bg-mm-surface/95 px-3 backdrop-blur-md sm:h-[72px] sm:px-6">
           <button type="button" className={cx(iconButton,"min-[1200px]:hidden")} aria-label="Open navigation" aria-expanded={mobileOpen} onClick={()=>{setPanel(null);setMobileOpen(true);}}><Menu className="size-6"/></button>
           <div className="mr-auto min-w-0 truncate text-sm font-semibold sm:text-base min-[1200px]:hidden">{BRAND_NAME}</div>
-          <div className="hidden min-w-0 flex-1 truncate text-sm font-semibold text-mm-muted min-[1200px]:block">{navItems.find(item=>item.href===pathname)?.label??secondaryTitles[pathname]??BRAND_NAME}</div>
           <div ref={panelRoot} className="relative ml-auto flex items-center gap-1">
             <button type="button" className={iconButton} aria-label={"Appearance: "+preference} aria-expanded={panel==="appearance"} onClick={()=>toggle("appearance")}><selectedAppearance.icon className="size-5"/></button>
             <button type="button" className={iconButton} aria-label={`Notifications (${visibleNotifications.length})`} aria-expanded={panel==="notifications"} onClick={()=>toggle("notifications")}><Bell className="size-5"/>{visibleNotifications.length>0&&<span className="absolute top-1 right-1 rounded-full bg-mm-danger-surface px-1 text-xs font-bold text-mm-danger-text">{Math.min(visibleNotifications.length,9)}{visibleNotifications.length>9?"+":""}</span>}</button>
@@ -222,7 +220,15 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
         <main id="main-content" tabIndex={-1} className="@container mx-auto w-full max-w-[1680px] min-w-0 flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">{children}</main>
-        <footer className="border-t border-solid border-mm-border px-4 py-3 text-xs text-mm-muted sm:px-6">{BRAND_NAME} · {BRAND_TAGLINE}</footer>
+        <footer className="border-t border-solid border-mm-border px-4 py-3 text-sm text-mm-muted sm:px-6">
+          <div className="mx-auto flex w-full max-w-[1680px] flex-wrap items-center justify-between gap-x-6 gap-y-1">
+            <p className="m-0">{BRAND_NAME} · {BRAND_TAGLINE}</p>
+            <nav aria-label="Legal information" className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <Link href="/privacy" aria-current={pathname==="/privacy"?"page":undefined} className={cx("mm-focus inline-flex min-h-11 items-center rounded-mm-control px-1 transition-colors hover:text-mm-primary hover:underline",pathname==="/privacy"&&"font-semibold text-mm-primary")}>Privacy Policy</Link>
+              <Link href="/terms" aria-current={pathname==="/terms"?"page":undefined} className={cx("mm-focus inline-flex min-h-11 items-center rounded-mm-control px-1 transition-colors hover:text-mm-primary hover:underline",pathname==="/terms"&&"font-semibold text-mm-primary")}>Terms of Use</Link>
+            </nav>
+          </div>
+        </footer>
       </div>
       {welcomeOpen&&<Welcome onClose={dismissWelcome}/>}
     </div>

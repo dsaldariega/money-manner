@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, Database, Lock, Download } from "lucide-react";
+import { Database, Lock, Download } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 
@@ -56,7 +56,6 @@ const sections = [
 
 export default function PrivacyPage() {
   return <div className="flex min-w-0 flex-col gap-6 @3xl:gap-8">
-    <Link href="/about" className="mm-focus inline-flex min-h-[44px] items-center gap-2 self-start text-sm font-semibold text-mm-primary"><ArrowLeft className="size-4"/>Back to About &amp; Help</Link>
     <PageHeader title="Privacy policy" description="How MoneyManner stores local records and how you can protect your data."/>
     <Card><p className="m-0 text-base leading-relaxed text-mm-muted"><strong>Last updated: December 29, 2026.</strong> This product notice describes the local-first behavior of MoneyManner (formerly BudgetNest). The name change does not change how your financial records are stored. It is not legal advice.</p></Card>
     <div className="grid gap-4 @3xl:grid-cols-2">{sections.map(section=><Card key={section.title}><div className="mb-4 flex items-center gap-3"><div className="grid size-10 shrink-0 place-items-center rounded-mm-control bg-mm-hover text-mm-primary">{section.icon}</div><h2 className="m-0 text-xl font-semibold tracking-tight">{section.title}</h2></div><div className="flex flex-col gap-3">{section.paragraphs.map(paragraph=><p key={paragraph} className="m-0 text-base leading-relaxed text-mm-muted">{paragraph}</p>)}</div></Card>)}</div>
