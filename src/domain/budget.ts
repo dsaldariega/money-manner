@@ -1,4 +1,4 @@
-import {isLoanFinancingEntry} from "./ledger-kind";
+import {isLoanFinancingEntry,localLedgerDate} from "./ledger-kind";
 import {sumCurrencyAmounts} from "./currency";
 type Budget={account_id:string;category:string;period:"weekly"|"monthly"|"yearly"|"custom";start_date:string;end_date:string|null};
 type Entry={id?:string;account_id:string;category:string|null;transaction_type:string;transaction_date:string;amount:number;deletedAt?:string};
@@ -117,7 +117,7 @@ export function budgetWindow(budget: Pick<Budget,"start_date"|"end_date"|"period
   };
 }
 
-export function budgetSpent(budget:Budget,window:ReturnType<typeof budgetWindow>,entries:readonly Entry[],currency:string):number {
+export function budgetSpent(budget:Budget,window:ReturnType<typeof budgetWindow>,entries:readonly Entry[],currency:string,asOf=localLedgerDate()):number {
  if(window.state==="upcoming")return 0;
- return sumCurrencyAmounts(entries.filter(e=>!e.deletedAt&&(!e.id||!isLoanFinancingEntry(e.id))&&e.transaction_type==="expense"&&e.account_id===budget.account_id&&e.category?.trim().toLowerCase()===budget.category.trim().toLowerCase()&&e.transaction_date>=window.start&&e.transaction_date<=window.end).map(e=>Number(e.amount)),currency);
+ return sumCurrencyAmounts(entries.filter(e=>!e.deletedAt&&(!e.id||!isLoanFinancingEntry(e.id))&&e.transaction_type==="expense"&&e.account_id===budget.account_id&&e.category?.trim().toLowerCase()===budget.category.trim().toLowerCase()&&e.transaction_date>=window.start&&e.transaction_date<=window.end&&e.transaction_date<=asOf).map(e=>Number(e.amount)),currency);
 }

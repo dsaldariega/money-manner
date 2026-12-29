@@ -18,6 +18,7 @@ import { Progress } from "@/components/ui/progress";
 import { DataTable } from "@/components/ui/data-table";
 import { listLocalAccounts, listLocalLoans, listLocalLoanPayments, saveLocalLoan, updateLocalLoan, removeLocalLoan, saveLocalLoanPayment, removeLocalLoanPayment, isLoanCategory, type LoanCategory } from "@/database";
 import { SuccessToast } from "@/components/success-toast";
+import {sumCurrencyAmounts} from "@/domain/currency";
 import { calculateLoanDueDate, calculateLoanPaymentPreview, calculateLoanPaymentState, calculateMonthlyLoanEstimate, roundLoanMoney } from "@/domain/loan";
 
 type Status = "active" | "paid" | "paused";
@@ -288,9 +289,10 @@ export function LoansManager() {
   const accountById = useMemo(() => new Map(accounts.map(a => [a.id, a])), [accounts]);
   const rows = loans.map(loan => {
     const loanPayments = payments.filter(p => p.loan_id === loan.id);
-    const principalPaid = loanPayments.reduce((sum, p) => sum + Number(p.principal_paid), 0);
-    const interestPaid = loanPayments.reduce((sum, p) => sum + Number(p.interest_paid), 0);
-    const paid = loanPayments.reduce((sum, p) => sum + Number(p.amount), 0);
+    const currency=accountById.get(loan.account_id)?.currency??"PHP";
+    const principalPaid = sumCurrencyAmounts(loanPayments.map(p=>Number(p.principal_paid)),currency);
+    const interestPaid = sumCurrencyAmounts(loanPayments.map(p=>Number(p.interest_paid)),currency);
+    const paid = sumCurrencyAmounts(loanPayments.map(p=>Number(p.amount)),currency);
     const snapshot = paymentSnapshot(loan, loanPayments);
     const remaining = snapshot.remainingPrincipal;
     const remainingInterest = loan.interest_type === "flat_rate" ? Math.max(0, roundLoanMoney(Number(loan.principal_amount) * Number(loan.monthly_interest_rate) / 100 * Number(loan.term_months)) - interestPaid) : snapshot.accruedInterest;
@@ -299,7 +301,7 @@ export function LoansManager() {
   const filtered = rows.filter(r => (accountFilter === "all" || r.loan.account_id === accountFilter) && (statusFilter === "all" || r.loan.status === statusFilter) && (!search || [r.loan.name, r.account?.name].join(" ").toLowerCase().includes(search.toLowerCase())));
   const activeRows = rows.filter(r => r.loan.status === "active");
   const sumByCurrency = new Map<string, { remaining: number; interest: number }>();
-  rows.forEach(r => { const c = r.account?.currency ?? "PHP"; const v = sumByCurrency.get(c) ?? { remaining: 0, interest: 0 }; v.remaining += r.remaining + r.remainingInterest; v.interest += r.interestPaid; sumByCurrency.set(c, v); });
+  rows.forEach(r => { const c = r.account?.currency ?? "PHP"; const v = sumByCurrency.get(c) ?? { remaining: 0, interest: 0 }; v.remaining=sumCurrencyAmounts([v.remaining,r.remaining,r.remainingInterest],c); v.interest=sumCurrencyAmounts([v.interest,r.interestPaid],c); sumByCurrency.set(c, v); });
   const balanceLabel = Array.from(sumByCurrency, ([c, v]) => money(v.remaining, c)).join(" · ") || "—";
   const interestLabel = Array.from(sumByCurrency, ([c, v]) => money(v.interest, c)).join(" · ") || "—";
 

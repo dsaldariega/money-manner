@@ -18,6 +18,7 @@ type Budget = {
   start_date: string; end_date: string | null;
 };
 type Expense = {
+  id?:string;deletedAt?:string;
   account_id: string; category: string | null; amount: number;
   transaction_date: string; transaction_type: string;
 };
@@ -46,7 +47,7 @@ export function buildNotifications(data: {
   for (const budget of data.budgets) {
     const range=budgetWindow(budget,today.toISOString().slice(0,10));
     if(range.state!=="active")continue;
-    const spent=budgetSpent(budget,range,data.expenses,currencyByAccount.get(budget.account_id)??"PHP");
+    const spent=budgetSpent(budget,range,data.expenses,currencyByAccount.get(budget.account_id)??"PHP",localDateOnly(new Date()));
     const percent = Number(budget.amount) > 0 ? spent / Number(budget.amount) * 100 : 0;
     if (percent < 80) continue;
     const exceeded = percent > 100;

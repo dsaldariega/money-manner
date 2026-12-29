@@ -17,6 +17,8 @@ import {isLoanFinancingEntry} from "@/domain/ledger-kind";
 import { accountBalance } from "@/domain/ledger";
 import {sumCurrencyAmounts,formatCurrency} from "@/domain/currency";
 import { calculateGoalSavedAmount } from "@/domain/goal";
+import {financeRange,financePeriodOptions,type FinancePeriod} from "@/domain/period";
+import {localLedgerDate} from "@/domain/ledger-kind";
 
 type Account = {
   id: string;
@@ -64,14 +66,8 @@ type Subscription = {
   next_billing_date: string;
   is_active: boolean;
 };
-type Period = "month" | "lastMonth" | "90days" | "year";
-
-const periodOptions: { value: Period; label: string }[] = [
-  { value: "month", label: "This month" },
-  { value: "lastMonth", label: "Last month" },
-  { value: "90days", label: "Last 90 days" },
-  { value: "year", label: "This year" },
-];
+type Period=FinancePeriod;
+const periodOptions=financePeriodOptions;
 
 function dateOnly(date: Date) {
   return new Date(
@@ -81,25 +77,7 @@ function dateOnly(date: Date) {
 function isoDate(date: Date) {
   return date.toISOString().slice(0, 10);
 }
-function getRange(period: Period, now: Date) {
-  const today = dateOnly(now);
-  let start: Date;
-  let end = today;
-  if (period === "lastMonth") {
-    start = new Date(
-      Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 1, 1),
-    );
-    end = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 0));
-  } else if (period === "90days") {
-    start = new Date(today);
-    start.setUTCDate(start.getUTCDate() - 89);
-  } else if (period === "year") {
-    start = new Date(Date.UTC(today.getUTCFullYear(), 0, 1));
-  } else {
-    start = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
-  }
-  return { start: isoDate(start), end: isoDate(end) };
-}
+const getRange=financeRange;
 const money=formatCurrency;
 function shortDate(value: string) {
   const date = new Date(value + "T12:00:00");
@@ -127,7 +105,7 @@ export function DashboardManager() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [goals, setGoals] = useState<Goal[]>([]);
-  const [goalContributions, setGoalContributions] = useState<Array<{ goal_id: string; amount: number }>>([]);
+  const [goalContributions, setGoalContributions] = useState<Array<{ goal_id: string; amount: number; contributed_at:string }>>([]);
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -236,19 +214,8 @@ export function DashboardManager() {
   const goalsByCurrency = currencies
     .map((currency) => ({
       currency,
-      saved: activeGoals
-        .filter(
-          (goal) => accountMap.get(goal.account_id)?.currency === currency,
-        )
-        .reduce((sum, goal) => sum + calculateGoalSavedAmount(
-          Number(goal.current_amount),
-          goalContributions.filter(item => item.goal_id === goal.id),
-        ), 0),
-      target: activeGoals
-        .filter(
-          (goal) => accountMap.get(goal.account_id)?.currency === currency,
-        )
-        .reduce((sum, goal) => sum + Number(goal.target_amount), 0),
+      saved: sumCurrencyAmounts(activeGoals.filter(goal=>accountMap.get(goal.account_id)?.currency===currency).map(goal=>calculateGoalSavedAmount(goal.current_amount,goalContributions.filter(item=>item.goal_id===goal.id),currency,now?localLedgerDate(now):undefined)),currency),
+      target: sumCurrencyAmounts(activeGoals.filter(goal=>accountMap.get(goal.account_id)?.currency===currency).map(goal=>goal.target_amount),currency),
     }))
     .filter((item) => item.saved > 0 || item.target > 0);
   const balanceByCurrency = currencies
@@ -273,15 +240,11 @@ export function DashboardManager() {
       );
       return {
         label: month.toLocaleDateString("en-PH", { month: "short" }),
-        income: rows
-          .filter((t) => t.transaction_type === "income")
-          .reduce((sum, t) => sum + Number(t.amount), 0),
-        expense: rows
-          .filter((t) => t.transaction_type === "expense")
-          .reduce((sum, t) => sum + Number(t.amount), 0),
+        income: sumCurrencyAmounts(rows.filter(t=>t.transaction_type==="income").map(t=>t.amount),selectedCurrency==="all"?(currencies[0]??defaultCurrency):selectedCurrency),
+        expense: sumCurrencyAmounts(rows.filter(t=>t.transaction_type==="expense").map(t=>t.amount),selectedCurrency==="all"?(currencies[0]??defaultCurrency):selectedCurrency),
       };
     });
-  }, [now, transactions, selectedCurrency, accountMap]);
+  }, [now, transactions, selectedCurrency, accountMap,currencies,defaultCurrency]);
   const budgetRows = budgets
     .filter(
       (b) =>
@@ -290,7 +253,7 @@ export function DashboardManager() {
     )
     .map((budget) => {
       const window=now?budgetWindow(budget,isoDate(dateOnly(now))):null;
-      const spent=window?budgetSpent(budget,window,transactions,accountMap.get(budget.account_id)?.currency??"PHP"):0;
+      const spent=window?budgetSpent(budget,window,transactions,accountMap.get(budget.account_id)?.currency??"PHP",now?localLedgerDate(now):undefined):0;
       return {
         ...budget,
         window,
@@ -311,13 +274,10 @@ export function DashboardManager() {
     .sort((a,b)=>a.next_billing_date.localeCompare(b.next_billing_date));
   const upcomingSubscriptions=sortedSubscriptions.slice(0,5);
   const recentTransactions = transactions
-    .filter(
-      (t) =>
-        selectedCurrency === "all" ||
-        accountMap.get(t.account_id)?.currency === selectedCurrency,
-    )
+    .filter(t=>t.transaction_date<=(now?localLedgerDate(now):localLedgerDate())&&(selectedCurrency==="all"||accountMap.get(t.account_id)?.currency===selectedCurrency))
     .sort((a,b)=>b.transaction_date.localeCompare(a.transaction_date))
     .slice(0, 6);
+  const plannedCount=transactions.filter(t=>t.transaction_date>(now?localLedgerDate(now):localLedgerDate())&&(selectedCurrency==="all"||accountMap.get(t.account_id)?.currency===selectedCurrency)).length;
   const dueSoonCount = now
     ? sortedSubscriptions.filter((s) => {
         const days =
@@ -343,12 +303,13 @@ export function DashboardManager() {
         <Card><SectionTitle title="Recent transactions" href="/transactions"/>{recentTransactions.length?<div className="flex flex-col divide-y divide-solid divide-mm-border">{recentTransactions.map(t=>{const account=accountMap.get(t.account_id),isIncome=t.transaction_type==="income",isTransfer=t.transaction_type==="transfer",Icon=isTransfer?ArrowLeftRight:isIncome?ArrowDown:ArrowUp;return <div key={t.id} className="flex items-center gap-3 py-3"><div className={cx("grid size-10 shrink-0 place-items-center rounded-mm-control bg-mm-hover",isTransfer?"text-mm-transfer-text":isIncome?"text-mm-income-text":"text-mm-expense-text")}><Icon className="size-5"/></div><div className="min-w-0 flex-1"><p className="m-0 break-words text-sm font-semibold">{t.description||t.category||(isTransfer?"Transfer":isIncome?"Income":"Expense")}</p><p className="mt-1 mb-0 text-xs text-mm-muted">{account?.name??"Account"} · {shortDate(t.transaction_date)}</p></div><strong className={cx("mm-financial-figure max-w-[50%] text-right text-sm",isTransfer?"text-mm-transfer-text":isIncome?"text-mm-income-text":"text-mm-expense-text")}>{isIncome||(isTransfer&&t.transfer_direction==="in")?"+":"−"}{money(Number(t.amount),account?.currency??"PHP")}</strong></div>;})}</div>:<EmptyState title="No transactions yet" detail="Your latest income, expenses, and transfers will appear here." href="/transactions" action="Add a transaction"/>}</Card>
         <Card><SectionTitle title="Upcoming subscriptions" href="/subscriptions"/>{upcomingSubscriptions.length?<div className="flex flex-col divide-y divide-solid divide-mm-border">{upcomingSubscriptions.map(subscription=>{const days=now?Math.round((new Date(subscription.next_billing_date+"T00:00:00Z").getTime()-dateOnly(now).getTime())/86400000):0;return <div key={subscription.id} className="flex items-center gap-3 py-3"><div className="grid size-10 shrink-0 place-items-center rounded-mm-control bg-mm-hover text-mm-primary"><CalendarClock className="size-5"/></div><div className="min-w-0 flex-1"><p className="m-0 break-words text-sm font-semibold">{subscription.name}</p><p className="mt-1 mb-0 text-xs text-mm-muted">{accountMap.get(subscription.account_id)?.name??"Account"} · {days<0?"Overdue by "+Math.abs(days)+"d":days===0?"Due today":"Due "+shortDate(subscription.next_billing_date)}</p></div><strong className="text-right text-sm tabular-nums">{money(Number(subscription.amount),accountMap.get(subscription.account_id)?.currency??"PHP")}</strong></div>;})}</div>:<EmptyState title="No upcoming subscriptions" detail="Active recurring services will show their next billing dates here." href="/subscriptions" action="Manage subscriptions"/>}{dueSoonCount>0&&<Alert>{dueSoonCount} {dueSoonCount===1?"payment is":"payments are"} due in the next 7 days.</Alert>}</Card>
         <Card><SectionTitle title="Budget progress" href="/budgets"/>{budgetRows.length?<div className="flex flex-col gap-4">{budgetRows.map(budget=>{const percent=Number(budget.amount)>0?budget.spent/Number(budget.amount)*100:0;return <div key={budget.id} className="flex flex-col gap-1"><div className="flex flex-wrap justify-between gap-2 text-sm"><strong>{budget.name}</strong><span className="text-mm-muted">{percent.toFixed(0)}%</span></div><p className="m-0 text-xs text-mm-muted">{money(budget.spent,budget.currency)} spent of {money(Number(budget.amount),budget.currency)}</p><Progress label={budget.name+" budget progress"} value={percent} tone={percent>100?"error":percent>=80?"warning":"primary"}/></div>;})}</div>:<EmptyState title="No active budgets" detail="Create a budget to monitor your spending." href="/budgets" action="Create a budget"/>}</Card>
-        <Card><SectionTitle title="Savings goals" href="/goals"/>{goalsByCurrency.length>0&&<div className="mb-4 rounded-mm-control bg-mm-hover p-3"><p className="m-0 text-xs text-mm-muted">Saved toward active goals</p>{goalsByCurrency.map(item=><p key={item.currency} className="mm-financial-figure mt-1 mb-0 text-lg font-semibold text-mm-income-text">{money(item.saved,item.currency)} <span className="text-sm font-normal text-mm-muted">of {money(item.target,item.currency)}</span></p>)}</div>}{activeGoals.length?<div className="flex flex-col gap-4">{activeGoals.slice(0,4).map(goal=>{const currency=accountMap.get(goal.account_id)?.currency??"PHP",saved=calculateGoalSavedAmount(Number(goal.current_amount),goalContributions.filter(item=>item.goal_id===goal.id)),target=Number(goal.target_amount),percent=target>0?saved/target*100:0;return <div key={goal.id} className="flex flex-col gap-1"><div className="flex flex-wrap justify-between gap-2 text-sm"><strong>{goal.name}</strong><span className="text-mm-muted">{percent.toFixed(0)}%</span></div><p className="m-0 text-xs text-mm-muted">{money(saved,currency)} of {money(target,currency)}</p><Progress label={goal.name+" savings progress"} value={percent} tone="success"/></div>;})}</div>:<EmptyState title="No active goals" detail="Set a savings target and track your progress." href="/goals" action="Create a goal"/>}</Card>
+        <Card><SectionTitle title="Savings goals" href="/goals"/>{goalsByCurrency.length>0&&<div className="mb-4 rounded-mm-control bg-mm-hover p-3"><p className="m-0 text-xs text-mm-muted">Saved toward active goals</p>{goalsByCurrency.map(item=><p key={item.currency} className="mm-financial-figure mt-1 mb-0 text-lg font-semibold text-mm-income-text">{money(item.saved,item.currency)} <span className="text-sm font-normal text-mm-muted">of {money(item.target,item.currency)}</span></p>)}</div>}{activeGoals.length?<div className="flex flex-col gap-4">{activeGoals.slice(0,4).map(goal=>{const currency=accountMap.get(goal.account_id)?.currency??"PHP",saved=calculateGoalSavedAmount(Number(goal.current_amount),goalContributions.filter(item=>item.goal_id===goal.id),currency,now?localLedgerDate(now):undefined),target=Number(goal.target_amount),percent=target>0?saved/target*100:0;return <div key={goal.id} className="flex flex-col gap-1"><div className="flex flex-wrap justify-between gap-2 text-sm"><strong>{goal.name}</strong><span className="text-mm-muted">{percent.toFixed(0)}%</span></div><p className="m-0 text-xs text-mm-muted">{money(saved,currency)} of {money(target,currency)}</p><Progress label={goal.name+" savings progress"} value={percent} tone="success"/></div>;})}</div>:<EmptyState title="No active goals" detail="Set a savings target and track your progress." href="/goals" action="Create a goal"/>}</Card>
         <Card className="@3xl:col-span-2"><SectionTitle title="Income and expenses" href="/reports"/><p className="mt-1 mb-4 text-xs text-mm-muted">Last six calendar months · excludes transfers and loan financing</p>{multiple?<Alert>Choose a currency above to view income and expenses without combining different currencies.</Alert>:chartRows.some(row=>row.income||row.expense)?<CashFlowChart rows={chartRows} currency={displayCurrency}/>:<EmptyState title="Your income and expenses starts here" detail="Record income and expenses to see your monthly income and expenses." href="/transactions" action="Add transaction"/>}</Card>
       </div>
+      {plannedCount>0&&<Alert>{plannedCount} planned ledger {plannedCount===1?"entry":"entries"} excluded from actual totals. <Link href="/transactions" className="font-semibold underline">View transactions</Link></Alert>}
       {multiple&&<p className="m-0 text-xs text-mm-muted">Totals are displayed separately by currency where applicable. Amounts from different currencies are never added together.</p>}
       {!accounts.length&&<Alert><div className="flex flex-wrap items-center justify-between gap-2">Start by adding a financial account. Transactions, budgets, and savings goals are linked to an account.<Link href="/accounts" className={linkClass}>Add account</Link></div></Alert>}
-      <p className="m-0 text-xs text-mm-muted">Reporting period: {range?shortDate(range.start)+" – "+shortDate(range.end):"Preparing"} · Income and expense chart: last six calendar months.</p>
+      <p className="m-0 text-xs text-mm-muted">Reporting period: {range?(period==="all"?"All recorded history through "+shortDate(range.end):shortDate(range.start)+" – "+shortDate(range.end)):"Preparing"} · Income and expense chart: last six calendar months.</p>
     </>}
   </div>;
 }

@@ -9,6 +9,7 @@ import {useDemoMode} from "@/components/use-demo-mode";
 import {navigateWorkspace,workspaceDatabaseName,PERSONAL_DATABASE_NAME} from "@/lib/workspace-mode";
 import { connectWorkspaceRefresh } from "@/lib/workspace-refresh";
 import { buildNotifications, type AppNotification } from "@/lib/notifications";
+import {calculateGoalSavedAmount} from "@/domain/goal";
 import { getLocalDatabase, listLocalGoalContributions, listLocalAccounts, listLocalBudgets, listLocalGoals, listLocalSubscriptions, listLocalTransactions } from "@/database";
 import { useThemeMode } from "@/components/theme-provider";
 import { BRAND_NAME, BRAND_TAGLINE } from "@/lib/brand";
@@ -132,13 +133,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           listLocalGoalContributions(),
         ]);
         if (!active||request!==sequence) return;
-        const totals=new Map<string,number>();
-        for(const item of contributions)totals.set(item.goal_id,(totals.get(item.goal_id)??0)+item.amount);
+        const currencyByAccount=new Map(accounts.map(account=>[account.id,account.currency]));
         setNotifications(buildNotifications({
           accounts: accounts.map((account) => ({ id: account.id, currency: account.currency })),
           budgets,
           expenses: transactions.filter((transaction) => transaction.transaction_type === "expense"),
-          goals:goals.map(goal=>({...goal,current_amount:goal.current_amount+(totals.get(goal.id)??0)})),
+          goals:goals.map(goal=>({...goal,current_amount:calculateGoalSavedAmount(goal.current_amount,contributions.filter(item=>item.goal_id===goal.id),currencyByAccount.get(goal.account_id)??"PHP")})),
           subscriptions,
         }));
       } catch (error) {

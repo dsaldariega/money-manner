@@ -20,9 +20,9 @@ import Link from "next/link";
 import { cx } from "@/components/ui/classes";
 import {isManagedLedgerEntry,isLoanFinancingEntry} from "@/domain/ledger-kind";
 import { accountBalance } from "@/domain/ledger";
-import { formatCurrency } from "@/domain/currency";
+import { formatCurrency, sumCurrencyAmounts } from "@/domain/currency";
 import { listLocalAccounts, listLocalTransactions, saveLocalTransaction, saveLocalTransfer, updateLocalTransaction, removeLocalTransaction, unlinkLocalRecurringMatch } from "@/database";
-import { importLocalTransactionBatch } from "@/database/csv-import";
+import { importLocalTransactionBatch, previewLocalTransactionBatch, type CsvImportPlan } from "@/database/csv-import";
 import { parseTransactionsCsv, serializeTransactionsCsv, type TransactionCsvRow } from "@/sync/transaction-csv";
 import { SuccessToast } from "@/components/success-toast";
 
@@ -124,6 +124,7 @@ function TransactionDialog({
   editing,
   initial,
   saving,
+  error,
   onClose,
   onSave,
 }: {
@@ -131,6 +132,7 @@ function TransactionDialog({
   editing: boolean;
   initial: FormValue;
   saving: boolean;
+  error?:string;
   onClose: () => void;
   onSave: (value: FormValue) => void;
 }) {
@@ -157,6 +159,7 @@ function TransactionDialog({
       return setFormError("Source and destination accounts must be different.");
     if (form.transaction_type !== "transfer" && !form.category.trim())
       return setFormError("Choose a category.");
+    setFormError("");
     onSave({
       ...form,
       amount: String(amount),
@@ -173,7 +176,7 @@ function TransactionDialog({
     <Input label="Amount" type="number" min="0.01" step="any" required value={form.amount} onChange={e=>setForm(v=>({...v,amount:e.target.value}))}/>
     {form.transaction_type!=="transfer"&&<Select label="Category" value={form.category} required onValueChange={selectedValue=>setForm(v=>({...v,category:selectedValue}))}>{!categories[form.transaction_type].includes(form.category)&&<option value={form.category}>{form.category||"Choose category"}</option>}{categories[form.transaction_type].map(c=><option key={c} value={c}>{c}</option>)}</Select>}
     <Input label="Date" type="date" required value={form.transaction_date} onValueChange={selectedValue=>setForm(v=>({...v,transaction_date:selectedValue}))}/><Textarea label="Description (optional)" placeholder="Add a note..." rows={2} maxLength={240} value={form.description} onChange={e=>setForm(v=>({...v,description:e.target.value}))}/>
-    {form.transaction_type==="transfer"&&<Alert>Transfers are recorded as a matching outflow and inflow. Both accounts must use the same currency.</Alert>}{formError&&<Alert tone="error">{formError}</Alert>}
+    {form.transaction_type==="transfer"&&<Alert>Transfers are recorded as a matching outflow and inflow. Both accounts must use the same currency.</Alert>}{form.transaction_date>todayLocal()&&<Alert>This is a planned entry. It will not affect actual balances or reports before its date.</Alert>}{(error||formError)&&<Alert tone="error">{error||formError}</Alert>}
     <div className="mm-dialog-actions flex flex-wrap justify-end gap-2"><Button variant="secondary" disabled={saving} onClick={onClose}>Cancel</Button><Button type="submit" busy={saving}>Save transaction</Button></div>
   </form></Modal>;
 }
@@ -209,7 +212,9 @@ export function TransactionsManager() {
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(100);
   const [importOpen, setImportOpen] = useState(false);
-  const [importRows, setImportRows] = useState<TransactionCsvRow[]>([]);
+  const [importPlan,setImportPlan]=useState<CsvImportPlan|null>(null);
+  const [reviewedKeys,setReviewedKeys]=useState<string[]>([]);
+  const [dateStatus,setDateStatus]=useState("all");
   const [importErrors, setImportErrors] = useState<string[]>([]);
   const [importName, setImportName] = useState("");
   const [importing, setImporting] = useState(false);
@@ -258,12 +263,14 @@ export function TransactionsManager() {
   }, [loadData]);
 
   function openCreate() {
+    setError("");
     setEditing(null);
     const first = accounts.find((a) => !a.is_archived);
     setForm({ ...blankForm(), account_id: first?.id ?? "" });
     setDialogOpen(true);
   }
   function openEdit(item: Transaction) {
+    setError("");
     if (item.transaction_type === "transfer") {
       setNotice(
         "To change a transfer, delete it and create it again so both sides stay matched.",
@@ -397,48 +404,11 @@ export function TransactionsManager() {
     try {
       if(file.size>20*1024*1024)throw new Error("Choose a CSV no larger than 20 MB.");
       const parsed = parseTransactionsCsv(await file.text());
-      const activeAccountIds = new Set(accounts.filter(account => !account.is_archived).map(account => account.id));
-      const accountErrors = parsed.rows
-        .filter(row => !activeAccountIds.has(row.account_id))
-        .map(row => `Transaction ${row.id}: its account is missing or inactive on this device.`);
-      const unavailableAccountIds = new Set(parsed.rows.filter(row => !activeAccountIds.has(row.account_id)).map(row => row.id));
-      const grouped = new Map<string, TransactionCsvRow[]>();
-      parsed.rows.filter(row => row.transaction_type === "transfer").forEach(row => {
-        const group = row.transfer_group_id!;
-        grouped.set(group, [...(grouped.get(group) ?? []), row]);
-      });
-      const invalidTransferGroups = new Set<string>();
-      const transferErrors = Array.from(grouped, ([group, rows]) => {
-        const outgoing = rows.filter(row => row.transfer_direction === "out");
-        const incoming = rows.filter(row => row.transfer_direction === "in");
-        const source = accounts.find(account => account.id === outgoing[0]?.account_id);
-        const destination = accounts.find(account => account.id === incoming[0]?.account_id);
-        const validPair = rows.length === 2 && outgoing.length === 1 && incoming.length === 1 &&
-          outgoing[0].amount === incoming[0].amount &&
-          outgoing[0].transaction_date === incoming[0].transaction_date &&
-          outgoing[0].account_id !== incoming[0].account_id &&
-          source?.currency === destination?.currency &&
-          !source?.is_archived && !destination?.is_archived;
-        if (!validPair) invalidTransferGroups.add(group);
-        return validPair ? null : `Transfer group ${group}: both matching entries must be present and use active, same-currency accounts.`;
-      }).filter((message): message is string => Boolean(message));
-      const existing = await listLocalTransactions(true);
-      const existingIds = new Set(existing.map(row => row.id));
-      const signature = (row: TransactionCsvRow | (typeof existing)[number]) =>
-        [row.account_id, row.transaction_type, row.amount, row.category ?? "", row.description ?? "", row.transaction_date, row.transfer_direction ?? ""].join("|");
-      const signatures = new Set(existing.filter(row => !row.deletedAt).map(signature));
-      const duplicateRows = parsed.rows.filter(row =>
-        existingIds.has(row.id) || signatures.has(signature(row))
-      );
-      const duplicateIds = new Set(duplicateRows.map(row => row.id));
-      const duplicateTransferGroups = new Set(duplicateRows.filter(row => row.transfer_group_id).map(row => row.transfer_group_id));
-      const filteredRows = parsed.rows.filter(row =>
-        !unavailableAccountIds.has(row.id) &&
-        !duplicateIds.has(row.id) &&
-        !(row.transfer_group_id && (duplicateTransferGroups.has(row.transfer_group_id) || invalidTransferGroups.has(row.transfer_group_id)))
-      );
-      setImportRows(filteredRows);
-      setImportErrors([...parsed.errors, ...accountErrors, ...transferErrors]);
+      const plan=await previewLocalTransactionBatch(parsed.rows);
+      setImportPlan(plan);
+      setReviewedKeys([]);
+      setImportErrors([...parsed.errors,...plan.errors]);
+      setError("");
       setImportName(file.name);
       setImportOpen(true);
     } catch (fileError) {
@@ -450,11 +420,15 @@ export function TransactionsManager() {
     setImporting(true);
     setError("");
     try {
-      const {imported,skipped}=await importLocalTransactionBatch(importRows);
+      if(!importPlan)return;
+      const selected=importPlan.units.filter(unit=>!unit.potentialDuplicate||reviewedKeys.includes(unit.key));
+      const {imported,skipped}=await importLocalTransactionBatch(selected.flatMap(unit=>unit.rows),reviewedKeys);
+      const previewSkipped=importPlan.exactDuplicates+importPlan.units.filter(unit=>unit.potentialDuplicate&&!reviewedKeys.includes(unit.key)).reduce((total,unit)=>total+unit.rows.length,0);
       setImportOpen(false);
-      setImportRows([]);
+      setImportPlan(null);
+      setReviewedKeys([]);
       setImportErrors([]);
-      setNotice(`Imported ${imported} transaction entries. ${skipped} duplicate entries skipped.`);
+      setNotice(`Imported ${imported} transaction entries. ${skipped+previewSkipped} duplicate or unselected entries skipped.`);
       await loadData();
     } catch (importError) {
       setError(importError instanceof Error ? importError.message : "Unable to import transactions.");
@@ -476,6 +450,7 @@ export function TransactionsManager() {
       .join(" ")
       .toLowerCase();
     return (
+      (dateStatus==="all"||(dateStatus==="planned"?t.transaction_date>todayLocal():t.transaction_date<=todayLocal())) &&
       (typeFilter === "all" || t.transaction_type === typeFilter) &&
       (accountFilter === "all" || t.account_id === accountFilter) &&
       (monthFilter === "all" ||
@@ -504,7 +479,7 @@ export function TransactionsManager() {
       .filter((t) => t.transaction_type === type)
       .forEach((t) => {
         const currency = accountById.get(t.account_id)?.currency ?? "PHP";
-        totals.set(currency, (totals.get(currency) ?? 0) + Number(t.amount));
+        totals.set(currency,sumCurrencyAmounts([totals.get(currency)??0,Number(t.amount)],currency));
       });
     return (
       Array.from(totals, ([currency, amount]) => money(amount, currency)).join(
@@ -515,6 +490,8 @@ export function TransactionsManager() {
   const balanceById=useMemo(()=>{const byAccount=new Map<string,Transaction[]>();for(const row of ledger){const items=byAccount.get(row.account_id);if(items)items.push(row);else byAccount.set(row.account_id,[row]);}return new Map(accounts.map(account=>[account.id,accountBalance(account,byAccount.get(account.id)??[])]));},[accounts,ledger]);
   const balanceFor=(account:Account)=>balanceById.get(account.id)??account.opening_balance;
   const selectedAccount=accountById.get(accountFilter);
+  const importReadyCount=importPlan?.units.filter(unit=>!unit.potentialDuplicate||reviewedKeys.includes(unit.key)).reduce((count,unit)=>count+unit.rows.length,0)??0;
+  const plannedCount=transactions.filter(t=>t.transaction_date>todayLocal()).length;
   const monthsLabel = (m: string) =>
     new Date(m + "-01T00:00:00").toLocaleDateString("en-PH", {
       month: "long",
@@ -587,7 +564,7 @@ export function TransactionsManager() {
   const actionsFor=(t:Transaction)=>t.recurring_rule_id&&!isManagedLedgerEntry({id:t.id})?<Button variant="secondary" onClick={()=>{setUnlinkError("");setUnlinkTarget(t);}}>Unlink match</Button>:isManagedLedgerEntry(t)?<span className="text-xs text-mm-muted">Managed by {t.id.startsWith("loan-")?"Loans":t.id.startsWith("subscription-")?"Subscriptions":t.id.startsWith("goal-")?"Savings Goals":"Recurring"}</span>:<><Button variant="ghost" iconOnly aria-label="Edit transaction" title="Edit transaction" disabled={t.transaction_type==="transfer"} onClick={()=>openEdit(t)}><Pencil className="size-4"/></Button><Button variant="danger" iconOnly aria-label={t.transfer_group_id?"Delete transfer":"Delete transaction"} title={t.transfer_group_id?"Delete transfer":"Delete transaction"} onClick={()=>setDeleteTarget(t)}><Trash2 className="size-4"/></Button></>;
   return <div className="flex min-w-0 flex-col gap-6 @3xl:gap-8">
     <PageHeader title="Transactions" description="Record income, expenses and transfers across your accounts." actions={<Button onClick={openCreate} disabled={!activeAccounts.length}><Plus className="size-4"/>Add transaction</Button>}/>
-    {error&&<Alert tone="error" onClose={()=>setError("")}>{error}</Alert>}<SuccessToast message={notice} onClose={()=>setNotice("")}/>
+    {error&&!dialogOpen&&!importOpen&&<Alert tone="error" onClose={()=>setError("")}>{error}</Alert>}<SuccessToast message={notice} onClose={()=>setNotice("")}/>
     {!activeAccounts.length&&!loading&&<Alert><div className="flex flex-wrap items-center justify-between gap-2">Add an active account before recording transactions.<Button variant="ghost" onClick={()=>router.push("/accounts")}>Go to accounts</Button></div></Alert>}
     <div className="grid gap-4 @lg:grid-cols-2 @3xl:grid-cols-3">{[["Income this month",totalByCurrency(currentMonth,"income"),<ArrowDown key="in" className="size-5 text-mm-income"/>],["Expenses this month",totalByCurrency(currentMonth,"expense"),<ArrowUp key="out" className="size-5 text-mm-danger-text"/>],["Transactions this month",currentMonth.filter(t=>t.transfer_direction!=="in").length,<ArrowLeftRight key="transfer" className="size-5 text-mm-primary"/>]].map(([label,value,icon],i)=><Card key={i} className="flex items-center gap-3"><div className="grid size-10 shrink-0 place-items-center rounded-mm-control bg-mm-hover">{icon}</div><div className="min-w-0"><p className="m-0 text-xs text-mm-muted">{label}</p><p className="mt-1 mb-0 break-words text-xl font-bold tracking-tight tabular-nums">{value}</p></div></Card>)}</div>
     {(activeAccounts.length>0||selectedAccount)&&<Card className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><p className="m-0 text-xs text-mm-muted">{selectedAccount?"Selected account":"Account overview"}</p><p className="mt-1 mb-0 break-words text-base font-semibold">{selectedAccount?selectedAccount.name:activeAccounts.length+" active account"+(activeAccounts.length===1?"":"s")}</p></div>{selectedAccount&&<div className="min-w-0"><p className="m-0 text-xs text-mm-muted">Current balance</p><p className="mm-financial-figure mt-1 mb-0 text-lg font-semibold">{money(balanceFor(selectedAccount),selectedAccount.currency)}</p></div>}<Link href="/accounts" className="mm-focus inline-flex min-h-mm-control items-center rounded-mm-control px-3 text-sm font-semibold text-mm-primary hover:bg-mm-hover">View accounts</Link></Card>}
@@ -597,16 +574,16 @@ export function TransactionsManager() {
       <Select label="Type" value={typeFilter} onValueChange={selectedValue=>{setTypeFilter(selectedValue);setPage(0);}}><option value="all">All types</option><option value="income">Income</option><option value="expense">Expense</option><option value="transfer">Transfer</option></Select>
       <Select label="Account" value={accountFilter} onValueChange={selectedValue=>{setAccountFilter(selectedValue);setPage(0);}}><option value="all">All accounts</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</Select>
       <Select label="Month" value={monthFilter} onValueChange={selectedValue=>{setMonthFilter(selectedValue);setPage(0);}}><option value="all">All time</option>{months.map(m=><option key={m} value={m}>{monthsLabel(m)}</option>)}</Select>
-      <div className="flex gap-1"><Button variant="ghost" disabled={!search&&typeFilter==="all"&&accountFilter==="all"&&monthFilter==="all"} onClick={()=>{setSearch("");setTypeFilter("all");setAccountFilter("all");setMonthFilter("all");setPage(0);}}>Clear</Button><Button variant="ghost" busy={loading} iconOnly aria-label="Refresh transactions" onClick={()=>void loadData()}><RefreshCw className="size-4"/></Button></div>
+      <div className="flex gap-1"><Button variant="ghost" disabled={!search&&typeFilter==="all"&&accountFilter==="all"&&monthFilter==="all"&&dateStatus==="all"} onClick={()=>{setSearch("");setTypeFilter("all");setAccountFilter("all");setMonthFilter("all");setDateStatus("all");setPage(0);}}>Clear</Button><Button variant="ghost" busy={loading} iconOnly aria-label="Refresh transactions" onClick={()=>void loadData()}><RefreshCw className="size-4"/></Button></div>
     </div>
-    <p className="m-0 text-xs text-mm-muted">CSV exports include manual entries only.</p>
+    <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex flex-wrap gap-2" aria-label="Activity date status">{[["all","All activity"],["actual","Actual"],["planned","Planned ("+plannedCount+")"]].map(([value,label])=><Button key={value} variant={dateStatus===value?"primary":"secondary"} aria-pressed={dateStatus===value} onClick={()=>{setDateStatus(value);setPage(0);}}>{label}</Button>)}</div><p className="m-0 text-xs text-mm-muted">Planned entries are excluded from current balances and actual totals. CSV exports manual entries only.</p></div>
     {loading?<Card><LoadingState/></Card>:!filtered.length?<EmptyState title={transactions.length?"No matching transactions":"Start with your first transaction"} description={transactions.length?"Try adjusting your search or filters.":"Record income, expenses, and transfers to build your transaction history."} icon={<ArrowLeftRight className="size-6"/>} action={!transactions.length&&activeAccounts.length?<Button onClick={openCreate}>Add your first transaction</Button>:undefined}/>:<>
-      <div className="flex max-h-[70dvh] min-w-0 flex-col gap-3 overflow-y-auto @2xl:hidden">{paginatedFiltered.map(t=><Card key={t.id} className="flex flex-col gap-3"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="m-0 break-words text-sm font-bold">{t.category??(t.transaction_type==="transfer"?"Account transfer":"Uncategorised")}</p>{t.description&&<p className="mt-1 mb-0 break-words text-xs text-mm-muted">{t.description}</p>}</div><TransactionAmount item={t} currency={accountById.get(t.account_id)?.currency??"PHP"}/></div><div className="flex flex-wrap items-center justify-between gap-2 text-xs text-mm-muted"><span>{dateLabel(t.transaction_date)} · {accountById.get(t.account_id)?.name??"Unknown account"}</span><span>{transactionLabel(t)}</span></div><div className="flex flex-wrap justify-end gap-2 border-t border-mm-border pt-2">{actionsFor(t)}</div></Card>)}</div>
-      <div className="hidden min-w-0 @2xl:block"><DataTable headers={["Date","Details","Account","Type","Amount","Actions"]} className="max-h-[560px]">{paginatedFiltered.map(t=><tr key={t.id}><td className="whitespace-nowrap">{dateLabel(t.transaction_date)}</td><td><strong>{t.category??(t.transaction_type==="transfer"?"Account transfer":"Uncategorised")}</strong>{t.description&&<p className="mt-1 mb-0 break-words text-xs text-mm-muted">{t.description}</p>}</td><td>{accountById.get(t.account_id)?.name??"Unknown account"}</td><td className="whitespace-nowrap">{transactionLabel(t)}</td><td className="text-right"><TransactionAmount item={t} currency={accountById.get(t.account_id)?.currency??"PHP"}/></td><td><div className="flex gap-1">{actionsFor(t)}</div></td></tr>)}</DataTable></div>
+      <div className="flex max-h-[70dvh] min-w-0 flex-col gap-3 overflow-y-auto @2xl:hidden">{paginatedFiltered.map(t=><Card key={t.id} className="flex flex-col gap-3"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="m-0 break-words text-sm font-bold">{t.category??(t.transaction_type==="transfer"?"Account transfer":"Uncategorised")}</p>{t.description&&<p className="mt-1 mb-0 break-words text-xs text-mm-muted">{t.description}</p>}</div><TransactionAmount item={t} currency={accountById.get(t.account_id)?.currency??"PHP"}/></div><div className="flex flex-wrap items-center justify-between gap-2 text-xs text-mm-muted"><span>{dateLabel(t.transaction_date)} · {accountById.get(t.account_id)?.name??"Unknown account"}</span><span>{transactionLabel(t)}{t.transaction_date>todayLocal()?" · Planned":""}</span></div><div className="flex flex-wrap justify-end gap-2 border-t border-mm-border pt-2">{actionsFor(t)}</div></Card>)}</div>
+      <div className="hidden min-w-0 @2xl:block"><DataTable headers={["Date","Details","Account","Type","Amount","Actions"]} className="max-h-[560px]">{paginatedFiltered.map(t=><tr key={t.id}><td className="whitespace-nowrap">{dateLabel(t.transaction_date)}</td><td><strong>{t.category??(t.transaction_type==="transfer"?"Account transfer":"Uncategorised")}</strong>{t.description&&<p className="mt-1 mb-0 break-words text-xs text-mm-muted">{t.description}</p>}</td><td>{accountById.get(t.account_id)?.name??"Unknown account"}</td><td className="whitespace-nowrap">{transactionLabel(t)}{t.transaction_date>todayLocal()&&<p className="mt-1 mb-0 text-xs text-mm-warning-text">Planned</p>}</td><td className="text-right"><TransactionAmount item={t} currency={accountById.get(t.account_id)?.currency??"PHP"}/></td><td><div className="flex gap-1">{actionsFor(t)}</div></td></tr>)}</DataTable></div>
       <Pagination count={filtered.length} page={currentPage} rowsPerPage={rowsPerPage} onPageChange={setPage} onRowsPerPageChange={n=>{setRowsPerPage(n);setPage(0);}}/>
     </>}
-    {importOpen&&<Modal titleId="mm-csv-import-title" busy={importing} onClose={()=>setImportOpen(false)}><div className="flex flex-col gap-4 p-5 sm:p-6"><h2 id="mm-csv-import-title" className="m-0 text-xl font-bold">Import MoneyManner CSV</h2><p className="m-0 break-all text-sm text-mm-muted">{importName}</p><Alert>MoneyManner and legacy BudgetNest transaction CSV exports are supported. Accounts must already exist on this device. Existing records and linked system transactions are not imported again.</Alert>{error&&<Alert tone="error">{error}</Alert>}<p className="m-0 text-sm font-semibold">{importRows.length} ready to import · {importErrors.length} issues</p>{importErrors.length>0&&<Alert tone="warning">{importErrors.slice(0,5).map((message,i)=><p key={i} className="m-0 break-words">{message}</p>)}{importErrors.length>5&&<p className="m-0 text-xs">And {importErrors.length-5} more issue(s).</p>}</Alert>}{!importRows.length&&<Alert>There are no new valid transactions to import.</Alert>}{error&&<Alert tone="error">{error}</Alert>}<div className="flex justify-end gap-2"><Button variant="secondary" disabled={importing} onClick={()=>setImportOpen(false)}>Cancel</Button><Button busy={importing} disabled={!importRows.length} onClick={()=>void confirmImport()}>Import {importRows.length} entries</Button></div></div></Modal>}
-    {dialogOpen&&<TransactionDialog editing={Boolean(editing)} accounts={activeAccounts} initial={form} saving={saving} onClose={()=>setDialogOpen(false)} onSave={saveTransaction}/>}
+    {importOpen&&<Modal titleId="mm-csv-import-title" busy={importing} onClose={()=>setImportOpen(false)}><div className="flex flex-col gap-4 p-5 sm:p-6"><h2 id="mm-csv-import-title" className="m-0 text-xl font-bold">Import MoneyManner CSV</h2><p className="m-0 break-all text-sm text-mm-muted">{importName}</p><Alert>MoneyManner and legacy BudgetNest transaction CSV exports are supported. Accounts must already exist on this device. Existing records and linked system transactions are not imported again.</Alert>{error&&<Alert tone="error">{error}</Alert>}<div className="grid grid-cols-2 gap-2 text-sm"><div>Ready / selected: <strong>{importReadyCount}</strong></div><div>Exact duplicates skipped: <strong>{importPlan?.exactDuplicates??0}</strong></div><div>Potential duplicates: <strong>{importPlan?.units.filter(unit=>unit.potentialDuplicate).reduce((n,unit)=>n+unit.rows.length,0)??0}</strong></div><div>Valid transfer groups: <strong>{importPlan?.transferGroups??0}</strong></div><div>Invalid parsed entries: <strong>{importPlan?.invalidRows??0}</strong></div><div>Issues: <strong>{importErrors.length}</strong></div></div>{importPlan?.units.some(unit=>unit.potentialDuplicate)&&<div className="flex flex-col gap-2"><p className="m-0 text-sm text-mm-muted">Review matching details with different IDs. Select only legitimate separate transactions. Transfer pairs are reviewed together.</p><div className="max-h-64 overflow-y-auto rounded-mm-control border border-mm-border p-2">{importPlan.units.filter(unit=>unit.potentialDuplicate).map(unit=><label key={unit.key} className="flex min-h-mm-control items-start gap-3 border-b border-mm-border py-2 text-sm"><input type="checkbox" className="mt-1 size-5 shrink-0 accent-mm-primary" checked={reviewedKeys.includes(unit.key)} disabled={importing} onChange={e=>setReviewedKeys(keys=>e.target.checked?[...keys,unit.key]:keys.filter(key=>key!==unit.key))}/><span className="min-w-0 break-words">{unit.rows.map(row=><span key={row.id} className="block">{row.transaction_date} · {row.category??"Transfer"} · {money(row.amount,accountById.get(row.account_id)?.currency??"PHP")} · {accountById.get(row.account_id)?.name??row.account_id}{row.description?" · "+row.description:""}<span className="block text-xs text-mm-muted">ID: {row.id}</span></span>)}</span></label>)}</div></div>}{importErrors.length>0&&<Alert tone="warning">{importErrors.slice(0,5).map((message,i)=><p key={i} className="m-0 break-words">{message}</p>)}{importErrors.length>5&&<p className="m-0 text-xs">And {importErrors.length-5} more issue(s).</p>}</Alert>}{!importReadyCount&&<Alert>No entries selected for import.</Alert>}<div className="flex justify-end gap-2"><Button variant="secondary" disabled={importing} onClick={()=>{setError("");setImportOpen(false);}}>Cancel</Button><Button busy={importing} disabled={!importReadyCount} onClick={()=>void confirmImport()}>Import {importReadyCount} entries</Button></div></div></Modal>}
+    {dialogOpen&&<TransactionDialog editing={Boolean(editing)} accounts={activeAccounts} initial={form} saving={saving} error={error} onClose={()=>{setError("");setDialogOpen(false);}} onSave={saveTransaction}/>}
     {unlinkTarget&&<ConfirmDialog title="Unlink recurring match?" description="The manual transaction will remain in your account history. The schedule will not rewind or recreate an earlier occurrence automatically. You can edit or delete this transaction after unlinking." confirmLabel="Unlink match" busy={saving} error={unlinkError} onCancel={()=>setUnlinkTarget(null)} onConfirm={()=>void unlinkMatch()}/>}
     {deleteTarget&&<Modal titleId="mm-delete-transaction-title" busy={saving} onClose={()=>setDeleteTarget(null)}><div className="flex flex-col gap-4 p-5 sm:p-6"><h2 id="mm-delete-transaction-title" className="m-0 text-xl font-bold">{deleteTarget.transfer_group_id?"Delete this transfer?":"Delete this transaction?"}</h2><p className="m-0 text-sm text-mm-muted">{deleteTarget.transfer_group_id?"This removes both matching entries from the source and destination accounts.":"This transaction will be removed and the account balance will be recalculated."}</p><Card><p className="m-0 font-semibold">{deleteTarget.category??(deleteTarget.transaction_type==="transfer"?"Account transfer":"Uncategorised")}</p>{deleteTarget.description?.trim()&&<p className="mt-1 mb-0 text-sm text-mm-muted">{deleteTarget.description.trim()}</p>}<p className="mt-1 mb-2 text-xs text-mm-muted">{dateLabel(deleteTarget.transaction_date)} · {accountById.get(deleteTarget.account_id)?.name??"Unknown account"}</p><TransactionAmount item={deleteTarget} currency={accountById.get(deleteTarget.account_id)?.currency??"PHP"}/></Card><Alert tone="warning">Deleting financial records cannot be undone from the Transactions screen. If you may need this record later, export a backup first.</Alert><div className="flex justify-end gap-2"><Button variant="secondary" disabled={saving} onClick={()=>setDeleteTarget(null)}>Cancel</Button><Button variant="danger" busy={saving} onClick={()=>void deleteTransaction()}>Delete</Button></div></div></Modal>}
   </div>;

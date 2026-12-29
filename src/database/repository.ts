@@ -1,6 +1,7 @@
 import type { Table } from "dexie";
 import { defaultCategoryName, resolveCategoryChoice } from "@/domain/categories";
 import { assertCurrencyAmount, currencyExponent, sumCurrencyAmounts } from "@/domain/currency";
+import {localLedgerDate} from "@/domain/ledger-kind";
 import { getLocalDatabase, type AccountRecord, type LocalRecord, type TransactionRecord } from "./local-database";
 import { allocateLoanPayment, calculateLoanPaymentState, loanIsPaid, calculateLoanDueDate } from "@/domain/loan";
 import { addSubscriptionBillingPeriod, subscriptionBillingAnchor } from "@/domain/subscription";
@@ -63,7 +64,23 @@ export function subscriptionsRepository() { return new LocalRepository(getLocalD
 
 export async function listLocalAccounts(includeDeleted = false) { return new LocalRepository(getLocalDatabase().accounts).list(includeDeleted); }
 export async function saveLocalAccount(input: AccountInput, recordActivity = true) { if(!input.name.trim())throw new Error("Enter an account name.");assertCurrencyAmount(input.opening_balance,input.currency,"Opening balance",true,true); const { id, ...rest } = input; const row = await new LocalRepository(getLocalDatabase().accounts).put({ id: id || newId(), ...rest }); if (recordActivity) await recordLocalActivity("account.created", "account", row.id, { name: row.name }); return row; }
-export async function updateLocalAccount(id: string, patch: Partial<Omit<AccountRecord, "id" | "createdAt" | "updatedAt">>) { const current=await getLocalDatabase().accounts.get(id);if(!current||current.deletedAt)throw new Error("Account not found.");if(patch.currency!==undefined&&patch.currency!==current.currency)throw new Error("Create a separate account to use another currency.");if(patch.name!==undefined&&!patch.name.trim())throw new Error("Enter an account name.");if(patch.opening_balance!==undefined)assertCurrencyAmount(patch.opening_balance,current.currency,"Opening balance",true,true); const row = await new LocalRepository(getLocalDatabase().accounts).update(id, patch); await recordLocalActivity(patch.is_archived !== undefined ? "account.archived" : "account.updated", "account", row.id, { name: row.name, is_archived: row.is_archived }); return row; }
+export async function updateLocalAccount(id:string,patch:Partial<Omit<AccountRecord,"id"|"createdAt"|"updatedAt">>){
+ const db=getLocalDatabase();
+ const row=await db.transaction("rw",[db.accounts,db.goals,db.loans,db.subscriptions,db.recurring_rules],async()=>{
+  const current=await db.accounts.get(id);
+  if(!current||current.deletedAt)throw new Error("Account not found.");
+  if(patch.currency!==undefined&&patch.currency!==current.currency)throw new Error("Create a separate account to use another currency.");
+  if(patch.name!==undefined&&!patch.name.trim())throw new Error("Enter an account name.");
+  if(patch.opening_balance!==undefined)assertCurrencyAmount(patch.opening_balance,current.currency,"Opening balance",true,true);
+  if(patch.is_archived===true&&!current.is_archived){
+   const [goals,loans,subscriptions,rules]=await Promise.all([db.goals.where("account_id").equals(id).toArray(),db.loans.where("account_id").equals(id).toArray(),db.subscriptions.where("account_id").equals(id).toArray(),db.recurring_rules.where("account_id").equals(id).toArray()]);
+   const blockers=[...loans.filter(v=>!v.deletedAt&&v.status!=="paid").map(v=>"loan: "+v.name),...goals.filter(v=>!v.deletedAt&&v.status==="active").map(v=>"goal: "+v.name),...subscriptions.filter(v=>!v.deletedAt&&v.is_active).map(v=>"subscription: "+v.name),...rules.filter(v=>!v.deletedAt&&v.is_active).map(v=>"schedule: "+v.name)];
+   if(blockers.length)throw new Error("Resolve active commitments before archiving this account: "+blockers.join("; ")+".");
+  }
+  return new LocalRepository(db.accounts).update(id,patch);
+ });
+ await recordLocalActivity(patch.is_archived!==undefined?"account.archived":"account.updated","account",row.id,{name:row.name,is_archived:row.is_archived});return row;
+}
 export async function removeLocalAccount(id: string) { const row = await getLocalDatabase().accounts.get(id); await new LocalRepository(getLocalDatabase().accounts).remove(id); if (row && !row.deletedAt) await recordLocalActivity("account.deleted", "account", id, { name: row.name }); }
 export async function listLocalTransactions(includeDeleted = false) {
  const db=getLocalDatabase();
@@ -586,7 +603,7 @@ export async function saveLocalGoalContribution(input: GoalContributionInput) {
   const contribution={id,goal_id:goal.id,amount:input.amount,contributed_at:input.contributed_at,note:input.note?.trim()||null,createdAt:now,updatedAt:now};
   const transaction={id:"goal-contribution-"+id,account_id:goal.account_id,transaction_type:"expense" as const,amount:input.amount,category:"Savings",description:"Savings goal: "+goal.name,transaction_date:input.contributed_at,transfer_group_id:null,transfer_direction:null,createdAt:now,updatedAt:now};
   await db.goal_contributions.add(contribution);await db.transactions.add(transaction);
-  const amounts=(await db.goal_contributions.where("goal_id").equals(goal.id).toArray()).filter(c=>!c.deletedAt).map(c=>c.amount);
+  const amounts=(await db.goal_contributions.where("goal_id").equals(goal.id).toArray()).filter(c=>!c.deletedAt&&c.contributed_at<=localLedgerDate()).map(c=>c.amount);
   if(sumCurrencyAmounts([goal.current_amount,...amounts],account.currency)>=goal.target_amount)await db.goals.put({...goal,status:"completed",updatedAt:now});
   return contribution;
   });
@@ -599,7 +616,7 @@ export async function removeLocalGoalContribution(goalId:string,contributionId:s
   if(!row||row.deletedAt||row.goal_id!==goalId||!goal||goal.deletedAt)throw new Error("Goal contribution was not found.");
   const now=timestamp();await db.goal_contributions.put({...row,updatedAt:now,deletedAt:now});
   const linked=await db.transactions.get("goal-contribution-"+row.id);if(linked&&!linked.deletedAt)await db.transactions.put({...linked,updatedAt:now,deletedAt:now});
-  const account=await db.accounts.get(goal.account_id),amounts=(await db.goal_contributions.where("goal_id").equals(goalId).toArray()).filter(c=>!c.deletedAt).map(c=>c.amount);
+  const account=await db.accounts.get(goal.account_id),amounts=(await db.goal_contributions.where("goal_id").equals(goalId).toArray()).filter(c=>!c.deletedAt&&c.contributed_at<=localLedgerDate()).map(c=>c.amount);
   if(goal.status==="completed"&&account&&sumCurrencyAmounts([goal.current_amount,...amounts],account.currency)<goal.target_amount)await db.goals.put({...goal,status:"active",updatedAt:now});
   return row;
  });

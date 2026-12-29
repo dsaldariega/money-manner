@@ -1,6 +1,7 @@
 import {isLoanFinancingEntry} from "./ledger-kind";
 import {sumCurrencyAmounts} from "./currency";
-export type ReportPeriod = "month" | "quarter" | "year";
+import {financeRange,type FinancePeriod} from "./period";
+export type ReportPeriod = FinancePeriod | "quarter";
 
 export interface ReportAccount {
   id: string;
@@ -57,13 +58,9 @@ function dateKey(date: Date) {
 }
 
 export function getReportRange(period: ReportPeriod, now: Date) {
+  if(period!=="quarter")return financeRange(period,now);
   const end = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const start =
-    period === "year"
-      ? new Date(end.getFullYear(), 0, 1)
-      : period === "quarter"
-        ? new Date(end.getFullYear(), end.getMonth() - 2, 1)
-        : new Date(end.getFullYear(), end.getMonth(), 1);
+  const start=new Date(end.getFullYear(),end.getMonth()-2,1);
 
   return { start: dateKey(start), end: dateKey(end) };
 }
@@ -77,7 +74,7 @@ export function buildFinancialReport(
   const range = getReportRange(period, now);
   const trendRange = {
     start: dateKey(new Date(now.getFullYear(), 0, 1)),
-    end: range.end,
+    end: dateKey(now),
   };
   const currencyByAccount = new Map(accounts.map((account) => [account.id, account.currency]));
   const eligible = transactions.filter((transaction) => {

@@ -4,6 +4,8 @@ import { recordLocalActivity } from "./repository";
 
 export type LocalAccountDeleteImpact = {
   transactions: number;
+  pairedTransfers: number;
+  otherAccounts: string[];
   budgets: number;
   goals: number;
   goalContributions: number;
@@ -43,8 +45,12 @@ export async function getLocalAccountDeleteImpact(accountId: string): Promise<Lo
     subscriptionIds.length ? db.subscriptionPayments.where("subscription_id").anyOf(subscriptionIds).toArray() : Promise.resolve([]),
   ]);
 
+  const otherIds=new Set(transactions.filter(row=>row.account_id!==accountId).map(row=>row.account_id));
+  const otherAccounts=(await db.accounts.toArray()).filter(row=>otherIds.has(row.id)).map(row=>row.name+" ("+row.currency+")");
   return {
     transactions: transactions.length,
+    pairedTransfers: transactions.filter(row=>row.account_id!==accountId).length,
+    otherAccounts,
     budgets: activeRows(budgets).length,
     goals: goalIds.length,
     goalContributions: activeRows(goalContributions).length,
