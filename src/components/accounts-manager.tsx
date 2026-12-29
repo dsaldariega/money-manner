@@ -1,5 +1,5 @@
 "use client";
-import { useCallback,useEffect,useState,useRef } from "react";
+import { useCallback,useEffect,useState,useRef,useMemo } from "react";
 import { Wallet, Landmark, Banknote, CreditCard, PiggyBank, Plus, Archive, Trash2, Pencil, RefreshCw } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -47,6 +47,7 @@ type BalanceTransaction = {
   transaction_type: "income" | "expense" | "transfer";
   amount: number;
   transfer_direction: "in" | "out" | null;
+  transaction_date:string;
 };
 
 const accountTypes: { value: AccountType; label: string }[] = [
@@ -143,7 +144,7 @@ export function AccountsManager() {
       if (signal.aborted) return;
       setError("");
       setAccounts(localAccounts.map((a) => ({ ...a, created_at: a.createdAt })) as Account[]);
-      setTransactions(localTransactions.map((t) => ({ account_id: t.account_id, transaction_type: t.transaction_type, amount: t.amount, transfer_direction: t.transfer_direction })) as BalanceTransaction[]);
+      setTransactions(localTransactions.map((t) => ({ account_id: t.account_id, transaction_type: t.transaction_type, amount: t.amount, transfer_direction: t.transfer_direction, transaction_date:t.transaction_date })) as BalanceTransaction[]);
     } catch (loadError) {
       if (!signal.aborted) setError(
         loadError instanceof Error
@@ -266,7 +267,8 @@ export function AccountsManager() {
     (account) => showArchived || !account.is_archived,
   );
   const activeAccounts = accounts.filter((account) => !account.is_archived);
-  const currentBalance=(account:Account)=>accountBalance(account,transactions);
+  const rowsByAccount=useMemo(()=>{const map=new Map<string,BalanceTransaction[]>();for(const row of transactions){const rows=map.get(row.account_id);if(rows)rows.push(row);else map.set(row.account_id,[row]);}return map;},[transactions]);
+  const currentBalance=(account:Account)=>accountBalance(account,rowsByAccount.get(account.id)??[]);
   const currencies=Array.from(new Set(activeAccounts.map(a=>a.currency)));
   const summaryBalance=currencies.map(currency=>formatMoney(sumCurrencyAmounts(activeAccounts.filter(a=>a.currency===currency).map(currentBalance),currency),currency)).join(" · ")||formatMoney(0,"PHP");
 

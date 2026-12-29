@@ -4,13 +4,13 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowLeftRight, Bell, CalendarClock, ChartNoAxesCombined, ChartPie, LayoutDashboard, Menu, Monitor, Moon, PiggyBank, RefreshCw, Settings, ShieldCheck, Sun, TrendingUp, Wallet, X } from "lucide-react";
+import { ArrowLeftRight, Bell, CalendarClock, ChartNoAxesCombined, ChartPie, LayoutDashboard, Menu, Monitor, Moon, PiggyBank, RefreshCw, Settings, ShieldCheck, Sun, TrendingUp, Wallet, X, FlaskConical } from "lucide-react";
 import {useDemoMode} from "@/components/use-demo-mode";
 import {navigateWorkspace,workspaceDatabaseName,PERSONAL_DATABASE_NAME} from "@/lib/workspace-mode";
 import { connectWorkspaceRefresh } from "@/lib/workspace-refresh";
 import { buildNotifications, type AppNotification } from "@/lib/notifications";
 import {calculateGoalSavedAmount} from "@/domain/goal";
-import { getLocalDatabase, listLocalGoalContributions, listLocalAccounts, listLocalBudgets, listLocalGoals, listLocalSubscriptions, listLocalTransactions } from "@/database";
+import { getLocalDatabase, listLocalGoalContributions, listLocalAccounts, listLocalBudgets, listLocalGoals, listLocalSubscriptions, listLocalBudgetExpenses } from "@/database";
 import { useThemeMode } from "@/components/theme-provider";
 import { BRAND_NAME, BRAND_TAGLINE } from "@/lib/brand";
 import { Button } from "@/components/ui/button";
@@ -41,11 +41,6 @@ const navItems = [
 const appearances = [{value:"system",label:"System",icon:Monitor},{value:"light",label:"Light",icon:Sun},{value:"dark",label:"Dark",icon:Moon}] as const;
 const iconButton = "mm-icon-action mm-focus relative inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-mm-control border-0 bg-transparent p-2 text-mm-text hover:bg-mm-hover";
 const menuItem = "mm-icon-action mm-focus flex min-h-[44px] w-full cursor-pointer items-center gap-3 rounded-mm-control border-0 bg-transparent px-3 py-2 text-left text-sm text-mm-text hover:bg-mm-hover";
-const slides = [
-  { eyebrow:"Welcome to "+BRAND_NAME,title:BRAND_TAGLINE,description:"Manage your accounts, income, expenses, loans, savings, budgets, and financial commitments in one simple place.",icon:Wallet },
-  { eyebrow:"Take control of your finances",title:"See where your money is going.",description:"Track everyday money, manage repayments and commitments, and keep an eye on your progress without making finances feel complicated.",icon:ChartNoAxesCombined },
-  { eyebrow:"Your money, your device",title:"Start with your local workspace.",description:"Your financial records are stored in this browser. No account or online service is required to use MoneyManner.",icon:ShieldCheck },
-];
 
 function Brand() {
   return <div className="flex min-w-0 items-center gap-3"><Image src="/brand/moneymanner-mark.svg" alt="" width={36} height={36} className="shrink-0" /><div className="min-w-0"><div className="truncate text-lg font-bold tracking-tight">{BRAND_NAME}</div><div className="truncate text-xs text-mm-muted">Personal finance</div></div></div>;
@@ -65,21 +60,24 @@ function Navigation({pathname,onSelect}:{pathname:string;onSelect?:()=>void}) {
 }
 
 function Welcome({onClose}:{onClose:()=>void}) {
-  const [index,setIndex]=useState(0);
-  const slide=slides[index];
-  return <Modal titleId="mm-welcome-title" onClose={onClose}>
-    <div className="flex justify-end p-3"><button type="button" className={iconButton} aria-label="Close welcome" onClick={onClose}><X className="size-5"/></button></div>
-    <div className="flex min-h-[300px] flex-col items-center justify-center gap-4 px-6 py-8 text-center sm:px-10">
-      <div className="grid size-16 place-items-center rounded-mm-card bg-mm-hover text-mm-primary"><slide.icon aria-hidden="true" className="size-8"/></div>
-      <p className="m-0 text-xs font-semibold tracking-wide text-mm-primary uppercase">{slide.eyebrow}</p>
-      <h2 id="mm-welcome-title" className="m-0 text-2xl font-bold tracking-tight">{slide.title}</h2>
-      <p className="m-0 text-sm leading-6 text-mm-muted">{slide.description}</p>
-    </div>
-    <div className="flex flex-col gap-4 border-t border-solid border-mm-border p-5">
-      <div className="flex justify-center gap-2" aria-label={`Onboarding slide ${index+1} of ${slides.length}`}>{slides.map((_,i)=><span key={i} className={cx("h-2 rounded-full",i===index?"w-6 bg-mm-primary":"w-2 bg-mm-hover")}/>)}</div>
-      {index===slides.length-1?<Button onClick={onClose}>Continue to {BRAND_NAME}</Button>:<div className="flex justify-between"><Button variant="ghost" disabled={index===0} onClick={()=>setIndex(i=>i-1)}>Back</Button><Button onClick={()=>setIndex(i=>i+1)}>Next</Button></div>}
-    </div>
-  </Modal>;
+ const [busy,setBusy]=useState(false),[error,setError]=useState("");
+ async function explore(){
+  if(busy)return;setBusy(true);setError("");
+  try{const {generateDemoData}=await import("@/database/demo-data");await generateDemoData();navigateWorkspace(true);onClose();}
+  catch(cause){setError(cause instanceof Error?cause.message:"Unable to open Demo Space.");setBusy(false);}
+ }
+ return <Modal titleId="mm-welcome-title" busy={busy} onClose={onClose}>
+  <div className="flex flex-col gap-5 p-5 sm:p-8">
+   <div className="flex items-start justify-between gap-2"><div className="grid size-14 place-items-center rounded-mm-card bg-mm-selected text-mm-primary"><Wallet aria-hidden="true" className="size-7"/></div><button type="button" disabled={busy} className={iconButton} aria-label="Close welcome" onClick={onClose}><X className="size-5"/></button></div>
+   <div><p className="m-0 text-xs font-semibold uppercase tracking-wide text-mm-primary">Welcome to {BRAND_NAME}</p><h2 id="mm-welcome-title" className="mt-2 mb-0 text-2xl font-semibold tracking-tight">{BRAND_TAGLINE}</h2><p className="mt-2 mb-0 text-sm leading-6 text-mm-muted">Choose how you want to begin. Your personal records stay in this browser, and no sign-in is required.</p></div>
+   <div className="grid gap-3 sm:grid-cols-2">
+    <div className="flex flex-col gap-3 rounded-mm-card border border-mm-border p-4"><Wallet className="size-6 text-mm-primary" aria-hidden="true"/><h3 className="m-0 font-semibold">Start fresh</h3><p className="m-0 flex-1 text-sm text-mm-muted">Create your own accounts and record your finances. No data is erased.</p><Button disabled={busy} onClick={onClose}>Start fresh</Button></div>
+    <div className="flex flex-col gap-3 rounded-mm-card border border-mm-border p-4"><FlaskConical className="size-6 text-mm-primary" aria-hidden="true"/><h3 className="m-0 font-semibold">Explore demo</h3><p className="m-0 flex-1 text-sm text-mm-muted">Try fictional finances in a separate workspace. Return to personal finances anytime.</p><Button variant="secondary" busy={busy} onClick={()=>void explore()}>Explore demo</Button></div>
+   </div>
+   {error&&<p role="alert" className="m-0 text-sm text-mm-danger-text">{error}</p>}
+   <p className="m-0 flex items-center gap-2 text-xs text-mm-muted"><ShieldCheck aria-hidden="true" className="size-4 shrink-0"/>Your data stays under your control.</p>
+  </div>
+ </Modal>;
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -124,21 +122,24 @@ export function AppShell({ children }: { children: ReactNode }) {
     const loadNotifications = async () => {
       const request=++sequence;
       try {
-        const [accounts, budgets, goals, subscriptions, transactions, contributions] = await Promise.all([
+        const [accounts, budgets, goals, subscriptions, contributions] = await Promise.all([
           listLocalAccounts(),
           listLocalBudgets(),
           listLocalGoals(),
           listLocalSubscriptions(),
-          listLocalTransactions(),
           listLocalGoalContributions(),
         ]);
         if (!active||request!==sequence) return;
+        const transactions=await listLocalBudgetExpenses(budgets);
+        if (!active||request!==sequence) return;
+        const contributionsByGoal=new Map<string,typeof contributions>();
+        for(const item of contributions){const rows=contributionsByGoal.get(item.goal_id);if(rows)rows.push(item);else contributionsByGoal.set(item.goal_id,[item]);}
         const currencyByAccount=new Map(accounts.map(account=>[account.id,account.currency]));
         setNotifications(buildNotifications({
           accounts: accounts.map((account) => ({ id: account.id, currency: account.currency })),
           budgets,
           expenses: transactions.filter((transaction) => transaction.transaction_type === "expense"),
-          goals:goals.map(goal=>({...goal,current_amount:calculateGoalSavedAmount(goal.current_amount,contributions.filter(item=>item.goal_id===goal.id),currencyByAccount.get(goal.account_id)??"PHP")})),
+          goals:goals.map(goal=>({...goal,current_amount:calculateGoalSavedAmount(goal.current_amount,contributionsByGoal.get(goal.id)??[],currencyByAccount.get(goal.account_id)??"PHP")})),
           subscriptions,
         }));
       } catch (error) {

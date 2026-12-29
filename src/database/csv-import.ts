@@ -1,4 +1,5 @@
 import { getLocalDatabase, type TransactionRecord } from "./local-database";
+import {DEMO_DATABASE_NAME} from "@/lib/workspace-mode";
 import { assertCurrencyAmount } from "@/domain/currency";
 import { isManagedLedgerEntry } from "@/domain/ledger-kind";
 import type { TransactionCsvRow } from "@/sync/transaction-csv";
@@ -6,7 +7,7 @@ const signature=(row:TransactionCsvRow)=>JSON.stringify([row.account_id,row.tran
 type ImportAccount={id:string;currency:string;is_archived:boolean;deletedAt?:string};
 export type CsvReviewUnit={key:string;rows:TransactionCsvRow[];potentialDuplicate:boolean};
 export type CsvImportPlan={units:CsvReviewUnit[];exactDuplicates:number;invalidRows:number;errors:string[];transferGroups:number};
-export function planCsvImport(rows:readonly TransactionCsvRow[],accountRows:readonly ImportAccount[],existing:readonly TransactionRecord[]):CsvImportPlan {
+export function planCsvImport(rows:readonly TransactionCsvRow[],accountRows:readonly ImportAccount[],existing:readonly TransactionRecord[],allowDemoSample=false):CsvImportPlan {
  const accounts=new Map(accountRows.filter(a=>!a.deletedAt&&!a.is_archived).map(a=>[a.id,a]));
  const ids=new Set(existing.map(t=>t.id)),signatures=new Set(existing.filter(t=>!t.deletedAt).map(signature));
  const groupIds=new Set(existing.map(t=>t.transfer_group_id).filter(Boolean));
@@ -19,6 +20,7 @@ export function planCsvImport(rows:readonly TransactionCsvRow[],accountRows:read
   if(unit.some(t=>ids.has(t.id))||(group&&groupIds.has(group))){plan.exactDuplicates+=unit.length;continue;}
   try {
    for(const row of unit){
+    if(row.id.startsWith("demo-csv-")&&!allowDemoSample)throw new Error("Demo sample CSV entries can only be imported into Demo Space.");
     if(!row.id.trim()||isManagedLedgerEntry(row))throw new Error("Linked system records cannot be imported as ordinary transactions.");
     const account=accounts.get(row.account_id);if(!account)throw new Error("Import account is unavailable: "+row.account_id);
     assertCurrencyAmount(row.amount,account.currency,"CSV amount");
@@ -39,12 +41,12 @@ export function planCsvImport(rows:readonly TransactionCsvRow[],accountRows:read
 }
 export async function previewLocalTransactionBatch(rows:readonly TransactionCsvRow[]){
  const db=getLocalDatabase();
- return db.transaction("r",db.accounts,db.transactions,async()=>planCsvImport(rows,await db.accounts.toArray(),await db.transactions.toArray()));
+ return db.transaction("r",db.accounts,db.transactions,async()=>planCsvImport(rows,await db.accounts.toArray(),await db.transactions.toArray(),db.name===DEMO_DATABASE_NAME));
 }
 export async function importLocalTransactionBatch(rows:readonly TransactionCsvRow[],reviewedKeys:readonly string[]=[]){
  const db=getLocalDatabase();
  return db.transaction("rw",[db.accounts,db.transactions,db.activity],async()=>{
-  const plan=planCsvImport(rows,await db.accounts.toArray(),await db.transactions.toArray());
+  const plan=planCsvImport(rows,await db.accounts.toArray(),await db.transactions.toArray(),db.name===DEMO_DATABASE_NAME);
   if(plan.invalidRows)throw new Error(plan.errors.join("; "));
   const reviewed=new Set(reviewedKeys),now=new Date().toISOString(),pending:TransactionRecord[]=[];
   let skipped=plan.exactDuplicates;

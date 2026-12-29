@@ -43,11 +43,13 @@ export function buildNotifications(data: {
   const today = parseDate(localDateOnly(new Date()));
   const currencyByAccount = new Map(data.accounts.map(account => [account.id, account.currency ?? "PHP"]));
   const notifications: AppNotification[] = [];
+  const expensesByAccount=new Map<string,Expense[]>();
+  for(const expense of data.expenses){const rows=expensesByAccount.get(expense.account_id);if(rows)rows.push(expense);else expensesByAccount.set(expense.account_id,[expense]);}
 
   for (const budget of data.budgets) {
     const range=budgetWindow(budget,today.toISOString().slice(0,10));
     if(range.state!=="active")continue;
-    const spent=budgetSpent(budget,range,data.expenses,currencyByAccount.get(budget.account_id)??"PHP",localDateOnly(new Date()));
+    const spent=budgetSpent(budget,range,expensesByAccount.get(budget.account_id)??[],currencyByAccount.get(budget.account_id)??"PHP",localDateOnly(new Date()));
     const percent = Number(budget.amount) > 0 ? spent / Number(budget.amount) * 100 : 0;
     if (percent < 80) continue;
     const exceeded = percent > 100;

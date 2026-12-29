@@ -1,5 +1,8 @@
 "use client";
 import { useCallback,useEffect,useMemo,useState,useRef } from "react";
+import {useDemoMode} from "./use-demo-mode";
+import {getLocalDatabase} from "@/database/local-database";
+import {DEMO_DATABASE_NAME} from "@/lib/workspace-mode";
 import { useRouter } from "next/navigation";
 import { Plus,RefreshCw,Pencil,Trash2,Download,Upload,ArrowLeftRight,ArrowDown,ArrowUp } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -191,10 +194,11 @@ function TransactionAmount({item,currency}:{item:Transaction;currency:string}) {
   return <strong className={cx("mm-financial-figure text-right text-sm",item.transaction_type==="transfer"?"text-mm-transfer-text":incoming?"text-mm-income-text":"text-mm-expense-text")}>{incoming?"+":"−"}{money(Number(item.amount),currency)}</strong>;
 }
 export function TransactionsManager() {
+  const demo=useDemoMode();
   const router = useRouter();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [ledger,setLedger]=useState<Transaction[]>([]);
+  const ledger=transactions;
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -233,7 +237,6 @@ export function TransactionsManager() {
       if (signal.aborted) return;
       setError("");
       setAccounts(localAccounts.map((a) => ({ ...a, created_at: a.createdAt })) as Account[]);
-      setLedger(localTransactions.map(t=>({...t,created_at:t.createdAt,user_id:"local"})) as Transaction[]);
       setTransactions(localTransactions.map((t) => ({ ...t, created_at: t.createdAt, user_id: "local" })) as Transaction[]);
       // Consume the dashboard's one-time create intent after accounts are available.
       const url=new URL(window.location.href);
@@ -444,20 +447,22 @@ export function TransactionsManager() {
   const activeAccounts = accounts.filter((a) => !a.is_archived);
   // Filter a new array; allow React Compiler to infer caching instead of forcing a manual memo boundary.
   const query=search.toLowerCase();
-  const filtered = transactions.filter((t) => {
+  const asOf=todayLocal();
+  const sortedTransactions=useMemo(()=>[...transactions].sort((a,b)=>b.transaction_date.localeCompare(a.transaction_date)||b.created_at.localeCompare(a.created_at)),[transactions]);
+  const filtered = sortedTransactions.filter((t) => {
     const account = accountById.get(t.account_id);
     const text = [t.category, t.description, account?.name]
       .join(" ")
       .toLowerCase();
     return (
-      (dateStatus==="all"||(dateStatus==="planned"?t.transaction_date>todayLocal():t.transaction_date<=todayLocal())) &&
+      (dateStatus==="all"||(dateStatus==="planned"?t.transaction_date>asOf:t.transaction_date<=asOf)) &&
       (typeFilter === "all" || t.transaction_type === typeFilter) &&
       (accountFilter === "all" || t.account_id === accountFilter) &&
       (monthFilter === "all" ||
         t.transaction_date.slice(0, 7) === monthFilter) &&
       (!query || text.includes(query))
     );
-  }).sort((a,b)=>b.transaction_date.localeCompare(a.transaction_date)||b.created_at.localeCompare(a.created_at));
+  });
   const pageCount = Math.max(1, Math.ceil(filtered.length / rowsPerPage));
   const currentPage = Math.min(page, pageCount - 1);
   const paginatedFiltered = filtered.slice(currentPage * rowsPerPage, (currentPage + 1) * rowsPerPage);
@@ -466,9 +471,9 @@ export function TransactionsManager() {
   )
     .sort()
     .reverse();
-  const monthStart = todayLocal().slice(0, 7);
+  const monthStart = asOf.slice(0, 7);
   const currentMonth = ledger.filter(
-    (t) => t.transaction_date.slice(0, 7) === monthStart && t.transaction_date<=todayLocal()&&!isLoanFinancingEntry(t.id),
+    (t) => t.transaction_date.slice(0, 7) === monthStart && t.transaction_date<=asOf&&!isLoanFinancingEntry(t.id),
   );
   const totalByCurrency = (
     items: Transaction[],
@@ -487,7 +492,7 @@ export function TransactionsManager() {
       ) || "—"
     );
   };
-  const balanceById=useMemo(()=>{const byAccount=new Map<string,Transaction[]>();for(const row of ledger){const items=byAccount.get(row.account_id);if(items)items.push(row);else byAccount.set(row.account_id,[row]);}return new Map(accounts.map(account=>[account.id,accountBalance(account,byAccount.get(account.id)??[])]));},[accounts,ledger]);
+  const balanceById=useMemo(()=>{const byAccount=new Map<string,Transaction[]>();for(const row of ledger){const items=byAccount.get(row.account_id);if(items)items.push(row);else byAccount.set(row.account_id,[row]);}return new Map(accounts.map(account=>[account.id,accountBalance(account,byAccount.get(account.id)??[],asOf)]));},[accounts,ledger,asOf]);
   const balanceFor=(account:Account)=>balanceById.get(account.id)??account.opening_balance;
   const selectedAccount=accountById.get(accountFilter);
   const importReadyCount=importPlan?.units.filter(unit=>!unit.potentialDuplicate||reviewedKeys.includes(unit.key)).reduce((count,unit)=>count+unit.rows.length,0)??0;
@@ -500,6 +505,7 @@ export function TransactionsManager() {
 
 
   function downloadSample() {
+    if(getLocalDatabase().name!==DEMO_DATABASE_NAME){setError("Sample CSV is available only in Demo Space.");return;}
     if (!activeAccounts.length) return;
             const account = activeAccounts[0];
             const sampleCount = 1500;
@@ -540,7 +546,7 @@ export function TransactionsManager() {
                   ? Math.round((700 + seed(index + 201) * 64000) * 100) / 100
                   : Math.round((35 + seed(index + 201) * 12500) * 100) / 100;
                 return {
-                  id: crypto.randomUUID(),
+                  id: "demo-csv-"+crypto.randomUUID(),
                   account_id: account.id,
                   transaction_type: transactionType,
                   amount,
@@ -556,7 +562,7 @@ export function TransactionsManager() {
                 };
               },
             );
-            downloadCsvFile("moneymanner-transactions-sample-1500.csv", sampleRows);
+            downloadCsvFile("moneymanner-demo-sample-1500.csv", sampleRows);
             setNotice(`Generated ${sampleRows.length.toLocaleString()} sample transactions for your ${account.name} account. Review the CSV before importing.`);
 
   }
@@ -568,7 +574,7 @@ export function TransactionsManager() {
     {!activeAccounts.length&&!loading&&<Alert><div className="flex flex-wrap items-center justify-between gap-2">Add an active account before recording transactions.<Button variant="ghost" onClick={()=>router.push("/accounts")}>Go to accounts</Button></div></Alert>}
     <div className="grid gap-4 @lg:grid-cols-2 @3xl:grid-cols-3">{[["Income this month",totalByCurrency(currentMonth,"income"),<ArrowDown key="in" className="size-5 text-mm-income"/>],["Expenses this month",totalByCurrency(currentMonth,"expense"),<ArrowUp key="out" className="size-5 text-mm-danger-text"/>],["Transactions this month",currentMonth.filter(t=>t.transfer_direction!=="in").length,<ArrowLeftRight key="transfer" className="size-5 text-mm-primary"/>]].map(([label,value,icon],i)=><Card key={i} className="flex items-center gap-3"><div className="grid size-10 shrink-0 place-items-center rounded-mm-control bg-mm-hover">{icon}</div><div className="min-w-0"><p className="m-0 text-xs text-mm-muted">{label}</p><p className="mt-1 mb-0 break-words text-xl font-bold tracking-tight tabular-nums">{value}</p></div></Card>)}</div>
     {(activeAccounts.length>0||selectedAccount)&&<Card className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><p className="m-0 text-xs text-mm-muted">{selectedAccount?"Selected account":"Account overview"}</p><p className="mt-1 mb-0 break-words text-base font-semibold">{selectedAccount?selectedAccount.name:activeAccounts.length+" active account"+(activeAccounts.length===1?"":"s")}</p></div>{selectedAccount&&<div className="min-w-0"><p className="m-0 text-xs text-mm-muted">Current balance</p><p className="mm-financial-figure mt-1 mb-0 text-lg font-semibold">{money(balanceFor(selectedAccount),selectedAccount.currency)}</p></div>}<Link href="/accounts" className="mm-focus inline-flex min-h-mm-control items-center rounded-mm-control px-3 text-sm font-semibold text-mm-primary hover:bg-mm-hover">View accounts</Link></Card>}
-    <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="m-0 text-xl font-semibold tracking-tight">Transaction history</h2><p className="mt-1 mb-0 text-sm text-mm-muted">{filtered.length} ledger records · Linked entries are read-only.</p></div><ActionMenu label="Data and CSV actions" visibleLabel="Data & CSV">{close=><><ActionMenuItem disabled={!filtered.length} onClick={()=>{close();exportTransactions();}}><Download className="size-4"/>Export CSV</ActionMenuItem><ActionMenuItem disabled={loading||!accounts.length} onClick={()=>{close();fileInputRef.current?.click();}}><Upload className="size-4"/>Import CSV</ActionMenuItem><ActionMenuItem onClick={()=>{close();downloadCsvFile("moneymanner-transactions-template.csv",[]);}}><Download className="size-4"/>Download template</ActionMenuItem><ActionMenuItem disabled={!activeAccounts.length} onClick={()=>{close();downloadSample();}}><Download className="size-4"/>Sample CSV (1,500)</ActionMenuItem></>}</ActionMenu><input ref={fileInputRef} type="file" accept=".csv,text/csv" hidden onChange={handleImportFile}/></div>
+    <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="m-0 text-xl font-semibold tracking-tight">Transaction history</h2><p className="mt-1 mb-0 text-sm text-mm-muted">{filtered.length} ledger records · Linked entries are read-only.</p></div><ActionMenu label="Data and CSV actions" visibleLabel="Data & CSV">{close=><><ActionMenuItem disabled={!filtered.length} onClick={()=>{close();exportTransactions();}}><Download className="size-4"/>Export CSV</ActionMenuItem><ActionMenuItem disabled={loading||!accounts.length} onClick={()=>{close();fileInputRef.current?.click();}}><Upload className="size-4"/>Import CSV</ActionMenuItem><ActionMenuItem onClick={()=>{close();downloadCsvFile("moneymanner-transactions-template.csv",[]);}}><Download className="size-4"/>Download template</ActionMenuItem>{demo===true&&<ActionMenuItem disabled={!activeAccounts.length} onClick={()=>{close();downloadSample();}}><Download className="size-4"/>Demo sample CSV (1,500)</ActionMenuItem>}</>}</ActionMenu><input ref={fileInputRef} type="file" accept=".csv,text/csv" hidden onChange={handleImportFile}/></div>
     <div className="mm-filter-bar grid items-end gap-3 @lg:grid-cols-2 @4xl:grid-cols-[minmax(0,1fr)_minmax(0,140px)_minmax(0,160px)_minmax(0,150px)_auto]">
       <Input label="Search transactions" placeholder="Search transactions" value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}}/>
       <Select label="Type" value={typeFilter} onValueChange={selectedValue=>{setTypeFilter(selectedValue);setPage(0);}}><option value="all">All types</option><option value="income">Income</option><option value="expense">Expense</option><option value="transfer">Transfer</option></Select>

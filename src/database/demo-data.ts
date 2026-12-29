@@ -1,5 +1,6 @@
 import {createDemoDatabase,type AccountRecord,type TransactionRecord,type LoanRecord,type LoanPaymentRecord,type SubscriptionRecord,type SubscriptionPaymentRecord,type GoalRecord,type GoalContributionRecord,type RecurringRuleRecord,type BudgetRecord,type ActivityRecord,type CategoryRecord} from "./local-database";
 import {DEFAULT_CATEGORIES} from "@/domain/categories";
+import {isDemoSize,type DemoSize} from "@/lib/demo-size";
 
 const MARKER="demoSeedVersion";
 const dayKey=(d:Date)=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
@@ -8,7 +9,8 @@ const monthDay=(d:Date,offset:number,day:number)=>new Date(d.getFullYear(),d.get
 const stamp=(id:string,date:string)=>({id,createdAt:date+"T12:00:00.000Z",updatedAt:date+"T12:00:00.000Z"});
 const catId=(type:string,name:string)=>"demo-category-"+type+"-"+encodeURIComponent(name.toLowerCase());
 
-export function buildDemoData(now=new Date()){
+export function buildDemoData(now=new Date(),size:DemoSize=750){
+ if(!isDemoSize(size))throw new Error("Choose a supported demo size.");
  const today=dayKey(now),start=monthDay(now,-11,1),first=dayKey(start);
  const accounts:AccountRecord[]=[
   {...stamp("demo-cash",first),name:"Cash Wallet",account_type:"cash",currency:"PHP",opening_balance:3500,is_archived:false},
@@ -58,24 +60,42 @@ export function buildDemoData(now=new Date()){
  const loanPayments:LoanPaymentRecord[]=[];
  for(let m=-3;m<=0;m++){const date=dayKey(monthDay(now,m,1)),id="demo-loan-payment-"+m;loanPayments.push({...stamp(id,date),user_id:"local",loan_id:"demo-loan",amount:2000,principal_paid:2000,interest_paid:0,payment_date:date,notes:null,allocation_method:"automatic"});tx("loan-principal-"+id,"demo-bank","expense",2000,"Loan principal repayment","Loan principal repayment: Home improvement loan",date);log("demo-loan-log-"+m,"loan.payment_recorded","loan","demo-loan",date,{amount:2000});}
  const budgets:BudgetRecord[]=[{id:"demo-food-budget",name:"Dining budget",category:"Food & dining",amount:6500,account_id:"demo-cash"},{id:"demo-grocery-budget",name:"Grocery budget",category:"Groceries",amount:6000,account_id:"demo-cash"},{id:"demo-transport-budget",name:"Commute budget",category:"Transportation",amount:2500,account_id:"demo-cash"}].map(b=>({...stamp(b.id,first),...b,user_id:"local",period:"monthly" as const,start_date:first,end_date:null}));
+ // Keep all linked financial records and transfers intact; fill the remaining
+ // ledger rows with deterministic fictional ordinary income/expenses.
+ const days=Math.floor((Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())-Date.UTC(start.getFullYear(),start.getMonth(),start.getDate()))/86400000)+1;
+ if(transactions.length>size)throw new Error("Demo baseline exceeds the selected size.");
+ for(let i=0;transactions.length<size;i++){
+  const pair=Math.floor(i/2),date=dayKey(shift(start,(pair*37)%days)),account=accounts[pair%accounts.length].id;
+  const amount=40+(pair%41)*5;
+  if(i%2===0)tx("demo-extra-"+i,account,"income",amount+30,"Other income","Sample side income "+(pair+1),date);
+  else {const [category,label]=expenses[pair%expenses.length];tx("demo-extra-"+i,account,"expense",amount,category,label+" (sample "+(pair+1)+")",date);}
+ }
  log("demo-created","data.sample_generated","workspace","demo",today,{transactions:transactions.length});
  return {accounts,categories,transactions,budgets,goals,contributions,loans,loanPayments,subscriptions,subscriptionPayments,recurring,activity};
 }
 
+export async function getDemoInfo(){
+ const db=createDemoDatabase();
+ try{return await db.transaction("r",db.settings,db.transactions,async()=>{
+  const marker=await db.settings.get(MARKER);
+  return marker?{transactions:await db.transactions.filter(row=>!row.deletedAt).count(),size:(await db.settings.get("demoSeedSize"))?.value}:null;
+ });}finally{db.close();}
+}
 /** Seed or reset only the isolated sample database in one transaction. */
-export async function generateDemoData(reset=false,now=new Date()){
+export async function generateDemoData(reset=false,now=new Date(),size:DemoSize=750){
+ if(!isDemoSize(size))throw new Error("Choose a supported demo size.");
  const db=createDemoDatabase();
  try{
   return await db.transaction("rw",db.tables,async()=>{
    if(!reset&&await db.settings.get(MARKER))return {generated:false,transactions:await db.transactions.count()};
-   const data=buildDemoData(now);
+   const data=buildDemoData(now,size);
    for(const table of db.tables)await table.clear();
    await db.accounts.bulkAdd(data.accounts);await db.categories.bulkAdd(data.categories);await db.transactions.bulkAdd(data.transactions);
    await db.budgets.bulkAdd(data.budgets);await db.goals.bulkAdd(data.goals);await db.goal_contributions.bulkAdd(data.contributions);
    await db.loans.bulkAdd(data.loans);await db.loanPayments.bulkAdd(data.loanPayments);await db.subscriptions.bulkAdd(data.subscriptions);await db.subscriptionPayments.bulkAdd(data.subscriptionPayments);
    await db.recurring_rules.bulkAdd(data.recurring);await db.activity.bulkAdd(data.activity);
    const date=dayKey(now);
-   await db.settings.bulkAdd([{...stamp(MARKER,date),key:MARKER,value:1},{...stamp("defaultCurrency",date),key:"defaultCurrency",value:"PHP"}]);
+   await db.settings.bulkAdd([{...stamp(MARKER,date),key:MARKER,value:1},{...stamp("demoSeedSize",date),key:"demoSeedSize",value:size},{...stamp("defaultCurrency",date),key:"defaultCurrency",value:"PHP"}]);
    return {generated:true,transactions:data.transactions.length};
   });
  }finally{db.close();}

@@ -2,6 +2,7 @@ import type { Table } from "dexie";
 import { defaultCategoryName, resolveCategoryChoice } from "@/domain/categories";
 import { assertCurrencyAmount, currencyExponent, sumCurrencyAmounts } from "@/domain/currency";
 import {localLedgerDate} from "@/domain/ledger-kind";
+import {budgetWindow} from "@/domain/budget";
 import { getLocalDatabase, type AccountRecord, type LocalRecord, type TransactionRecord } from "./local-database";
 import { allocateLoanPayment, calculateLoanPaymentState, loanIsPaid, calculateLoanDueDate } from "@/domain/loan";
 import { addSubscriptionBillingPeriod, subscriptionBillingAnchor } from "@/domain/subscription";
@@ -91,6 +92,20 @@ export async function listLocalTransactions(includeDeleted = false) {
   const category=row.category&&(row.recurring_rule_id||row.id.startsWith("recurring-"))?byId.get(row.category):undefined;
   return category&&category.type===row.transaction_type?{...row,category:category.name}:row;
  });
+}
+/** Read only actual expenses inside active budget windows, using the existing date index. */
+export async function listLocalBudgetExpenses(budgets:readonly {account_id:string;category:string;period:"weekly"|"monthly"|"yearly"|"custom";start_date:string;end_date:string|null}[],asOf=localLedgerDate()){
+ const windows=budgets.map(b=>({budget:b,window:budgetWindow(b,asOf)})).filter(item=>item.window.state==="active");
+ if(!windows.length)return [];
+ const earliest=windows.reduce((start,item)=>item.window.start<start?item.window.start:start,asOf);
+ const accountIds=new Set(windows.map(item=>item.budget.account_id));
+ const db=getLocalDatabase();
+ const [rows,categories]=await Promise.all([
+  db.transactions.where("transaction_date").between(earliest,asOf,true,true).filter(row=>!row.deletedAt&&row.transaction_type==="expense"&&accountIds.has(row.account_id)).toArray(),
+  db.categories.toArray()
+ ]);
+ const byId=new Map(categories.map(category=>[category.id,category]));
+ return rows.map(row=>{const category=row.category&&(row.recurring_rule_id||row.id.startsWith("recurring-"))?byId.get(row.category):undefined;return category&&category.type===row.transaction_type?{...row,category:category.name}:row;});
 }
 export async function listLocalCategories(){return new LocalRepository(getLocalDatabase().categories).list();}
 async function ensureRecurringCategory(value:string,type:"income"|"expense") {

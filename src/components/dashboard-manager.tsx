@@ -227,17 +227,15 @@ export function DashboardManager() {
       total: sumCurrencyAmounts(balances.filter(account=>account.currency===currency).map(account=>account.balance),currency),
     }));
   const chartRows = useMemo(() => {
-    if (!now) return [];
+    if (!now||(selectedCurrency==="all"&&currencies.length>1)) return [];
+    const byMonth=new Map<string,Transaction[]>();
+    const earliest=localLedgerDate(new Date(now.getFullYear(),now.getMonth()-5,1));
+    const latest=localLedgerDate(now);
+    for(const t of transactions){if(t.transaction_date<earliest||t.transaction_date>latest||t.transaction_type==="transfer"||isLoanFinancingEntry(t.id)||(selectedCurrency!=="all"&&accountMap.get(t.account_id)?.currency!==selectedCurrency))continue;const key=t.transaction_date.slice(0,7),rows=byMonth.get(key);if(rows)rows.push(t);else byMonth.set(key,[t]);}
     return Array.from({ length: 6 }, (_, index) => {
       const month = new Date(now.getFullYear(), now.getMonth() - 5 + index, 1);
       const key = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, "0")}`;
-      const rows = transactions.filter(
-        (t) =>
-          t.transaction_date.startsWith(key) && t.transaction_date<=isoDate(dateOnly(now)) &&
-          t.transaction_type !== "transfer" && !isLoanFinancingEntry(t.id) &&
-          (selectedCurrency === "all" ||
-            accountMap.get(t.account_id)?.currency === selectedCurrency),
-      );
+      const rows=byMonth.get(key)??[];
       return {
         label: month.toLocaleDateString("en-PH", { month: "short" }),
         income: sumCurrencyAmounts(rows.filter(t=>t.transaction_type==="income").map(t=>t.amount),selectedCurrency==="all"?(currencies[0]??defaultCurrency):selectedCurrency),
@@ -253,7 +251,7 @@ export function DashboardManager() {
     )
     .map((budget) => {
       const window=now?budgetWindow(budget,isoDate(dateOnly(now))):null;
-      const spent=window?budgetSpent(budget,window,transactions,accountMap.get(budget.account_id)?.currency??"PHP",now?localLedgerDate(now):undefined):0;
+      const spent=window?budgetSpent(budget,window,entriesByAccount.get(budget.account_id)??[],accountMap.get(budget.account_id)?.currency??"PHP",now?localLedgerDate(now):undefined):0;
       return {
         ...budget,
         window,
