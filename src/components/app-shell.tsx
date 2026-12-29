@@ -4,20 +4,17 @@ import { useEffect, useRef, useState, useTransition, type MouseEvent, type React
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowLeftRight, Bell, CalendarClock, ChartNoAxesCombined, ChevronDown, CircleHelp, History, LayoutDashboard, LogOut, Menu, Monitor, Moon, PiggyBank, RefreshCw, Settings, ShieldCheck, Sun, TrendingUp, Wallet, X } from "lucide-react";
+import { ArrowLeftRight, Bell, CalendarClock, ChartNoAxesCombined, CircleHelp, History, LayoutDashboard, Menu, Monitor, Moon, PiggyBank, RefreshCw, Settings, ShieldCheck, Sun, TrendingUp, Wallet, X } from "lucide-react";
 import { buildNotifications, type AppNotification } from "@/lib/notifications";
 import { getLocalDatabase, listLocalGoalContributions, listLocalAccounts, listLocalBudgets, listLocalGoals, listLocalSubscriptions, listLocalTransactions } from "@/database";
 import { useThemeMode } from "@/components/theme-provider";
-import { getGoogleDriveSession, GOOGLE_DRIVE_STATUS_EVENT, revokeGoogleDriveSession } from "@/sync/google-drive-session";
 import { PageContentSkeleton } from "@/components/page-content-skeleton";
 import { BRAND_NAME, BRAND_TAGLINE } from "@/lib/brand";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
-import { LoadingState } from "@/components/ui/loading-state";
 import { cx } from "@/components/ui/classes";
 
 const WELCOME_DISMISSED_EVENT = "budgetnest:welcome-dismissed";
-const waitForDisconnectTransition = () => new Promise<void>(resolve => window.setTimeout(resolve,650));
 const welcomeKey="budgetnest-welcome-dismissed";
 function welcomeWasDismissed() {
   try { return window.localStorage.getItem(welcomeKey)==="1"||window.sessionStorage.getItem(welcomeKey)==="1"; } catch { return false; }
@@ -41,8 +38,8 @@ const navGroups = [
   ]},
 ];
 const appearances = [{value:"system",label:"System",icon:Monitor},{value:"light",label:"Light",icon:Sun},{value:"dark",label:"Dark",icon:Moon}] as const;
-const iconButton = "mm-focus relative inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-mm-control border-0 bg-transparent p-2 text-mm-text hover:bg-mm-hover";
-const menuItem = "mm-focus flex min-h-[44px] w-full cursor-pointer items-center gap-3 rounded-mm-control border-0 bg-transparent px-3 py-2 text-left text-sm text-mm-text hover:bg-mm-hover";
+const iconButton = "mm-icon-action mm-focus relative inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-mm-control border-0 bg-transparent p-2 text-mm-text hover:bg-mm-hover";
+const menuItem = "mm-icon-action mm-focus flex min-h-[44px] w-full cursor-pointer items-center gap-3 rounded-mm-control border-0 bg-transparent px-3 py-2 text-left text-sm text-mm-text hover:bg-mm-hover";
 const slides = [
   { eyebrow:"Welcome to "+BRAND_NAME,title:BRAND_TAGLINE,description:"Manage your accounts, income, expenses, loans, savings, budgets, and financial commitments in one simple place.",icon:Wallet },
   { eyebrow:"Take control of your finances",title:"See where your money is going.",description:"Track everyday money, manage repayments and commitments, and keep an eye on your progress without making finances feel complicated.",icon:ChartNoAxesCombined },
@@ -59,8 +56,8 @@ function Navigation({pathname,onSelect}:{pathname:string;onSelect?:()=>void}) {
       <div className="flex flex-col gap-1">{group.items.map(item=>{
         const selected=pathname===item.href;
         return <Link key={item.href} href={item.href} aria-current={selected?"page":undefined} onClick={onSelect}
-          className={cx("mm-focus flex min-h-[44px] items-center gap-3 rounded-mm-control px-3 py-2 text-sm no-underline transition-colors hover:bg-mm-hover group",selected?"bg-mm-selected font-semibold text-mm-primary":"text-mm-text")}>
-          <item.icon aria-hidden="true" className="size-5 shrink-0 transition-transform motion-safe:group-hover:scale-105"/><span>{item.label}</span>{selected&&<span aria-hidden="true" className="ml-auto size-1.5 rounded-full bg-mm-primary"/>}
+          className={cx("mm-focus flex min-h-[44px] items-center gap-3 rounded-mm-control px-3 py-2 text-sm no-underline transition-colors hover:bg-mm-hover mm-icon-action",selected?"bg-mm-selected font-semibold text-mm-primary":"text-mm-text")}>
+          <item.icon aria-hidden="true" className={cx("size-5 shrink-0",item.href==="/settings"&&"mm-icon-rotate")}/><span>{item.label}</span>{selected&&<span aria-hidden="true" className="ml-auto size-1.5 rounded-full bg-mm-primary"/>}
         </Link>;
       })}</div>
     </div>)}
@@ -183,20 +180,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const {preference,setPreference}=useThemeMode();
   const [mobileOpen,setMobileOpen]=useState(false);
-  const [panel,setPanel]=useState<"appearance"|"notifications"|"settings"|null>(null);
+  const [panel,setPanel]=useState<"appearance"|"notifications"|null>(null);
   const panelRoot=useRef<HTMLDivElement>(null);
-  const [googleDriveConnected,setGoogleDriveConnected]=useState(()=>Boolean(getGoogleDriveSession().token));
-  const [googleDriveEmail,setGoogleDriveEmail]=useState(()=>getGoogleDriveSession().email);
-  const [googleDriveDisconnecting,setGoogleDriveDisconnecting]=useState(false);
-  useEffect(()=>{
-    const handle=(event:Event)=>{
-      const detail=(event as CustomEvent<{connected?:boolean;email?:string}>).detail;
-      setGoogleDriveConnected(detail?.connected===true);
-      setGoogleDriveEmail(detail?.connected===true?detail.email??"":"");
-    };
-    window.addEventListener(GOOGLE_DRIVE_STATUS_EVENT,handle);
-    return ()=>window.removeEventListener(GOOGLE_DRIVE_STATUS_EVENT,handle);
-  },[]);
   useEffect(()=>{
     if(!panel)return;
     const close=(event:PointerEvent)=>{if(event.target instanceof Node&&!panelRoot.current?.contains(event.target))setPanel(null);};
@@ -216,13 +201,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     closeMenus();
     startNavigation(()=>router.push(destination.pathname+destination.search+destination.hash));
   };
-  const disconnectGoogleDrive=async()=>{
-    setPanel(null);setGoogleDriveDisconnecting(true);
-    try { await Promise.all([revokeGoogleDriveSession(),waitForDisconnectTransition()]); }
-    finally {setGoogleDriveConnected(false);setGoogleDriveEmail("");setGoogleDriveDisconnecting(false);}
-  };
   const selectedAppearance=appearances.find(item=>item.value===preference)??appearances[0];
-  const email=googleDriveEmail;
   const toggle=(value:NonNullable<typeof panel>)=>setPanel(current=>current===value?null:value);
   const panelClass="mm-popover absolute right-0 top-full z-40 mt-3 max-h-[calc(100dvh-5rem)] w-[min(380px,calc(100vw-2rem))] overflow-y-auto rounded-mm-card border border-solid border-mm-border bg-mm-surface p-2 text-mm-text shadow-xl";
   return (
@@ -247,9 +226,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div ref={panelRoot} className="relative ml-auto flex items-center gap-1">
             <button type="button" className={iconButton} aria-label={"Appearance: "+preference} aria-expanded={panel==="appearance"} onClick={()=>toggle("appearance")}><selectedAppearance.icon className="size-5"/></button>
             <button type="button" className={iconButton} aria-label={`Notifications (${visibleNotifications.length})`} aria-expanded={panel==="notifications"} onClick={()=>toggle("notifications")}><Bell className="size-5"/>{visibleNotifications.length>0&&<span className="absolute top-1 right-1 rounded-full bg-mm-danger-surface px-1 text-xs font-bold text-mm-danger-text">{Math.min(visibleNotifications.length,9)}{visibleNotifications.length>9?"+":""}</span>}</button>
-            <button type="button" className={cx(iconButton,"group gap-2")} aria-label="Open settings menu" aria-expanded={panel==="settings"} onClick={()=>toggle("settings")}><Settings className="size-5 shrink-0 transition-transform motion-safe:group-hover:rotate-45"/><span className="hidden text-sm font-semibold sm:block">Settings</span><ChevronDown className={cx("size-4 transition-transform",panel==="settings"&&"rotate-180")}/></button>
+            <Link href="/settings" aria-label="Settings" aria-current={pathname==="/settings"?"page":undefined} onClick={closeMenus} className={cx(iconButton,"gap-2",pathname==="/settings"&&"bg-mm-selected text-mm-primary")}><Settings className="mm-icon-rotate size-5 shrink-0"/><span className="hidden text-sm font-semibold sm:block">Settings</span></Link>
             {panel==="appearance"&&<div className={cx(panelClass,"w-44")} aria-label="Appearance preferences">{appearances.map(item=><button key={item.value} type="button" aria-pressed={preference===item.value} className={cx(menuItem,preference===item.value&&"bg-mm-hover font-semibold text-mm-primary")} onClick={()=>{setPreference(item.value);setPanel(null);}}><item.icon className="size-4"/>{item.label}</button>)}</div>}
-            {panel==="settings"&&<div className={panelClass} aria-label="Settings"><div className="border-b border-solid border-mm-border px-3 py-3"><div className="text-sm font-semibold">Settings</div>{googleDriveConnected&&<p className="mt-1 break-all text-xs text-mm-muted">{email||"Google Drive connected"}</p>}</div><Link href="/settings" className={menuItem} onClick={closeMenus}><Settings className="size-4"/>Open Settings</Link>{googleDriveConnected&&<button type="button" className={menuItem} onClick={()=>void disconnectGoogleDrive()}><LogOut className="size-4"/>Disconnect Google Drive</button>}</div>}
+
             {panel==="notifications"&&<section className={panelClass} aria-label="Notifications"><div className="flex items-center justify-between gap-2 px-3 py-2"><div><strong>Notifications</strong><p className="mt-1 mb-0 text-xs text-mm-muted">{visibleNotifications.length} active alerts</p></div>{visibleNotifications.length>0&&<Button variant="ghost" onClick={dismissAllNotifications}>Clear all</Button>}</div>
               {notificationsLoading?<p className="p-4 text-sm text-mm-muted">Checking your budgets and goals…</p>:visibleNotifications.length===0?<p className="p-4 text-center text-sm text-mm-muted">You&apos;re all caught up!</p>:visibleNotifications.map(item=><div key={item.id} className="flex items-start gap-1 border-t border-solid border-mm-border p-2"><Link href={item.href} onClick={()=>{dismissNotification(item.id);closeMenus();}} className="mm-focus min-w-0 flex-1 rounded-mm-control p-2 hover:bg-mm-hover"><div className="flex items-center gap-2"><span aria-hidden="true" className={cx("size-2 shrink-0 rounded-full",item.severity==="error"?"bg-mm-expense":item.severity==="warning"?"bg-mm-warning":item.severity==="success"?"bg-mm-income":"bg-mm-savings")}/><strong className="text-sm">{item.title}</strong></div><p className="mt-1 mb-0 text-xs leading-5 text-mm-muted">{item.message}</p><span className="text-xs font-semibold text-mm-primary">View details</span></Link><button type="button" className={iconButton} aria-label={"Dismiss "+item.title} onClick={()=>dismissNotification(item.id)}><X className="size-4"/></button></div>)}
               <p className="m-0 px-3 py-2 text-xs text-mm-muted">Dismissed alerts may appear again when relevant.</p>
@@ -260,7 +239,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         <footer className="border-t border-solid border-mm-border px-4 py-3 text-xs text-mm-muted sm:px-6">{BRAND_NAME} · {BRAND_TAGLINE}</footer>
       </div>
       {welcomeOpen&&<Welcome onClose={dismissWelcome}/>}
-      {googleDriveDisconnecting&&<Modal titleId="mm-disconnect-title" busy onClose={()=>{}}><div id="mm-disconnect-title"><LoadingState label="Disconnecting Google Drive…"/></div></Modal>}
     </div>
   );
 }
