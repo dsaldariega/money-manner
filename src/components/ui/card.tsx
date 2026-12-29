@@ -1,7 +1,12 @@
-import type { ComponentPropsWithRef } from "react";
+import type { ComponentPropsWithRef, ReactNode } from "react";
 import { cx } from "./classes";
 
 export type CardProps=ComponentPropsWithRef<"div">&{padding?:"default"|"compact"|"none";tone?:"default"|"selected"};
 export function Card({ className, padding="default",tone="default", ...props }: CardProps) {
   return <div {...props} className={cx("w-full min-w-0 max-w-full rounded-mm-card border border-solid border-mm-border text-mm-text shadow-mm-card",tone==="selected"?"bg-mm-selected":"bg-mm-surface",padding==="default"?"p-mm-card":padding==="compact"?"p-3":undefined,className)} />;
+}
+
+/** Opt-in scrollable content for list cards; headings and actions remain outside. */
+export function CardScrollBody({children,label,className}:{children:ReactNode;label:string;className?:string}){
+ return <div tabIndex={0} role="region" aria-label={label} className={cx("mm-focus mm-card-scroll-body min-h-0 w-full min-w-0 flex-1",className)}>{children}</div>;
 }

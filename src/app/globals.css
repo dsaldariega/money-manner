@@ -207,6 +207,24 @@ html[data-theme="dark"] {
     scrollbar-color: rgba(120,155,130,.55) transparent;
   }
   .mm-table-scroll { background: var(--mm-surface); }
+  /* Grow to the content height first, then scroll inside the designated body.
+     Let vertical wheel/touch scrolling continue to the page at the edges. */
+  .mm-table-scroll-bounded {
+    max-height: clamp(200px, 55dvh, 560px);
+    overflow-y: auto;
+    overscroll-behavior-y: auto;
+  }
+  .mm-card-scroll-body {
+    box-sizing: border-box;
+    max-height: clamp(160px, 42dvh, 320px);
+    overflow-y: auto;
+    overflow-x: hidden;
+    overflow-wrap: anywhere;
+    overscroll-behavior-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(120,155,130,.55) transparent;
+  }
+  .mm-card-scroll-body:focus-visible { outline-offset: -2px; }
   .mm-chart-scroll { padding-block-end: .25rem; }
   .mm-table-scroll:focus-visible, .mm-chart-scroll:focus-visible { outline-offset: -2px; }
   .mm-data-table {

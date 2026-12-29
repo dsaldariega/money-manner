@@ -15,6 +15,8 @@ export type DataTableProps={
  headers?:readonly string[];columns?:readonly DataTableColumn[];children?:ReactNode;
  label?:string;className?:string;density?:TableDensity;minWidth?:string|number;
  loading?:boolean;empty?:boolean;emptyMessage?:ReactNode;error?:ReactNode;footer?:ReactNode;embedded?:boolean;
+ /** Opt into a viewport-aware vertical cap for long main lists. */
+ bounded?:boolean;
 };
 const alignClass=(align:TableAlignment="start")=>align==="end"?"text-right":align==="center"?"text-center":"text-left";
 
@@ -30,10 +32,10 @@ export function TablePanel({children,toolbar,className}: {children:ReactNode;too
  </section>;
 }
 
-export function DataTable({headers,columns,children,label="Scrollable data table",className,density="comfortable",minWidth=560,loading=false,empty=false,emptyMessage="No matching records.",error,footer,embedded=false}:DataTableProps) {
+export function DataTable({headers,columns,children,label="Scrollable data table",className,density="comfortable",minWidth=560,loading=false,empty=false,emptyMessage="No matching records.",error,footer,embedded=false,bounded=false}:DataTableProps) {
  const cols:readonly DataTableColumn[]=columns??(headers??[]).map((header,i)=>({id:String(i),header}));
  const hasState=loading||Boolean(error)||empty;
- const content=<div tabIndex={0} role="region" aria-label={label} aria-busy={loading||undefined} className={cx("mm-focus mm-table-scroll w-full min-w-0 max-w-full overflow-auto",embedded||footer!=null?undefined:"mm-table-frame",className)}>
+ const content=<div tabIndex={0} role="region" aria-label={label} aria-busy={loading||undefined} className={cx("mm-focus mm-table-scroll w-full min-w-0 max-w-full overflow-auto",embedded||footer!=null?undefined:"mm-table-frame",bounded&&"mm-table-scroll-bounded",className)}>
   <table style={{minWidth}} className="mm-data-table" data-density={density}>
    {columns&&<colgroup>{cols.map(column=><col key={column.id} style={column.width!==undefined?{width:column.width}:undefined}/>)}</colgroup>}
    <thead className="mm-table-head"><tr>{cols.map(column=><th key={column.id} scope="col" aria-sort={column.sort?.direction} className={cx("whitespace-nowrap",alignClass(column.align))}>
