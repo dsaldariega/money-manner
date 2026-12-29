@@ -16,7 +16,7 @@ export function ActionMenu({label,children}:{label:string;children:(close:()=>vo
     document.addEventListener("keydown",escape);
     return ()=>{document.removeEventListener("pointerdown",pointer);document.removeEventListener("keydown",escape);};
   },[open]);
-  return <div ref={root} className="relative shrink-0"><button ref={trigger} type="button" aria-label={label} aria-expanded={open} className="mm-focus grid size-11 cursor-pointer place-items-center rounded-mm-control border-0 bg-transparent text-mm-text hover:bg-mm-hover" onClick={()=>setOpen(value=>!value)}><MoreHorizontal className="size-5" aria-hidden="true"/></button>{open&&<div className="absolute top-full right-0 z-20 mt-1 w-52 max-w-[calc(100vw-2rem)] rounded-mm-card border border-solid border-mm-border bg-mm-surface p-1 shadow-xl">{children(close)}</div>}</div>;
+  return <div ref={root} className="relative shrink-0"><button ref={trigger} type="button" aria-label={label} aria-expanded={open} className="mm-focus grid size-11 cursor-pointer place-items-center rounded-mm-control border-0 bg-transparent text-mm-text hover:bg-mm-hover" onClick={()=>setOpen(value=>!value)}><MoreHorizontal className="size-5" aria-hidden="true"/></button>{open&&<div className="mm-popover absolute top-full right-0 z-20 mt-1 w-52 max-w-[calc(100vw-2rem)] rounded-mm-card border border-solid border-mm-border bg-mm-surface p-1 shadow-xl">{children(close)}</div>}</div>;
 }
 
 export function ActionMenuItem({children,onClick,danger=false}:{children:ReactNode;onClick:()=>void;danger?:boolean}) {

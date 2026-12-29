@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { CanonicalBackupPreview } from "@/sync/backup-preview";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
+import { CheckControl } from "@/components/ui/check-control";
 
 const labels: Record<string, string> = {
   accounts: "Accounts", categories: "Categories", recurring_rules: "Recurring schedules",
@@ -24,7 +25,7 @@ export function BackupRestoreDialog({source,preview,busy,onCancel,onConfirm}:{
       <p className="m-0 text-sm"><strong>Total records:</strong> {preview.totalRecords.toLocaleString()}</p>
       {preview.collections.length?preview.collections.map(item=><div key={item.name} className="flex justify-between gap-3 text-sm"><span>{labels[item.name]??item.name}</span><strong>{item.count.toLocaleString()}</strong></div>):<div role="alert" className="rounded-mm-control bg-mm-danger-surface p-3 text-sm text-mm-danger-text">This is an empty backup.</div>}
       <div role="alert" className="rounded-mm-control bg-mm-danger-surface p-3 text-sm leading-6 text-mm-danger-text">Restoring replaces the entire local workspace. Keep a separate verified JSON backup of any existing data before continuing. MoneyManner also requests a safety download before replacement; browsers may block it.</div>
-      <label className="flex cursor-pointer items-start gap-3 text-sm leading-6"><input type="checkbox" className="mm-focus mt-1 size-5 shrink-0 accent-mm-primary" checked={confirmed} disabled={busy} onChange={e=>setConfirmed(e.target.checked)}/>I understand that restoring replaces my current workspace, and have backed up any existing data.</label>
+      <CheckControl checked={confirmed} disabled={busy} onChange={setConfirmed} label="I understand that restoring replaces my current workspace, and have backed up any existing data."/>
     </div>
     <div className="flex justify-end gap-2 border-t border-solid border-mm-border p-4"><Button variant="secondary" disabled={busy} onClick={onCancel}>Cancel</Button><Button busy={busy} disabled={!confirmed} onClick={onConfirm}>Restore workspace</Button></div>
   </Modal>;

@@ -1,9 +1,23 @@
 "use client";
-import { useId, type ComponentPropsWithRef } from "react";
-import { ChevronDown } from "lucide-react";
+import { Children, isValidElement, useCallback, useId, useRef, useState, type ComponentPropsWithRef, type ReactNode } from "react";
+import { Check, ChevronDown } from "lucide-react";
 import { cx } from "./classes";
-export function Select({label,id,className,children,...props}:ComponentPropsWithRef<"select">&{label:string}) {
-  const generatedId=useId();
-  const fieldId=id??generatedId;
-  return <div className="flex min-w-0 flex-col gap-2"><label htmlFor={fieldId} className="text-sm font-medium text-mm-text">{label}</label><div className="relative min-w-0"><select {...props} id={fieldId} className={cx("peer mm-focus min-h-12 w-full min-w-0 appearance-none rounded-mm-control border border-solid border-mm-control-border bg-mm-surface py-2 pl-3 pr-10 font-sans text-base text-mm-text transition-colors hover:border-mm-primary/60 focus:border-mm-primary disabled:opacity-60",className)}>{children}</select><ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-mm-muted peer-focus:text-mm-primary"/></div></div>;
+import { FloatingPanel } from "./floating-panel";
+type Option={value:string;label:ReactNode;disabled:boolean};
+export function Select({label,id,className,children,value,defaultValue,onChange,disabled,required,name,...props}:ComponentPropsWithRef<"select">&{label:string}) {
+ const generatedId=useId(),fieldId=id??generatedId,listId=fieldId+"-options",labelId=fieldId+"-label";
+ const native=useRef<HTMLSelectElement>(null),trigger=useRef<HTMLButtonElement>(null);
+ const [internal,setInternal]=useState(String(defaultValue??""));
+ const [open,setOpen]=useState(false),[active,setActive]=useState(0);
+ const options:Option[]=Children.toArray(children).flatMap(child=>isValidElement<{value?:string|number;children?:ReactNode;disabled?:boolean}>(child)&&child.type==="option"?[{value:String(child.props.value??child.props.children??""),label:child.props.children,disabled:!!child.props.disabled}]:[]);
+ const selected=String(value??internal),selectedIndex=options.findIndex(option=>option.value===selected);
+ const dismiss=useCallback(()=>setOpen(false),[]);
+ function choose(option:Option){if(option.disabled||disabled)return;const el=native.current;if(el){const setter=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value")?.set;setter?.call(el,option.value);el.dispatchEvent(new Event("change",{bubbles:true}));}setInternal(option.value);setOpen(false);trigger.current?.focus();}
+ function show(){setActive(Math.max(0,selectedIndex));setOpen(true);}
+ function move(direction:number){if(!options.length)return;let next=active;for(let i=0;i<options.length;i++){next=(next+direction+options.length)%options.length;if(!options[next].disabled){setActive(next);break;}}}
+ return <div className="relative flex min-w-0 flex-col gap-2"><label id={labelId} htmlFor={fieldId+"-trigger"} className="text-sm font-medium text-mm-text">{label}</label>
+ <select {...props} ref={native} id={fieldId} name={name} value={value??internal} onChange={onChange} disabled={disabled} required={required} tabIndex={-1} aria-hidden="true" className="pointer-events-none absolute bottom-0 left-0 h-px w-px opacity-0" onInvalid={event=>{event.preventDefault();trigger.current?.focus();show();}}>{children}</select>
+ <button ref={trigger} type="button" id={fieldId+"-trigger"} role="combobox" aria-labelledby={labelId} aria-controls={open?listId:undefined} aria-expanded={open} aria-activedescendant={open&&options[active]?listId+"-"+active:undefined} aria-required={required} disabled={disabled} onClick={()=>open?dismiss():show()} onBlur={event=>{if(!event.relatedTarget||!(event.relatedTarget instanceof HTMLElement)||!event.relatedTarget.closest("#"+CSS.escape(listId)))dismiss();}} onKeyDown={event=>{if(event.key==="ArrowDown"||event.key==="ArrowUp"){event.preventDefault();if(!open)show();else move(event.key==="ArrowDown"?1:-1);}else if(event.key==="Enter"||event.key===" "){event.preventDefault();if(!open)show();else if(options[active])choose(options[active]);}else if(event.key==="Tab")dismiss();else if(event.key==="Home"||event.key==="End"){if(open){event.preventDefault();setActive(event.key==="Home"?0:options.length-1);}}else if(open&&event.key.length===1){const index=options.findIndex(o=>!o.disabled&&String(o.label).toLowerCase().startsWith(event.key.toLowerCase()));if(index>=0)setActive(index);}}} className={cx("mm-focus flex min-h-12 w-full min-w-0 cursor-pointer items-center justify-between gap-2 rounded-mm-control border border-mm-control-border bg-mm-surface px-3 py-2 text-left text-base transition-colors hover:border-mm-primary/60 aria-expanded:border-mm-primary disabled:cursor-not-allowed disabled:opacity-60",className)}><span className="min-w-0 truncate">{options[selectedIndex]?.label??"Choose an option"}</span><ChevronDown aria-hidden="true" className={cx("size-4 shrink-0 text-mm-muted transition-transform",open&&"rotate-180")}/></button>
+ {open&&<FloatingPanel anchor={trigger} onDismiss={dismiss} id={listId}><div role="listbox" aria-labelledby={labelId}>{options.map((option,index)=><div key={index} id={listId+"-"+index} role="option" aria-selected={option.value===selected} aria-disabled={option.disabled||undefined} onPointerMove={()=>setActive(index)} onPointerDown={event=>event.preventDefault()} onClick={()=>choose(option)} className={cx("flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-mm-control px-3 py-2 text-sm",index===active?"bg-mm-hover":"",option.value===selected?"font-semibold text-mm-primary":"",option.disabled?"cursor-not-allowed opacity-40":"")}><span className="min-w-0 break-words">{option.label}</span>{option.value===selected&&<Check aria-hidden="true" className="size-4 shrink-0"/>}</div>)}</div></FloatingPanel>}
+ </div>;
 }

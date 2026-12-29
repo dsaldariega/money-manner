@@ -2,6 +2,7 @@
 
 import { useId, type ComponentPropsWithRef } from "react";
 import { cx } from "./classes";
+import { DateField } from "./date-field";
 
 type FieldProps = ComponentPropsWithRef<"input"> & { label: string; hint?: string; error?: string };
 
@@ -11,6 +12,7 @@ export function Input({ label, hint, error, id, className, ...props }: FieldProp
   const message = error || hint;
   const descriptionId = message ? fieldId + "-description" : undefined;
   const describedBy = [props["aria-describedby"], descriptionId].filter(Boolean).join(" ") || undefined;
+  if(props.type==="date") return <DateField {...props} id={fieldId} label={label} hint={hint} error={error} className={className}/>;
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <label htmlFor={fieldId} className="text-sm font-medium text-mm-text">{label}</label>
