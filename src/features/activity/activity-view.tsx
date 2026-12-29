@@ -159,12 +159,12 @@ export function ActivityView() {
 
 
   return <div className="flex w-full min-w-0 max-w-full flex-col gap-mm-section @3xl:gap-mm-section-wide">
-    <PageHeader title="Activity Log" description="A clear timeline of the changes you make across MoneyManner." actions={<Button variant="secondary" busy={loading} onClick={()=>void load()}><RefreshCw className="size-4"/>Refresh activity</Button>}/>
+    <PageHeader title="Activity Log" description="A clear timeline of the changes you make across MoneyManner."/>
     {error&&<div role="alert" className="rounded-mm-control bg-mm-danger-surface p-3 text-sm text-mm-danger-text">{error}</div>}
     <SummaryGrid><MetricCard title="Activities in selected period" values={[summary.total]} layout="inline" icon={<History className="size-5"/>}/><MetricCard title="Recorded today" values={[todayCount]} layout="inline"/></SummaryGrid>
     <TablePanel toolbar={<div className="flex min-w-0 flex-col gap-2.5">
-    <SectionHeader title="Activity history" description="Review changes to your financial records."/>
-    <FilterToolbar embedded label="Filter activity" fieldsClassName="@lg:grid-cols-[minmax(0,1fr)_180px_160px]" actions={<Button variant="ghost" disabled={!search&&entityFilter==="all"&&periodFilter==="30"} onClick={()=>{setSearch("");setEntityFilter("all");setPeriodFilter("30");setPage(0);}}>Reset filters</Button>}>
+    <SectionHeader title="Activity history" description="Review changes to your financial records." actions={<>{!(!search&&entityFilter==="all"&&periodFilter==="30")&&<Button variant="ghost" onClick={()=>{setSearch("");setEntityFilter("all");setPeriodFilter("30");setPage(0);}}>Clear filters</Button>}<Button variant="ghost" busy={loading} iconOnly aria-label="Refresh activity" onClick={()=>void load()}><RefreshCw className="size-4"/></Button></>}/>
+    <FilterToolbar embedded label="Filter activity" fieldsClassName="@lg:grid-cols-[minmax(0,1fr)_180px_160px]">
       <Input label="Search activity" placeholder="Search activity" value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}}/>
       <Select label="Activity type" value={entityFilter} onValueChange={selectedValue=>{setEntityFilter(selectedValue);setPage(0);}}><option value="all">All activity</option>{["account","transaction","budget","goal","loan","subscription","recurring"].map(value=><option key={value} value={value}>{titleCase(value)}</option>)}</Select>
       <Select label="Date range" value={periodFilter} onValueChange={selectedValue=>{setPeriodFilter(selectedValue);setPage(0);}}>{[["7","Last 7 days"],["30","Last 30 days"],["90","Last 90 days"],["365","Last year"],["all","All available"]].map(([value,label])=><option key={value} value={value}>{label}</option>)}</Select>
