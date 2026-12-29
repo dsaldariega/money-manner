@@ -1,13 +1,12 @@
 "use client";
-import {DataTable} from "@/components/ui/data-table";
+import {DataTable, TablePanel} from "@/components/ui/data-table";
+import {SectionHeader} from "@/components/patterns/section-header";
 import {Pagination, DEFAULT_PAGE_SIZE} from "@/components/ui/pagination";
 import {FilterToolbar} from "@/components/patterns/filter-toolbar";
-import {ResponsiveRecords} from "@/components/patterns/responsive-records";
 import {MetricCard} from "@/components/ui/metric-card";
 import {SummaryGrid} from "@/components/patterns/summary-grid";
 import { useCallback, useEffect, useDeferredValue, useRef, useState } from "react";
 import { ArrowLeftRight, Wallet, TrendingUp, PiggyBank, RefreshCw, History } from "lucide-react";
-import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -160,14 +159,20 @@ export function ActivityView() {
     <PageHeader title="Activity Log" description="A clear timeline of the changes you make across MoneyManner." actions={<Button variant="secondary" busy={loading} onClick={()=>void load()}><RefreshCw className="size-4"/>Refresh activity</Button>}/>
     {error&&<div role="alert" className="rounded-mm-control bg-mm-danger-surface p-3 text-sm text-mm-danger-text">{error}</div>}
     <SummaryGrid><MetricCard title="Activities in selected period" values={[summary.total]} layout="inline" icon={<History className="size-5"/>}/><MetricCard title="Recorded today" values={[todayCount]} layout="inline"/></SummaryGrid>
-    <FilterToolbar label="Filter activity" fieldsClassName="@lg:grid-cols-[minmax(0,1fr)_180px_160px]">
+    <TablePanel>
+    <div className="flex min-w-0 flex-col gap-4 border-b border-mm-border p-4 sm:p-5">
+    <SectionHeader title="Activity history" description="Review changes to your financial records."/>
+    <FilterToolbar embedded label="Filter activity" fieldsClassName="@lg:grid-cols-[minmax(0,1fr)_180px_160px]">
       <Input label="Search activity" placeholder="Search activity" value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}}/>
       <Select label="Activity type" value={entityFilter} onValueChange={selectedValue=>{setEntityFilter(selectedValue);setPage(0);}}><option value="all">All activity</option>{["account","transaction","budget","goal","loan","subscription","recurring"].map(value=><option key={value} value={value}>{titleCase(value)}</option>)}</Select>
       <Select label="Date range" value={periodFilter} onValueChange={selectedValue=>{setPeriodFilter(selectedValue);setPage(0);}}>{[["7","Last 7 days"],["30","Last 30 days"],["90","Last 90 days"],["365","Last year"],["all","All available"]].map(([value,label])=><option key={value} value={value}>{label}</option>)}</Select>
     </FilterToolbar>
-    {loading?<Card><LoadingState/></Card>:summary.count===0?<EmptyState icon={<History className="size-6"/>} title={summary.total?"No matching activity":"Your activity will appear here"} description={summary.total?"Try changing your search or filters.":"As you create accounts, record transactions, and manage your finances, important changes will show up here."}/>:<>
-      <ResponsiveRecords breakpoint="standard" mobile={<div className="grid min-w-0 gap-3">{paginatedFiltered.map(item=><Card key={item.id} className="flex items-start gap-3"><div aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-mm-selected text-mm-primary [&>svg]:size-5">{iconFor(item)}</div><div className="min-w-0 flex-1"><p className="m-0 font-semibold">{actionLabels[item.action]??titleCase(item.action)}</p><p className="mt-1 mb-0 break-words text-sm leading-6 text-mm-muted">{describe(item)}</p><p className="mt-2 mb-0 text-xs text-mm-muted">{formatDate(item.created_at)}</p></div></Card>)}</div>} desktop={<DataTable label="Activity history" headers={["Activity","Details","Date and time"]} minWidth={620} className="max-h-[560px]">{paginatedFiltered.map(item=><tr key={item.id} ><td ><div className="flex items-center gap-3"><div aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-mm-hover text-mm-primary [&>svg]:size-5">{iconFor(item)}</div><div><div className="font-semibold">{actionLabels[item.action]??titleCase(item.action)}</div><div className="text-xs text-mm-muted">{titleCase(item.entity_type??"activity")}</div></div></div></td><td className="text-mm-muted">{describe(item)}</td><td className="whitespace-nowrap">{formatDate(item.created_at)}</td></tr>)}</DataTable>} footer={<Pagination label="Activity pagination" count={summary.count} page={currentPage} rowsPerPage={rowsPerPage} onPageChange={setPage} onRowsPerPageChange={n=>{setRowsPerPage(n);setPage(0);}}/>}/>
+    </div>
+    {loading?<LoadingState/>:summary.count===0?<div className="p-4"><EmptyState icon={<History className="size-6"/>} title={summary.total?"No matching activity":"Your activity will appear here"} description={summary.total?"Try changing your search or filters.":"As you create accounts, record transactions, and manage your finances, important changes will show up here."}/></div>:<>
+      <DataTable embedded label="Activity history" columns={[{id:"activity",header:"Activity",width:"32%"},{id:"details",header:"Details"},{id:"date",header:"Date and time",width:180}]} minWidth={620} className="@2xl:max-h-[560px]">{paginatedFiltered.map(item=><tr key={item.id} ><td ><div className="flex items-center gap-3"><div aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-mm-hover text-mm-primary [&>svg]:size-5">{iconFor(item)}</div><div><div className="font-semibold">{actionLabels[item.action]??titleCase(item.action)}</div><div className="text-xs text-mm-muted">{titleCase(item.entity_type??"activity")}</div></div></div></td><td className="text-mm-muted">{describe(item)}</td><td className="whitespace-nowrap">{formatDate(item.created_at)}</td></tr>)}</DataTable>
+      <Pagination embedded label="Activity pagination" count={summary.count} page={currentPage} rowsPerPage={rowsPerPage} onPageChange={setPage} onRowsPerPageChange={n=>{setRowsPerPage(n);setPage(0);}}/>
     </>}
+    </TablePanel>
     <p className="m-0 text-xs text-mm-muted">All matching history is available through pagination. Activity history is private to your browser.</p>
   </div>;
 }
