@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Wallet, ArrowLeftRight, Shapes, PiggyBank, TrendingUp, RefreshCw, ChartNoAxesCombined, Download, ChevronDown, Sparkles } from "lucide-react";
+import { Wallet, ArrowLeftRight, Shapes, PiggyBank, TrendingUp, RefreshCw, ChartNoAxesCombined, Download, Sparkles } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { Accordion } from "@/components/ui/accordion";
 
 export const metadata: Metadata = { title: "About & Help" };
 
@@ -75,7 +76,7 @@ export default function AboutPage() {
       ["03","Set your plans","Create budgets for spending categories and savings goals for what matters to you."],
       ["04","Review and adjust","Check your dashboard and upcoming commitments, then refine your plans as life changes."],
     ].map(([number,title,detail])=><div key={number} className="flex items-start gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-mm-control bg-mm-hover text-sm font-bold text-mm-primary">{number}</span><div><h3 className="m-0 text-base font-semibold">{title}</h3><p className="mt-1 mb-0 text-sm leading-6 text-mm-muted">{detail}</p></div></div>)}</div></Card>
-    <section><h2 className="mt-0 mb-3 text-xl font-bold">Frequently asked questions</h2><div className="flex flex-col gap-2">{faqs.map(faq=><details key={faq.question} className="group rounded-mm-card border border-solid border-mm-border bg-mm-surface"><summary className="mm-focus flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold">{faq.question}<ChevronDown className="size-5 shrink-0 group-open:rotate-180"/></summary><p className="mt-0 mb-0 px-4 pb-4 text-sm leading-7 text-mm-muted">{faq.answer}</p></details>)}</div></section>
+    <section><h2 className="mt-0 mb-3 text-xl font-bold">Frequently asked questions</h2><div className="flex flex-col gap-2">{faqs.map(faq=><Accordion key={faq.question} title={faq.question}><p>{faq.answer}</p></Accordion>)}</div></section>
     <Card className="flex flex-wrap items-center justify-between gap-4"><div><h2 className="m-0 text-base font-semibold">Want to know how your information is handled?</h2><p className="mt-1 mb-0 text-sm text-mm-muted">Read the full MoneyManner privacy policy, including the data we store and the controls available to you.</p></div><Link href="/privacy" className="mm-focus inline-flex min-h-[44px] items-center rounded-mm-control border border-solid border-mm-control-border px-4 text-sm font-semibold text-mm-primary">Read privacy policy</Link></Card>
   </div>;
 }

@@ -132,7 +132,9 @@ html[data-theme="dark"] {
   .mm-toast { animation: toast-enter 220ms cubic-bezier(.2,.8,.2,1) both; }
   .mm-focus:focus-visible { outline: 2px solid var(--mm-primary); outline-offset: 2px; }
   .page-transition { animation: page-enter 180ms cubic-bezier(.22,1,.36,1) both; }
-  dialog[open] { animation: dialog-enter 180ms cubic-bezier(.22,1,.36,1) both; }
+  dialog[open] { animation: dialog-enter 180ms cubic-bezier(.22,1,.36,1); }
+  dialog[open][data-drawer="true"] { animation: drawer-enter 240ms cubic-bezier(.22,1,.36,1); }
+  .mm-accordion-content { animation: accordion-enter 180ms ease-out both; }
   dialog[open]::backdrop { animation: backdrop-enter 180ms ease-out both; }
   .mm-dialog-actions { position: sticky; bottom: 0; background: var(--mm-surface); padding-block: 1rem .25rem; border-top: 1px solid var(--mm-border); z-index: 1; }
   .mm-filter-bar { border: 1px solid var(--mm-border); border-radius: var(--mm-radius-card); background: var(--mm-surface); padding: 1rem; }
@@ -140,9 +142,11 @@ html[data-theme="dark"] {
 @keyframes popover-enter { from { opacity:0; translate:0 -5px; } to { opacity:1; translate:0 0; } }
 @keyframes toast-enter { from { opacity:0; translate:0 -12px; } to { opacity:1; translate:0 0; } }
 @keyframes page-enter { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:translateY(0); } }
-@keyframes dialog-enter { from { opacity:0; scale:.985; } to { opacity:1; scale:1; } }
+@keyframes dialog-enter { from { opacity:0; } to { opacity:1; } }
+@keyframes drawer-enter { from { opacity:.7; translate:-12px 0; } to { opacity:1; translate:0 0; } }
+@keyframes accordion-enter { from { opacity:0; translate:0 -4px; } to { opacity:1; translate:0 0; } }
 @keyframes backdrop-enter { from { opacity:0; } to { opacity:1; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; }
-  .page-transition, .mm-popover, .mm-toast, dialog[open], dialog[open]::backdrop { animation: none; }
+  .page-transition, .mm-popover, .mm-toast, .mm-accordion-content, dialog[open], dialog[open][data-drawer="true"], dialog[open]::backdrop { animation: none; }
 }
