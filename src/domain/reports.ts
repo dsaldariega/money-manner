@@ -1,3 +1,4 @@
+import {sumCurrencyAmounts} from "./currency";
 export type ReportPeriod = "month" | "quarter" | "year";
 
 export interface ReportAccount {
@@ -109,13 +110,13 @@ export function buildFinancialReport(
         expenseCount: 0,
       };
       if (isIncome) {
-        summary.income += amount;
+        summary.income=sumCurrencyAmounts([summary.income,amount],currency);
         summary.incomeCount += 1;
       } else if (isExpense) {
-        summary.expenses += amount;
+        summary.expenses=sumCurrencyAmounts([summary.expenses,amount],currency);
         summary.expenseCount += 1;
       }
-      summary.net = summary.income - summary.expenses;
+      summary.net=sumCurrencyAmounts([summary.income,-summary.expenses],currency);
       summaryMap.set(currency, summary);
 
       if (isExpense) {
@@ -127,7 +128,7 @@ export function buildFinancialReport(
           amount: 0,
           transactionCount: 0,
         };
-        total.amount += amount;
+        total.amount=sumCurrencyAmounts([total.amount,amount],currency);
         total.transactionCount += 1;
         categoryMap.set(key, total);
       }
@@ -140,8 +141,8 @@ export function buildFinancialReport(
       const month = transaction.transaction_date.slice(0, 7);
       const key = currency + "::" + month;
       const total = trendMap.get(key) ?? { month, currency, income: 0, expenses: 0 };
-      if (isIncome) total.income += amount;
-      else if (isExpense) total.expenses += amount;
+      if (isIncome) total.income=sumCurrencyAmounts([total.income,amount],currency);
+      else if (isExpense) total.expenses=sumCurrencyAmounts([total.expenses,amount],currency);
       trendMap.set(key, total);
     }
   }

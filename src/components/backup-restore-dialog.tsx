@@ -18,7 +18,7 @@ export function BackupRestoreDialog({source,preview,busy,onCancel,onConfirm}:{
 }) {
   const [confirmed,setConfirmed]=useState(false);
   return <Modal titleId="mm-backup-review-title" busy={busy} onClose={onCancel}>
-    <div className="flex flex-col gap-3 p-5"><h2 id="mm-backup-review-title" className="m-0 text-xl font-bold">Review backup</h2>
+    <div className="flex flex-col gap-4 p-5 sm:p-6"><h2 id="mm-backup-review-title" className="m-0 text-xl font-semibold tracking-tight">Review backup</h2>
       <p className="m-0 break-all text-sm"><strong>Source:</strong> {source}</p>
       <p className="m-0 text-sm"><strong>Backup date:</strong> {new Date(preview.exportedAt).toLocaleString()}</p>
       <p className="m-0 text-sm"><strong>Total records:</strong> {preview.totalRecords.toLocaleString()}</p>

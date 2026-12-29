@@ -17,9 +17,11 @@ import {
   saveLocalGoalContribution,
   removeLocalGoalContribution,
   saveLocalBudget,
+  updateLocalBudget,
   saveLocalGoal,
   saveLocalLoan,
   saveLocalLoanPayment,
+  updateLocalLoan,
   saveLocalSubscription,
   saveLocalSubscriptionPayment,
   removeLocalSubscriptionPayment,
@@ -85,6 +87,7 @@ test("v3 records survive the v4 snake_case index migration", async () => {
 });
 
 test("loan payment repository records an allocated payment and activity", async () => {
+  await saveLocalAccount({id:"account-1",name:"Cash",account_type:"cash",currency:"PHP",opening_balance:0,is_archived:false},false);
   const loan = await saveLocalLoan({
     user_id: "local", account_id: "account-1", category: "personal_cash", name: "Test loan",
     principal_amount: 1000, monthly_interest_rate: 0, interest_type: "reducing_balance",
@@ -100,6 +103,7 @@ test("loan payment repository records an allocated payment and activity", async 
 });
 
 test("loan payment repository rejects zero amounts and invalid dates", async () => {
+  await saveLocalAccount({id:"account-1",name:"Cash",account_type:"cash",currency:"PHP",opening_balance:0,is_archived:false},false);
   const loan = await saveLocalLoan({
     user_id: "local", account_id: "account-1", category: "personal_cash", name: "Test loan",
     principal_amount: 1000, monthly_interest_rate: 0, interest_type: "reducing_balance",
@@ -312,4 +316,42 @@ test("recurring rules can pause, resume, and be deleted without deleting generat
   await removeLocalRecurringRule(rule.id);
   assert.ok((await getLocalDatabase().recurring_rules.get(rule.id))?.deletedAt);
   assert.ok(await getLocalDatabase().transactions.get(generatedId));
+});
+
+test("concurrent loan payments cannot overpay, and paused loans reject payment",async()=>{
+ await saveLocalAccount({id:"account-1",name:"Cash",account_type:"cash",currency:"PHP",opening_balance:0,is_archived:false},false);
+ const loan=await saveLocalLoan({user_id:"local",account_id:"account-1",category:"personal_cash",name:"Test",principal_amount:100,monthly_interest_rate:0,interest_type:"reducing_balance",term_months:12,start_date:"2026-01-01",due_date:"2027-01-01",notes:null,status:"active"});
+ const input={user_id:"local",amount:60,payment_date:"2026-01-01",notes:null};
+ const outcomes=await Promise.allSettled([saveLocalLoanPayment(loan.id,input),saveLocalLoanPayment(loan.id,input)]);
+ assert.equal(outcomes.filter(x=>x.status==="fulfilled").length,1);
+ assert.equal((await getLocalDatabase().loanPayments.where("loan_id").equals(loan.id).toArray()).length,1);
+ await updateLocalLoan(loan.id,{status:"paused"});
+ await assert.rejects(saveLocalLoanPayment(loan.id,{...input,amount:10}),/Resume or reopen/);
+});
+test("subscription billing anchor survives February and latest payment removal",async()=>{
+ await saveLocalAccount({id:"account-1",name:"Cash",account_type:"cash",currency:"PHP",opening_balance:1000,is_archived:false},false);
+ const sub=await saveLocalSubscription({user_id:"local",account_id:"account-1",name:"Service",amount:10,billing_frequency:"monthly",next_billing_date:"2026-01-30",category:null,notes:null,is_active:true});
+ await saveLocalSubscriptionPayment(sub.id,{user_id:"local",amount:10,paid_date:"2026-01-30",notes:null});
+ const second=await saveLocalSubscriptionPayment(sub.id,{user_id:"local",amount:10,paid_date:"2026-03-01",notes:null});
+ assert.equal((await getLocalDatabase().subscriptions.get(sub.id))?.next_billing_date,"2026-03-30");
+ await removeLocalSubscriptionPayment(sub.id,second.id);
+ assert.equal((await getLocalDatabase().subscriptions.get(sub.id))?.next_billing_date,"2026-02-28");
+ assert.equal((await getLocalDatabase().subscriptions.get(sub.id))?.billing_anchor_day,30);
+});
+
+test("recurring schedules store category IDs but generate recognizable category names",async()=>{
+ const account=await saveLocalAccount({name:"Cash",account_type:"cash",currency:"PHP",opening_balance:0,is_archived:false},false);
+ const rule=await saveLocalRecurringRule({name:"Salary",type:"income",amount:100,account_id:account.id,category_id:"Salary",frequency:"monthly",interval_count:1,start_date:"2026-01-31"});
+ const db=getLocalDatabase();
+ assert.equal((await db.categories.get(rule.category_id))?.name,"Salary");
+ await saveLocalTransaction({account_id:account.id,transaction_type:"income",amount:100,category:"Salary",description:null,transaction_date:"2026-01-31",transfer_group_id:null,transfer_direction:null},false);
+ assert.deepEqual(await generateLocalRecurringEntries("2026-02-28"),{generatedCount:1,skippedCount:1});
+ assert.equal((await db.transactions.get("recurring-"+rule.id+"-2026-02-28"))?.category,"Salary");
+});
+
+test("currency precision and edited budget date ranges are enforced",async()=>{
+ const account=await saveLocalAccount({name:"Cash",account_type:"cash",currency:"PHP",opening_balance:-10.25,is_archived:false},false);
+ await assert.rejects(saveLocalTransaction({account_id:account.id,transaction_type:"expense",amount:1.001,category:"Food",description:null,transaction_date:"2026-01-01",transfer_group_id:null,transfer_direction:null},false),/decimal places/);
+ const budget=await saveLocalBudget({user_id:"local",account_id:account.id,name:"Food",category:"Food",amount:100,period:"monthly",start_date:"2026-01-01",end_date:null});
+ await assert.rejects(updateLocalBudget(budget.id,{start_date:"2026-02-30"}),/valid budget start date/);
 });

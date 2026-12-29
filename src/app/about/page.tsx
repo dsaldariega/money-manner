@@ -61,11 +61,11 @@ const faqs = [
 
 
 export default function AboutPage() {
-  return <div className="flex min-w-0 flex-col gap-6">
-    <section className="rounded-mm-card bg-[#355C4A] p-6 text-white sm:p-10">
+  return <div className="flex min-w-0 flex-col gap-6 @3xl:gap-8">
+    <section className="rounded-mm-card bg-mm-brand p-6 text-mm-hero-text @lg:p-10">
       <div className="flex items-center gap-2 text-sm font-semibold"><Sparkles className="size-4"/>A little more clarity, every day</div>
-      <h1 className="mt-4 mb-2 text-3xl font-bold tracking-tight sm:text-4xl">Manage money your way.</h1>
-      <p className="m-0 max-w-2xl text-sm leading-7 sm:text-base">MoneyManner (formerly BudgetNest) is a simple personal finance manager. Bring your accounts, income, expenses, loans, savings goals, budgets, and recurring commitments into one clear picture.</p>
+      <h1 className="mt-4 mb-2 text-mm-hero font-bold tracking-tight">Manage money your way.</h1>
+      <p className="m-0 max-w-2xl text-base leading-relaxed">MoneyManner (formerly BudgetNest) is a simple personal finance manager. Bring your accounts, income, expenses, loans, savings goals, budgets, and recurring commitments into one clear picture.</p>
     </section>
     <section><h2 className="mt-0 mb-2 text-xl font-bold">A home for your financial picture</h2><p className="m-0 max-w-3xl leading-7 text-mm-muted">Money management is not just about recording every peso. It is about understanding where money comes from, where it goes, and what you want it to do next. MoneyManner brings those pieces together while keeping the details organized around the accounts you create.</p></section>
     <section><h2 className="mt-0 mb-3 text-xl font-bold">What you can do with MoneyManner</h2><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{features.map(feature=><Card key={feature.title}><div className="mb-3 grid size-11 place-items-center rounded-mm-control bg-mm-hover text-mm-primary">{feature.icon}</div><h3 className="mt-0 mb-2 text-base font-semibold">{feature.title}</h3><p className="m-0 text-sm leading-6 text-mm-muted">{feature.detail}</p></Card>)}</div></section>

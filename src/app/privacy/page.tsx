@@ -35,6 +35,15 @@ const sections = [
     ],
   },
   {
+    icon: <Lock />,
+    title: "Anonymous usage analytics",
+    paragraphs: [
+      "The production deployment may use Vercel Web Analytics for aggregate page-view and visitor statistics. Vercel may process browser, device, approximate location, referrer and event timing information; it describes its analytics service as cookie-free and not designed to identify individual users.",
+      "MoneyManner sends only recognized static page URLs with query strings and fragments removed. No financial records, account names, balances, transaction descriptions, Google Drive credentials or custom interaction events are intentionally sent to analytics.",
+      "You can disable usage analytics under Settings on this browser. Browser Do Not Track and Global Privacy Control signals are respected. Local development and preview deployments do not mount the analytics component."
+    ],
+  },
+  {
     icon: <Database />,
     title: "Retention and deletion",
     paragraphs: [
@@ -46,11 +55,11 @@ const sections = [
 
 
 export default function PrivacyPage() {
-  return <div className="flex min-w-0 flex-col gap-5">
+  return <div className="flex min-w-0 flex-col gap-6 @3xl:gap-8">
     <Link href="/about" className="mm-focus inline-flex min-h-[44px] items-center gap-2 self-start text-sm font-semibold text-mm-primary"><ArrowLeft className="size-4"/>Back to About &amp; Help</Link>
     <PageHeader title="Privacy policy" description="How MoneyManner stores local records and how you can protect your data."/>
-    <Card><p className="m-0 text-sm leading-7 text-mm-muted"><strong>Last updated: December 29, 2026.</strong> This product notice describes the local-first behavior of MoneyManner (formerly BudgetNest). The name change does not change how your financial records are stored. It is not legal advice.</p></Card>
-    <div className="grid gap-4 md:grid-cols-2">{sections.map(section=><Card key={section.title}><div className="mb-4 flex items-center gap-3"><div className="grid size-10 shrink-0 place-items-center rounded-mm-control bg-mm-hover text-mm-primary">{section.icon}</div><h2 className="m-0 text-lg font-bold">{section.title}</h2></div><div className="flex flex-col gap-3">{section.paragraphs.map(paragraph=><p key={paragraph} className="m-0 text-sm leading-7 text-mm-muted">{paragraph}</p>)}</div></Card>)}</div>
-    <Card><h2 className="m-0 text-base font-semibold">Protect your backups</h2><p className="mt-2 mb-4 text-sm leading-7 text-mm-muted">Keep JSON and CSV exports in a private location. Anyone who obtains an unprotected export may be able to read the financial information it contains.</p><Link href="/settings" className="mm-focus inline-flex min-h-[44px] items-center rounded-mm-control border border-solid border-mm-control-border px-4 text-sm font-semibold text-mm-primary">Open Settings</Link></Card>
+    <Card><p className="m-0 text-base leading-relaxed text-mm-muted"><strong>Last updated: December 29, 2026.</strong> This product notice describes the local-first behavior of MoneyManner (formerly BudgetNest). The name change does not change how your financial records are stored. It is not legal advice.</p></Card>
+    <div className="grid gap-4 @3xl:grid-cols-2">{sections.map(section=><Card key={section.title}><div className="mb-4 flex items-center gap-3"><div className="grid size-10 shrink-0 place-items-center rounded-mm-control bg-mm-hover text-mm-primary">{section.icon}</div><h2 className="m-0 text-xl font-semibold tracking-tight">{section.title}</h2></div><div className="flex flex-col gap-3">{section.paragraphs.map(paragraph=><p key={paragraph} className="m-0 text-base leading-relaxed text-mm-muted">{paragraph}</p>)}</div></Card>)}</div>
+    <Card><h2 className="m-0 text-base font-semibold">Protect your backups</h2><p className="mt-2 mb-4 text-base leading-relaxed text-mm-muted">Keep JSON and CSV exports in a private location. Anyone who obtains an unprotected export may be able to read the financial information it contains.</p><Link href="/settings" className="mm-focus inline-flex min-h-[44px] items-center rounded-mm-control border border-solid border-mm-control-border px-4 text-sm font-semibold text-mm-primary">Open Settings</Link></Card>
   </div>;
 }

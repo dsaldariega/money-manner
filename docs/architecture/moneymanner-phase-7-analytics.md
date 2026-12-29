@@ -1,0 +1,5 @@
+# Phase 7 — Vercel Web Analytics
+
+Integrated the official Next.js package, pinned to 2.0.1. Lock entry uses matching publicly available package metadata and integrity; registry access from the editing environment failed DNS resolution, so npm ci must verify the entry locally. No other dependency intentionally changed. Production-only guard requires NODE_ENV and VERCEL_ENV both equal production. The Vercel project must have Web Analytics enabled, system environment variables exposed, and be redeployed after explicit approval.
+
+Privacy: allowed static route names only; URL query and fragment removed; no custom events; local browser preference with DNT/GPC priority; unavailable preference storage fails closed. Vercel can still process ordinary analytics metadata including referrer, approximate location, device and browser. No financial records or Google Drive tokens are passed to the SDK. Settings and Privacy policy explain controls. Analytics activation and actual outgoing payloads require production verification. No project settings changed, deployment triggered, or main merge. Local test/lint/typecheck/build not run at owner's request.

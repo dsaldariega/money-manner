@@ -2,15 +2,14 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import "./globals.css";
 import { BRAND_NAME, BRAND_DESCRIPTION } from "@/lib/brand";
-import { AppRouterCacheProvider } from "@mui/material-nextjs/v16-appRouter";
-import { Roboto } from "next/font/google";
+import { Inter } from "next/font/google";
+import { WebAnalytics } from "@/components/web-analytics";
 import { AppShell } from "@/components/app-shell";
 import { ThemeProvider, type ThemePreference } from "@/components/theme-provider";
 
-const roboto = Roboto({
+const inter = Inter({
   subsets: ["latin"],
-  weight: ["400", "500", "700"],
-  variable: "--font-roboto",
+  variable: "--font-inter",
   display: "swap",
 });
 
@@ -31,13 +30,12 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const initialPreference: ThemePreference = savedTheme === "system" || savedTheme === "dark" ? savedTheme : "light";
 
   return (
-    <html lang="en">
-      <body className={roboto.variable}>
-        <AppRouterCacheProvider options={{ enableCssLayer: true }}>
-          <ThemeProvider initialPreference={initialPreference}>
-            <AppShell>{children}</AppShell>
-          </ThemeProvider>
-        </AppRouterCacheProvider>
+    <html lang="en" className={inter.variable} data-theme={initialPreference === "dark" ? "dark" : "light"}>
+      <body className="font-sans antialiased">
+        <ThemeProvider initialPreference={initialPreference}>
+          <AppShell>{children}</AppShell>
+        </ThemeProvider>
+        {process.env.NODE_ENV==="production"&&process.env.VERCEL_ENV==="production"&&<WebAnalytics/>}
       </body>
     </html>
   );

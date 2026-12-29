@@ -1,6 +1,9 @@
 import type { Table } from "dexie";
+import { defaultCategoryName, resolveCategoryChoice } from "@/domain/categories";
+import { assertCurrencyAmount, currencyExponent } from "@/domain/currency";
 import { getLocalDatabase, type AccountRecord, type LocalRecord, type TransactionRecord } from "./local-database";
-import { roundLoanMoney } from "@/domain/loan";
+import { allocateLoanPayment, calculateLoanPaymentState, loanIsPaid, calculateLoanDueDate } from "@/domain/loan";
+import { addSubscriptionBillingPeriod, subscriptionBillingAnchor } from "@/domain/subscription";
 import { advanceRecurringDateFromAnchor, compareDateOnly, getDueRecurringDates, hasMatchingManualRecurringTransaction, type RecurringFrequency } from "@/domain/recurring";
 
 export type RecordInput<T extends LocalRecord> = Omit<T, "createdAt" | "updatedAt" | "deletedAt"> & Partial<Pick<T, "createdAt" | "updatedAt">>;
@@ -59,10 +62,33 @@ export function loansRepository() { return new LocalRepository(getLocalDatabase(
 export function subscriptionsRepository() { return new LocalRepository(getLocalDatabase().subscriptions); }
 
 export async function listLocalAccounts(includeDeleted = false) { return new LocalRepository(getLocalDatabase().accounts).list(includeDeleted); }
-export async function saveLocalAccount(input: AccountInput, recordActivity = true) { const { id, ...rest } = input; const row = await new LocalRepository(getLocalDatabase().accounts).put({ id: id || newId(), ...rest }); if (recordActivity) await recordLocalActivity("account.created", "account", row.id, { name: row.name }); return row; }
-export async function updateLocalAccount(id: string, patch: Partial<Omit<AccountRecord, "id" | "createdAt" | "updatedAt">>) { const row = await new LocalRepository(getLocalDatabase().accounts).update(id, patch); await recordLocalActivity(patch.is_archived !== undefined ? "account.archived" : "account.updated", "account", row.id, { name: row.name, is_archived: row.is_archived }); return row; }
+export async function saveLocalAccount(input: AccountInput, recordActivity = true) { if(!input.name.trim())throw new Error("Enter an account name.");assertCurrencyAmount(input.opening_balance,input.currency,"Opening balance",true,true); const { id, ...rest } = input; const row = await new LocalRepository(getLocalDatabase().accounts).put({ id: id || newId(), ...rest }); if (recordActivity) await recordLocalActivity("account.created", "account", row.id, { name: row.name }); return row; }
+export async function updateLocalAccount(id: string, patch: Partial<Omit<AccountRecord, "id" | "createdAt" | "updatedAt">>) { const current=await getLocalDatabase().accounts.get(id);if(!current||current.deletedAt)throw new Error("Account not found.");if(patch.currency!==undefined&&patch.currency!==current.currency)throw new Error("Create a separate account to use another currency.");if(patch.name!==undefined&&!patch.name.trim())throw new Error("Enter an account name.");if(patch.opening_balance!==undefined)assertCurrencyAmount(patch.opening_balance,current.currency,"Opening balance",true,true); const row = await new LocalRepository(getLocalDatabase().accounts).update(id, patch); await recordLocalActivity(patch.is_archived !== undefined ? "account.archived" : "account.updated", "account", row.id, { name: row.name, is_archived: row.is_archived }); return row; }
 export async function removeLocalAccount(id: string) { const row = await getLocalDatabase().accounts.get(id); await new LocalRepository(getLocalDatabase().accounts).remove(id); if (row && !row.deletedAt) await recordLocalActivity("account.deleted", "account", id, { name: row.name }); }
-export async function listLocalTransactions(includeDeleted = false) { return new LocalRepository(getLocalDatabase().transactions).list(includeDeleted); }
+export async function listLocalTransactions(includeDeleted = false) {
+ const db=getLocalDatabase();
+ const [rows,categories]=await Promise.all([new LocalRepository(db.transactions).list(includeDeleted),db.categories.toArray()]);
+ const byId=new Map(categories.map(category=>[category.id,category]));
+ return rows.map(row=>{
+  // Read legacy recurring category IDs as names, without rewriting historical rows.
+  const category=row.category&&(row.recurring_rule_id||row.id.startsWith("recurring-"))?byId.get(row.category):undefined;
+  return category&&category.type===row.transaction_type?{...row,category:category.name}:row;
+ });
+}
+export async function listLocalCategories(){return new LocalRepository(getLocalDatabase().categories).list();}
+async function ensureRecurringCategory(value:string,type:"income"|"expense") {
+ const db=getLocalDatabase(),rows=await db.categories.toArray();
+ const found=resolveCategoryChoice(rows,value,type);
+ if(found)return found;
+ if(rows.some(row=>row.id===value))throw new Error("Choose a valid category for this recurring item.");
+ const name=defaultCategoryName(value,type);
+ if(!name)throw new Error("Choose a valid category for this recurring item.");
+ const id="system-category-"+type+"-"+encodeURIComponent(name.toLowerCase()),now=timestamp();
+ const existing=await db.categories.get(id);
+ if(existing?.deletedAt)throw new Error("Choose a valid category for this recurring item.");
+ const category={id,name,type,icon:null,color:null,is_system:true,createdAt:now,updatedAt:now};
+ await db.categories.put(category);return category;
+}
 function assertValidTransactionDate(value: string, label = "transaction date") {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value + "T00:00:00.000Z")) || new Date(value + "T00:00:00.000Z").toISOString().slice(0, 10) !== value) {
     throw new Error("Enter a valid " + label + ".");
@@ -80,6 +106,8 @@ export async function saveLocalTransaction(input: TransactionInput, recordActivi
   }
   const account = await db.accounts.get(input.account_id);
   if (!account || account.deletedAt || account.is_archived) throw new Error("Choose an active account.");
+  if(input.transaction_type!=="income"&&input.transaction_type!=="expense")throw new Error("Choose a valid transaction type.");
+  assertCurrencyAmount(input.amount,account.currency,"Transaction amount");
   if (!input.category?.trim()) throw new Error("Choose a transaction category.");
   const { id, ...rest } = input;
   const row = await new LocalRepository(db.transactions).put({ id: id || newId(), ...rest });
@@ -101,6 +129,8 @@ export async function updateLocalTransaction(id: string, patch: Partial<Omit<Tra
   if (!next.category?.trim()) throw new Error("Choose a transaction category.");
   const account = await db.accounts.get(next.account_id);
   if (!account || account.deletedAt || account.is_archived) throw new Error("Choose an active account.");
+  if(next.transaction_type!=="income"&&next.transaction_type!=="expense")throw new Error("Choose a valid transaction type.");
+  assertCurrencyAmount(next.amount,account.currency,"Transaction amount");
   const row = await new LocalRepository(db.transactions).update(id, patch);
   await recordLocalActivity("transaction.updated", "transaction", row.id, { amount: row.amount, transaction_type: row.transaction_type });
   return row;
@@ -139,6 +169,8 @@ export async function saveLocalTransfer(input: Omit<TransactionInput, "id" | "tr
   if (sourceAccount.currency !== destinationAccount.currency) {
     throw new Error("Transfers between different currencies are not supported yet.");
   }
+  if(input.transaction_type!=="transfer")throw new Error("Use a valid transfer type.");
+  assertCurrencyAmount(input.amount,sourceAccount.currency,"Transfer amount");
   const groupId = newId();
   const now = timestamp();
   const { destinationAccountId, ...common } = input;
@@ -151,14 +183,90 @@ export async function saveLocalTransfer(input: Omit<TransactionInput, "id" | "tr
 
 export type LoanInput = Omit<import("./local-database").LoanRecord,"id"|"createdAt"|"updatedAt"|"deletedAt">&{id?:string}&Partial<Pick<import("./local-database").LoanRecord,"createdAt"|"updatedAt">>;
 export async function listLocalLoans(includeDeleted=false){return new LocalRepository(getLocalDatabase().loans).list(includeDeleted);}
-export async function saveLocalLoan(input:LoanInput){const{id,...rest}=input;const row=await new LocalRepository(getLocalDatabase().loans).put({id:id||newId(),...rest});await recordLocalActivity("loan.created","loan",row.id,{name:row.name});return row;}
-export async function updateLocalLoan(id:string,patch:Partial<Omit<import("./local-database").LoanRecord,"id"|"createdAt"|"updatedAt">>){const row=await new LocalRepository(getLocalDatabase().loans).update(id,patch);await recordLocalActivity(patch.status?"loan.status_updated":"loan.updated","loan",row.id,{name:row.name,status:row.status});return row;}
+async function validateLoan(input:LoanInput,allowArchived=false){
+ const account=await getLocalDatabase().accounts.get(input.account_id);
+ if(!account||account.deletedAt||(!allowArchived&&account.is_archived))throw new Error("Choose an active account.");
+ if(currencyExponent(account.currency)!==2)throw new Error("Loan interest allocation currently requires a two-decimal currency.");
+ assertCurrencyAmount(input.principal_amount,account.currency,"Loan principal");
+ if(!input.name.trim())throw new Error("Enter a loan name.");
+ if(!Number.isFinite(input.monthly_interest_rate)||input.monthly_interest_rate<0||input.monthly_interest_rate>100||Math.abs(input.monthly_interest_rate*100-Math.round(input.monthly_interest_rate*100))>1e-7)throw new Error("Enter a monthly interest rate from 0 to 100 with at most two decimal places.");
+ if(!Number.isInteger(input.term_months)||input.term_months<1||input.term_months>600)throw new Error("Enter a loan term between 1 and 600 months.");
+ if(!["flat_rate","reducing_balance"].includes(input.interest_type)||!["active","paused","paid"].includes(input.status)||!["personal_cash","car_auto","housing_mortgage","other"].includes(input.category))throw new Error("Invalid loan details.");
+ assertValidTransactionDate(input.start_date,"loan start date");
+}
+export async function saveLocalLoan(input:LoanInput){
+ const db=getLocalDatabase();
+ const row=await db.transaction("rw",db.loans,db.accounts,async()=>{
+  await validateLoan(input);if(input.status==="paid")throw new Error("Record repayments before marking a loan as paid.");
+  const{id,...rest}=input;return new LocalRepository(db.loans).put({id:id||newId(),...rest,due_date:calculateLoanDueDate(input.start_date,input.term_months)});
+ });
+ await recordLocalActivity("loan.created","loan",row.id,{name:row.name});return row;
+}
+export async function updateLocalLoan(id:string,patch:Partial<Omit<import("./local-database").LoanRecord,"id"|"createdAt"|"updatedAt">>){
+ const db=getLocalDatabase();
+ const row=await db.transaction("rw",db.loans,db.loanPayments,db.accounts,async()=>{
+  const existing=await db.loans.get(id);if(!existing||existing.deletedAt)throw new Error("Loan not found.");
+  const next={...existing,...patch};
+  const payments=(await db.loanPayments.where("loan_id").equals(id).toArray()).filter(p=>!p.deletedAt);
+  const fields=["principal_amount","monthly_interest_rate","term_months","start_date","interest_type","account_id","category"] as const;
+  const changed=fields.some(k=>existing[k]!==next[k]);
+  if(payments.length&&changed)throw new Error("Loan calculation details cannot be changed after repayments have been recorded.");
+  if(changed||patch.name!==undefined)await validateLoan(next,next.account_id===existing.account_id);
+  if(!["active","paused","paid"].includes(next.status))throw new Error("Invalid loan status.");
+  if(next.status==="paid"&&existing.status!=="paid"&&!loanIsPaid(calcLoan(next),calculateLoanPaymentState(calcLoan(next),payments.map(calcPayment))))throw new Error("The remaining loan obligation must be settled before marking it as paid.");
+  return new LocalRepository(db.loans).update(id,{...patch,...(changed?{due_date:calculateLoanDueDate(next.start_date,next.term_months)}:{})});
+ });
+ await recordLocalActivity(patch.status?"loan.status_updated":"loan.updated","loan",row.id,{name:row.name,status:row.status});return row;
+}
 export async function removeLocalLoan(id:string){const db=getLocalDatabase(),loan=await db.loans.get(id);if(!loan||loan.deletedAt)return;const now=timestamp();await db.transaction("rw",db.loans,db.loanPayments,async()=>{await db.loans.put({...loan,updatedAt:now,deletedAt:now});for(const p of await db.loanPayments.where("loan_id").equals(id).toArray())await db.loanPayments.put({...p,updatedAt:now,deletedAt:now});});await recordLocalActivity("loan.deleted","loan",id,{name:loan.name});}
 export async function listLocalLoanPayments(includeDeleted=false){return new LocalRepository(getLocalDatabase().loanPayments).list(includeDeleted);}
 function calcLoan(l:import("./local-database").LoanRecord){return{principal:l.principal_amount,monthlyInterestRate:l.monthly_interest_rate,termMonths:l.term_months,interestType:l.interest_type,startDate:l.start_date} as const;}
 function calcPayment(p:import("./local-database").LoanPaymentRecord){return{id:p.id,amount:p.amount,paymentDate:p.payment_date,principalPaid:p.principal_paid,interestPaid:p.interest_paid,allocationMethod:p.allocation_method,createdAt:p.createdAt} as const;}
-export async function saveLocalLoanPayment(loanId:string,input:{user_id:string;amount:number;payment_date:string;notes:string|null}){const db=getLocalDatabase(),loan=await db.loans.get(loanId);if(!loan||loan.deletedAt)throw new Error("Loan not found.");assertPositiveTransactionAmount(Number(input.amount));assertValidTransactionDate(input.payment_date, "payment date");const payments=(await db.loanPayments.where("loan_id").equals(loanId).toArray()).filter(p=>!p.deletedAt);const d=await import("@/domain/loan");const state=d.calculateLoanPaymentState(calcLoan(loan),payments.map(calcPayment));const allocation=d.allocateLoanPayment(calcLoan(loan),state,{amount:Number(input.amount),paymentDate:input.payment_date});const now=timestamp(),payment={id:newId(),user_id:input.user_id,loan_id:loanId,amount:Number(input.amount),principal_paid:allocation.principalPaid,interest_paid:allocation.interestPaid,payment_date:input.payment_date,notes:input.notes,allocation_method:"automatic" as const,createdAt:now,updatedAt:now};const next={...state,outstandingPrincipal:roundLoanMoney(state.outstandingPrincipal-allocation.principalPaid),accruedInterest:roundLoanMoney(state.accruedInterest-allocation.interestPaid),totalInterestPaid:roundLoanMoney(state.totalInterestPaid+allocation.interestPaid),lastPaymentDate:input.payment_date};await db.transaction("rw",db.loanPayments,db.loans,async()=>{await db.loanPayments.put(payment);const status=d.loanIsPaid(calcLoan(loan),next)? "paid":loan.status==="paid"?"active":loan.status;await db.loans.put({...loan,status,updatedAt:now});});await recordLocalActivity("loan.payment_recorded","loan",loanId,{amount:payment.amount});return payment;}
-export async function removeLocalLoanPayment(loanId:string,paymentId:string){const db=getLocalDatabase(),loan=await db.loans.get(loanId),target=await db.loanPayments.get(paymentId);if(!loan||loan.deletedAt)throw new Error("Loan not found.");if(!target||target.deletedAt||target.loan_id!==loanId)throw new Error("Loan payment not found.");const remaining=(await db.loanPayments.where("loan_id").equals(loanId).toArray()).filter(p=>!p.deletedAt&&p.id!==paymentId);const d=await import("@/domain/loan");const ordered=[...remaining].sort((a,b)=>a.payment_date.localeCompare(b.payment_date)||a.createdAt.localeCompare(b.createdAt));let state={outstandingPrincipal:loan.principal_amount,accruedInterest:0,flatInterestAccrued:0,totalInterestPaid:0,lastPaymentDate:loan.start_date};const now=timestamp();await db.transaction("rw",db.loanPayments,db.loans,async()=>{await db.loanPayments.put({...target,updatedAt:now,deletedAt:now});for(const current of ordered){const allocation=d.allocateLoanPayment(calcLoan(loan),state,{amount:current.amount,paymentDate:current.payment_date});state={...state,outstandingPrincipal:roundLoanMoney(state.outstandingPrincipal-allocation.principalPaid),accruedInterest:roundLoanMoney(state.accruedInterest-allocation.interestPaid),totalInterestPaid:roundLoanMoney(state.totalInterestPaid+allocation.interestPaid),lastPaymentDate:current.payment_date};await db.loanPayments.put({...current,principal_paid:allocation.principalPaid,interest_paid:allocation.interestPaid,updatedAt:now,deletedAt:undefined});}const status=d.loanIsPaid(calcLoan(loan),state)?"paid":loan.status==="paid"?"active":loan.status;await db.loans.put({...loan,status,updatedAt:now});});await recordLocalActivity("loan.payment_deleted","loan",loanId,{payment_id:paymentId});}
+export async function saveLocalLoanPayment(loanId:string,input:{user_id:string;amount:number;payment_date:string;notes:string|null}){
+ const db=getLocalDatabase();
+ assertPositiveTransactionAmount(input.amount);
+ assertValidTransactionDate(input.payment_date,"payment date");
+ const payment=await db.transaction("rw",db.loanPayments,db.loans,db.accounts,async()=>{
+  const loan=await db.loans.get(loanId);
+  if(!loan||loan.deletedAt)throw new Error("Loan not found.");
+  if(loan.status!=="active")throw new Error("Resume or reopen the loan before recording a payment.");
+  const account=await db.accounts.get(loan.account_id);if(!account||account.deletedAt||account.is_archived)throw new Error("The linked account is unavailable.");
+  if(currencyExponent(account.currency)!==2)throw new Error("Loan interest allocation currently requires a two-decimal currency.");
+  assertCurrencyAmount(input.amount,account.currency,"Loan payment");
+  const payments=(await db.loanPayments.where("loan_id").equals(loanId).toArray()).filter(p=>!p.deletedAt);
+  const state=calculateLoanPaymentState(calcLoan(loan),payments.map(calcPayment));
+  const allocation=allocateLoanPayment(calcLoan(loan),state,{amount:input.amount,paymentDate:input.payment_date});
+  const now=timestamp(),payment={id:newId(),user_id:input.user_id,loan_id:loanId,amount:input.amount,principal_paid:allocation.principalPaid,interest_paid:allocation.interestPaid,payment_date:input.payment_date,notes:input.notes,allocation_method:"automatic" as const,createdAt:now,updatedAt:now};
+  const next=calculateLoanPaymentState(calcLoan(loan),[...payments,payment].map(calcPayment));
+  await db.loanPayments.add(payment);
+  await db.loans.put({...loan,status:loanIsPaid(calcLoan(loan),next)?"paid":"active",updatedAt:now});
+  return payment;
+ });
+ await recordLocalActivity("loan.payment_recorded","loan",loanId,{amount:payment.amount});return payment;
+}
+export async function removeLocalLoanPayment(loanId:string,paymentId:string){
+ const db=getLocalDatabase();
+ await db.transaction("rw",db.loanPayments,db.loans,async()=>{
+  const loan=await db.loans.get(loanId),target=await db.loanPayments.get(paymentId);
+  if(!loan||loan.deletedAt)throw new Error("Loan not found.");
+  if(!target||target.deletedAt||target.loan_id!==loanId)throw new Error("Loan payment not found.");
+  const remaining=(await db.loanPayments.where("loan_id").equals(loanId).toArray()).filter(p=>!p.deletedAt&&p.id!==paymentId).sort((a,b)=>a.payment_date.localeCompare(b.payment_date)||a.createdAt.localeCompare(b.createdAt)||a.id.localeCompare(b.id));
+  const replay:ReturnType<typeof calcPayment>[]=[];
+  const now=timestamp();
+  for(const current of remaining){
+   if(current.allocation_method==="manual"){replay.push(calcPayment(current));continue;}
+   const state=calculateLoanPaymentState(calcLoan(loan),replay);
+   const allocation=allocateLoanPayment(calcLoan(loan),state,{amount:current.amount,paymentDate:current.payment_date});
+   const next={...current,principal_paid:allocation.principalPaid,interest_paid:allocation.interestPaid,updatedAt:now};
+   await db.loanPayments.put(next);replay.push(calcPayment(next));
+  }
+  await db.loanPayments.put({...target,updatedAt:now,deletedAt:now});
+  const state=calculateLoanPaymentState(calcLoan(loan),replay);
+  const status=loanIsPaid(calcLoan(loan),state)?"paid":loan.status==="paid"?"active":loan.status;
+  await db.loans.put({...loan,status,updatedAt:now});
+ });
+ await recordLocalActivity("loan.payment_deleted","loan",loanId,{payment_id:paymentId});
+}
 
 export type SubscriptionInput = Omit<import("./local-database").SubscriptionRecord,"id"|"createdAt"|"updatedAt"|"deletedAt">&{id?:string}&Partial<Pick<import("./local-database").SubscriptionRecord,"createdAt"|"updatedAt">>;
 export type SubscriptionPaymentInput = Omit<import("./local-database").SubscriptionPaymentRecord,"id"|"createdAt"|"updatedAt"|"deletedAt">&{id?:string}&Partial<Pick<import("./local-database").SubscriptionPaymentRecord,"createdAt"|"updatedAt">>;
@@ -173,20 +281,25 @@ export async function saveLocalSubscription(input:SubscriptionInput){
  const db=getLocalDatabase(),account=await db.accounts.get(input.account_id);
  if(!account||account.deletedAt||account.is_archived)throw new Error("Choose an active account.");
  if(!input.name.trim()||!Number.isFinite(input.amount)||input.amount<=0)throw new Error("Enter a valid subscription name and amount.");
+ assertCurrencyAmount(input.amount,account.currency,"Subscription amount");
+ if(!["weekly","monthly","quarterly","yearly"].includes(input.billing_frequency))throw new Error("Invalid billing frequency.");
  assertSubscriptionDate(input.next_billing_date,"next billing date");
- const row=await new LocalRepository(db.subscriptions).put({...input,id:input.id||newId()});
+ const row=await new LocalRepository(db.subscriptions).put({...input,id:input.id||newId(),billing_anchor_day:subscriptionBillingAnchor(input.next_billing_date)});
  await recordLocalActivity("subscription.created","subscription",row.id,{name:row.name});return row;
 }
 export async function updateLocalSubscription(id:string,patch:Partial<Omit<import("./local-database").SubscriptionRecord,"id"|"createdAt"|"updatedAt">>){
  const db=getLocalDatabase(),existing=await db.subscriptions.get(id);
  if(!existing||existing.deletedAt)throw new Error("Subscription was not found.");
  if(patch.account_id){const account=await db.accounts.get(patch.account_id);if(!account||account.deletedAt||account.is_archived)throw new Error("Choose an active account.");}
- if(patch.amount!==undefined&&(!Number.isFinite(patch.amount)||patch.amount<=0))throw new Error("Subscription amount must be greater than zero.");
+ if(patch.amount!==undefined||patch.account_id!==undefined){const account=await db.accounts.get(patch.account_id??existing.account_id);if(!account||account.deletedAt)throw new Error("Choose an active account.");assertCurrencyAmount(patch.amount??existing.amount,account.currency,"Subscription amount");}
+ if(patch.billing_frequency!==undefined&&!["weekly","monthly","quarterly","yearly"].includes(patch.billing_frequency))throw new Error("Invalid billing frequency.");
  if(patch.name!==undefined&&!patch.name.trim())throw new Error("Enter a subscription name.");
  if(patch.next_billing_date)assertSubscriptionDate(patch.next_billing_date,"next billing date");
  const payments=(await db.subscriptionPayments.where("subscription_id").equals(id).toArray()).filter(p=>!p.deletedAt);
  if(payments.length&&((patch.account_id&&patch.account_id!==existing.account_id)||(patch.category!==undefined&&patch.category!==existing.category)))throw new Error("Linked account and category cannot be changed after payments have been recorded.");
- const row=await new LocalRepository(db.subscriptions).update(id,patch);
+ const nextDate=patch.next_billing_date??existing.next_billing_date;
+ const anchor=nextDate!==existing.next_billing_date?subscriptionBillingAnchor(nextDate):existing.billing_anchor_day??subscriptionBillingAnchor(nextDate);
+ const row=await new LocalRepository(db.subscriptions).update(id,{...patch,billing_anchor_day:anchor});
  await recordLocalActivity(patch.is_active!==undefined?"subscription.status_updated":"subscription.updated","subscription",row.id,{name:row.name,is_active:row.is_active});return row;
 }
 export async function removeLocalSubscription(id:string){
@@ -200,35 +313,43 @@ export async function removeLocalSubscription(id:string){
 }
 export async function listLocalSubscriptionPayments(includeDeleted=false){return new LocalRepository(getLocalDatabase().subscriptionPayments).list(includeDeleted);}
 export async function saveLocalSubscriptionPayment(subscriptionId:string,input:{user_id:string;amount:number;paid_date:string;notes:string|null}){
- const db=getLocalDatabase(),subscription=await db.subscriptions.get(subscriptionId);
- if(!subscription||subscription.deletedAt)throw new Error("Subscription not found.");
- if(!subscription.is_active)throw new Error("Resume the subscription before recording a payment.");
- if(!Number.isFinite(input.amount)||input.amount<=0)throw new Error("Payment amount must be greater than zero.");
- assertSubscriptionDate(input.paid_date,"payment date");
- const account=await db.accounts.get(subscription.account_id);if(!account||account.deletedAt||account.is_archived)throw new Error("The linked account is unavailable. Choose an active account before recording a payment.");
- const {addSubscriptionBillingPeriod}=await import("@/domain/subscription");
- const billingDate=subscription.next_billing_date;assertSubscriptionDate(billingDate,"billing date");
- const nextBillingDate=addSubscriptionBillingPeriod(billingDate,subscription.billing_frequency),now=timestamp();
- const payment={id:newId(),user_id:input.user_id,subscription_id:subscriptionId,amount:Number(input.amount),billing_date:billingDate,paid_date:input.paid_date,notes:input.notes,createdAt:now,updatedAt:now};
- const transaction={id:"subscription-payment-"+payment.id,account_id:subscription.account_id,transaction_type:"expense" as const,amount:payment.amount,category:subscription.category,description:"Subscription payment: "+subscription.name,transaction_date:input.paid_date,transfer_group_id:null,transfer_direction:null,createdAt:now,updatedAt:now};
- await db.transaction("rw",db.subscriptionPayments,db.subscriptions,db.transactions,async()=>{
-  const current=await db.subscriptions.get(subscriptionId);if(!current||current.deletedAt||!current.is_active||current.next_billing_date!==billingDate)throw new Error("Subscription billing schedule changed. Please try again.");
-  await db.subscriptionPayments.add(payment);await db.transactions.add(transaction);await db.subscriptions.put({...current,next_billing_date:nextBillingDate,updatedAt:now});
+ const db=getLocalDatabase();
+ assertPositiveTransactionAmount(input.amount);assertSubscriptionDate(input.paid_date,"payment date");
+ // Capture the displayed cycle before taking the lock, so a concurrent click cannot pay the next cycle unintentionally.
+ const selected=await db.subscriptions.get(subscriptionId);
+ if(!selected||selected.deletedAt)throw new Error("Subscription not found.");
+ const payment=await db.transaction("rw",db.subscriptionPayments,db.subscriptions,db.transactions,db.accounts,async()=>{
+  const subscription=await db.subscriptions.get(subscriptionId);
+  if(!subscription||subscription.deletedAt||subscription.next_billing_date!==selected.next_billing_date||subscription.updatedAt!==selected.updatedAt)throw new Error("Subscription billing schedule changed. Please try again.");
+  if(!subscription.is_active)throw new Error("Resume the subscription before recording a payment.");
+  const account=await db.accounts.get(subscription.account_id);
+  if(!account||account.deletedAt||account.is_archived)throw new Error("The linked account is unavailable. Choose an active account before recording a payment.");
+  assertCurrencyAmount(input.amount,account.currency,"Subscription payment");
+  const billingDate=subscription.next_billing_date,anchor=subscription.billing_anchor_day??subscriptionBillingAnchor(billingDate),now=timestamp();
+  const nextBillingDate=addSubscriptionBillingPeriod(billingDate,subscription.billing_frequency,anchor);
+  const payment={id:newId(),user_id:input.user_id,subscription_id:subscriptionId,amount:input.amount,billing_date:billingDate,paid_date:input.paid_date,notes:input.notes,createdAt:now,updatedAt:now};
+  const transaction={id:"subscription-payment-"+payment.id,account_id:subscription.account_id,transaction_type:"expense" as const,amount:payment.amount,category:subscription.category,description:"Subscription payment: "+subscription.name,transaction_date:input.paid_date,transfer_group_id:null,transfer_direction:null,createdAt:now,updatedAt:now};
+  await db.subscriptionPayments.add(payment);await db.transactions.add(transaction);
+  await db.subscriptions.put({...subscription,billing_anchor_day:anchor,next_billing_date:nextBillingDate,updatedAt:now});return payment;
  });
  await recordLocalActivity("subscription.payment_recorded","subscription",subscriptionId,{amount:payment.amount,payment_id:payment.id});return payment;
 }
 export async function removeLocalSubscriptionPayment(subscriptionId:string,paymentId:string){
- const db=getLocalDatabase(),subscription=await db.subscriptions.get(subscriptionId),payment=await db.subscriptionPayments.get(paymentId);
- if(!subscription||subscription.deletedAt)throw new Error("Subscription not found.");if(!payment||payment.deletedAt||payment.subscription_id!==subscriptionId)throw new Error("Payment history entry not found.");
- const {addSubscriptionBillingPeriod}=await import("@/domain/subscription");const now=timestamp();let nextDate=subscription.next_billing_date;
- if(nextDate===addSubscriptionBillingPeriod(payment.billing_date,subscription.billing_frequency))nextDate=payment.billing_date;
+ const db=getLocalDatabase();
  await db.transaction("rw",db.subscriptionPayments,db.subscriptions,db.transactions,async()=>{
-  await db.subscriptionPayments.put({...payment,updatedAt:now,deletedAt:now});const linked=await db.transactions.get("subscription-payment-"+payment.id);if(linked&&!linked.deletedAt)await db.transactions.put({...linked,updatedAt:now,deletedAt:now});await db.subscriptions.put({...subscription,next_billing_date:nextDate,updatedAt:now});
+  const subscription=await db.subscriptions.get(subscriptionId),payment=await db.subscriptionPayments.get(paymentId);
+  if(!subscription||subscription.deletedAt)throw new Error("Subscription not found.");
+  if(!payment||payment.deletedAt||payment.subscription_id!==subscriptionId)throw new Error("Payment history entry not found.");
+  const anchor=subscription.billing_anchor_day??subscriptionBillingAnchor(payment.billing_date),now=timestamp();
+  let nextDate=subscription.next_billing_date;
+  const later=(await db.subscriptionPayments.where("subscription_id").equals(subscriptionId).toArray()).some(p=>!p.deletedAt&&p.id!==paymentId&&p.billing_date>=payment.billing_date);
+  if(!later&&nextDate===addSubscriptionBillingPeriod(payment.billing_date,subscription.billing_frequency,anchor))nextDate=payment.billing_date;
+  await db.subscriptionPayments.put({...payment,updatedAt:now,deletedAt:now});
+  const linked=await db.transactions.get("subscription-payment-"+payment.id);if(linked&&!linked.deletedAt)await db.transactions.put({...linked,updatedAt:now,deletedAt:now});
+  await db.subscriptions.put({...subscription,next_billing_date:nextDate,updatedAt:now});
  });
  await recordLocalActivity("subscription.payment_deleted","subscription",subscriptionId,{payment_id:paymentId});
 }
-
-
 
 export type RecurringRuleInput = {
   id?: string; name: string; type: "income" | "expense"; amount: number;
@@ -255,8 +376,9 @@ export async function saveLocalRecurringRule(input: RecurringRuleInput) {
   ]);
   if (!account || account.deletedAt || account.is_archived) throw new Error("Choose an active account.");
   if (!input.category_id.trim()) throw new Error("Choose a category.");
-  const category = await db.categories.get(input.category_id);
-  if (!category || category.deletedAt || category.type !== input.type) throw new Error("Choose a valid category for this recurring item.");
+  assertCurrencyAmount(input.amount,account.currency,"Recurring amount");
+  if(!["daily","weekly","monthly","yearly"].includes(input.frequency))throw new Error("Invalid recurring frequency.");
+  const category = await ensureRecurringCategory(input.category_id,input.type);
   if (existing?.deletedAt) throw new Error("Recurring schedule was deleted.");
   const hasGenerated = existing ? (await db.transactions.toArray()).some(transaction => transaction.recurring_rule_id === existing.id) : false;
   const nextDate = existing && hasGenerated ? existing.next_occurrence_date : input.start_date;
@@ -265,7 +387,7 @@ export async function saveLocalRecurringRule(input: RecurringRuleInput) {
   const now = timestamp();
   const record = {
     id: input.id || newId(), name, type: input.type, amount: input.amount,
-    account_id: input.account_id, category_id: input.category_id,
+    account_id: input.account_id, category_id: category.id,
     frequency: input.frequency, interval_count: input.interval_count,
     start_date: input.start_date, next_occurrence_date: nextDate,
     end_date: input.end_date || null, is_active: existing?.is_active ?? true,
@@ -292,7 +414,7 @@ export async function generateLocalRecurringEntries(throughDate: string) {
   const db = getLocalDatabase();
   compareDateOnly(throughDate, throughDate);
   let generatedCount = 0, skippedCount = 0;
-  await db.transaction("rw", db.recurring_rules, db.transactions, db.accounts, async () => {
+  await db.transaction("rw", db.recurring_rules, db.transactions, db.accounts, db.categories, async () => {
     const rules = (await db.recurring_rules.toArray()).filter(rule => !rule.deletedAt && rule.is_active)
       .sort((a, b) => a.next_occurrence_date.localeCompare(b.next_occurrence_date));
     const now = timestamp();
@@ -311,17 +433,18 @@ export async function generateLocalRecurringEntries(throughDate: string) {
       }
       const account = await db.accounts.get(rule.account_id);
       if (!account || account.deletedAt || account.is_archived) throw new Error("A recurring schedule uses an archived or missing account. Update the schedule before generating entries.");
-      if (!rule.category_id.trim()) throw new Error("A recurring schedule has no category. Edit the schedule before generating entries.");
+      assertCurrencyAmount(rule.amount,account.currency,"Recurring amount");
+      const category=await ensureRecurringCategory(rule.category_id,rule.type);
       for (const occurrenceDate of dates) {
         const id = "recurring-" + rule.id + "-" + occurrenceDate;
         const existing = await db.transactions.get(id);
-        if (existing || hasMatchingManualRecurringTransaction(rule, occurrenceDate, existingTransactions)) {
+        if (existing || hasMatchingManualRecurringTransaction({...rule,category_id:category.name}, occurrenceDate, existingTransactions)) {
           skippedCount++;
           continue;
         }
         await db.transactions.add({
           id, account_id: rule.account_id, transaction_type: rule.type,
-          amount: rule.amount, category: rule.category_id, description: rule.name,
+          amount: rule.amount, category: category.name, description: rule.name,
           transaction_date: occurrenceDate, transfer_group_id: null, transfer_direction: null,
           recurring_rule_id: rule.id, recurring_occurrence_date: occurrenceDate,
           createdAt: now, updatedAt: now,
@@ -333,7 +456,7 @@ export async function generateLocalRecurringEntries(throughDate: string) {
       while (compareDateOnly(advanceDateForRule(rule.start_date, nextIndex, rule.frequency as RecurringFrequency), lastDate) <= 0) nextIndex += rule.interval_count;
       const nextDate = advanceDateForRule(rule.start_date, nextIndex, rule.frequency as RecurringFrequency);
       const complete = Boolean(rule.end_date && compareDateOnly(nextDate, rule.end_date) > 0);
-      await db.recurring_rules.put({ ...rule, next_occurrence_date: nextDate, is_active: !complete, updatedAt: now });
+      await db.recurring_rules.put({ ...rule, category_id:category.id, next_occurrence_date: nextDate, is_active: !complete, updatedAt: now });
     }
   });
   if (generatedCount || skippedCount) await recordLocalActivity("recurring.entries_generated", "recurring", "batch", { generated: generatedCount, skipped: skippedCount, through_date: throughDate });
@@ -372,14 +495,22 @@ export async function saveLocalBudget(input: BudgetInput) {
   const db=getLocalDatabase(), account=await db.accounts.get(input.account_id);
   if(!account || account.deletedAt || account.is_archived) throw new Error("Choose an active account.");
   if(!input.name.trim() || !input.category.trim() || !Number.isFinite(input.amount) || input.amount<=0) throw new Error("Enter a valid budget name, category, and amount.");
-  if(input.start_date.length!==10 || (input.end_date && input.end_date<input.start_date) || (input.period==="custom" && !input.end_date)) throw new Error("Enter a valid budget date range.");
+  assertCurrencyAmount(input.amount,account.currency,"Budget amount");
+  assertValidTransactionDate(input.start_date,"budget start date");if(input.end_date)assertValidTransactionDate(input.end_date,"budget end date");
+  if(!["weekly","monthly","yearly","custom"].includes(input.period)||(input.end_date&&input.end_date<input.start_date)||(input.period==="custom"&&!input.end_date))throw new Error("Enter a valid budget date range.");
   const { id, ...rest } = input;
   const row = await new LocalRepository(getLocalDatabase().budgets).put({ id: id || newId(), ...rest });
   await recordLocalActivity("budget.created", "budget", row.id, { name: row.name });
   return row;
 }
 export async function updateLocalBudget(id: string, patch: Partial<Omit<import("./local-database").BudgetRecord, "id" | "createdAt" | "updatedAt">>) {
-  const row = await new LocalRepository(getLocalDatabase().budgets).update(id, patch);
+  const db=getLocalDatabase(),existing=await db.budgets.get(id);if(!existing||existing.deletedAt)throw new Error("Budget not found.");
+  const next={...existing,...patch},account=await db.accounts.get(next.account_id);
+  if(!account||account.deletedAt||(account.is_archived&&next.account_id!==existing.account_id))throw new Error("Choose an active account.");
+  if(!next.name.trim()||!next.category.trim())throw new Error("Enter a valid budget name and category.");assertCurrencyAmount(next.amount,account.currency,"Budget amount");
+  assertValidTransactionDate(next.start_date,"budget start date");if(next.end_date)assertValidTransactionDate(next.end_date,"budget end date");
+  if(!["weekly","monthly","yearly","custom"].includes(next.period)||(next.end_date&&next.end_date<next.start_date)||(next.period==="custom"&&!next.end_date))throw new Error("Enter a valid budget date range.");
+  const row = await new LocalRepository(db.budgets).update(id, patch);
   await recordLocalActivity("budget.updated", "budget", row.id, { name: row.name });
   return row;
 }
@@ -397,14 +528,17 @@ export async function listLocalGoalContributions(goalId?: string) {
 export async function saveLocalGoalContribution(input: GoalContributionInput) {
   const db=getLocalDatabase();
   if (!Number.isFinite(input.amount) || input.amount <= 0) throw new Error("Contribution must be greater than zero.");
-  if (input.contributed_at.length !== 10 || Number.isNaN(Date.parse(input.contributed_at+"T00:00:00Z"))) throw new Error("Enter a valid contribution date.");
+  assertValidTransactionDate(input.contributed_at,"contribution date");
+  const contribution=await db.transaction("rw",db.goals,db.accounts,db.goal_contributions,db.transactions,async()=>{
   const goal=await db.goals.get(input.goal_id); if(!goal || goal.deletedAt || goal.status!=="active") throw new Error("Choose an active savings goal.");
   const account=await db.accounts.get(goal.account_id); if(!account || account.deletedAt || account.is_archived) throw new Error("The goal linked account is unavailable.");
+  assertCurrencyAmount(input.amount,account.currency,"Contribution amount");
   const id=newId(), now=timestamp();
   const contribution={id,goal_id:goal.id,amount:input.amount,contributed_at:input.contributed_at,note:input.note?.trim()||null,createdAt:now,updatedAt:now};
   const transaction={id:"goal-contribution-"+id,account_id:goal.account_id,transaction_type:"expense" as const,amount:input.amount,category:"Savings",description:"Savings goal: "+goal.name,transaction_date:input.contributed_at,transfer_group_id:null,transfer_direction:null,createdAt:now,updatedAt:now};
-  await db.transaction("rw",db.goal_contributions,db.transactions,async()=>{await db.goal_contributions.add(contribution);await db.transactions.add(transaction);});
-  await recordLocalActivity("goal.contribution_recorded","goal",goal.id,{amount:input.amount,contribution_id:id}); return contribution;
+  await db.goal_contributions.add(contribution);await db.transactions.add(transaction);return contribution;
+  });
+  await recordLocalActivity("goal.contribution_recorded","goal",input.goal_id,{amount:input.amount,contribution_id:contribution.id}); return contribution;
 }
 export async function removeLocalGoalContribution(goalId:string,contributionId:string) {
   const db=getLocalDatabase(),row=await db.goal_contributions.get(contributionId);
@@ -424,13 +558,20 @@ export async function saveLocalGoal(input: GoalInput) {
   const db=getLocalDatabase(), account=await db.accounts.get(input.account_id);
   if(!account || account.deletedAt || account.is_archived) throw new Error("Choose an active account.");
   if(!input.name.trim() || !Number.isFinite(input.target_amount) || input.target_amount<=0 || !Number.isFinite(input.current_amount) || input.current_amount<0 || input.current_amount>input.target_amount) throw new Error("Enter valid savings goal amounts.");
+  assertCurrencyAmount(input.target_amount,account.currency,"Goal target");assertCurrencyAmount(input.current_amount,account.currency,"Starting savings",true);if(input.target_date)assertValidTransactionDate(input.target_date,"target date");
+  if(!["active","paused","completed"].includes(input.status))throw new Error("Invalid savings goal status.");
   const { id, ...rest } = input;
   const row = await new LocalRepository(getLocalDatabase().goals).put({ id: id || newId(), ...rest });
   await recordLocalActivity("goal.created", "goal", row.id, { name: row.name });
   return row;
 }
 export async function updateLocalGoal(id: string, patch: Partial<Omit<import("./local-database").GoalRecord, "id" | "createdAt" | "updatedAt">>) {
-  const row = await new LocalRepository(getLocalDatabase().goals).update(id, patch);
+  const db=getLocalDatabase(),existing=await db.goals.get(id);if(!existing||existing.deletedAt)throw new Error("Goal not found.");
+  const next={...existing,...patch},account=await db.accounts.get(next.account_id);if(!account||account.deletedAt||(account.is_archived&&next.account_id!==existing.account_id))throw new Error("Choose an active account.");
+  if(!next.name.trim()||next.current_amount>next.target_amount||!["active","paused","completed"].includes(next.status))throw new Error("Enter valid savings goal details.");
+  assertCurrencyAmount(next.target_amount,account.currency,"Goal target");assertCurrencyAmount(next.current_amount,account.currency,"Starting savings",true);if(next.target_date)assertValidTransactionDate(next.target_date,"target date");
+  if(next.account_id!==existing.account_id&&(await db.goal_contributions.where("goal_id").equals(id).toArray()).some(p=>!p.deletedAt))throw new Error("The linked account cannot be changed after contributions have been recorded.");
+  const row = await new LocalRepository(db.goals).update(id, patch);
   await recordLocalActivity(patch.status ? "goal.status_updated" : "goal.updated", "goal", row.id, { name: row.name, status: row.status });
   return row;
 }

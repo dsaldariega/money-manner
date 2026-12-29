@@ -4,7 +4,7 @@
 
 *Manage money your way.*
 
-The web app is built with **Next.js, React, TypeScript, Material UI, and IndexedDB (Dexie)**. Financial records are stored in the browser on the device where you use the app. A MoneyManner account or hosted financial-data backend is not required for normal use.
+The web app is built with **Next.js, React, TypeScript, Tailwind CSS, Lucide, and IndexedDB (Dexie)**. Financial records are stored in the browser on the device where you use the app. A MoneyManner account or hosted financial-data backend is not required for normal use.
 
 ## Features
 
@@ -47,14 +47,13 @@ Important limitations:
 
 The public brand and repository name changed to MoneyManner. Existing database identifiers, backup formats (`budgetnest.sync-snapshot`), browser preference keys, and Google Drive folder and filename conventions remain unchanged for compatibility. A new browser origin has separate IndexedDB storage: export a backup from the old origin and restore it on the new origin only after the migration workflow has been validated. Do not delete or redirect the old origin before users can access their existing data.
 
-The Tailwind CSS migration, analytics, and production domain cutover are separate planned phases. The development branch uses Tailwind CSS v4 and Lucide alongside existing Material UI components while migration is in progress.
+The development branch uses Tailwind CSS v4 and Lucide across all pages; Material UI and Emotion have been removed. Build and browser validation, analytics and production domain cutover remain separate steps.
 
 ## Tech stack
 
 - Next.js 16 and React 19
 - TypeScript
-- Tailwind CSS v4 and Lucide React (incremental migration)
-- Material UI (MUI) and Emotion (temporary legacy UI)
+- Tailwind CSS v4 and Lucide React
 - Dexie / IndexedDB for browser persistence
 - Node.js test runner with `tsx` and `fake-indexeddb` for local/domain/database tests
 
@@ -62,7 +61,7 @@ The Tailwind CSS migration, analytics, and production domain cutover are separat
 
 ### Requirements
 
-- Node.js **20.9 or later**
+- Node.js **22.13 or later in the Node 22 line** (or a newer supported Node version; Tailwind v4 native packages require Node 20.19+, 22.13+, or 23.5+)
 - npm
 
 ### Install and run
@@ -138,3 +137,7 @@ Other important files:
 ## Important note
 
 MoneyManner is a personal finance tracking tool, not a bank or financial institution. It does not provide financial, tax, or investment advice. Verify important records independently and never store banking passwords, card PINs, or other banking credentials in the app.
+
+## Vercel Web Analytics
+
+The production-only Analytics component is integrated using @vercel/analytics 2.0.1. Enable Web Analytics for the existing Vercel project before the approved production deployment. It requires VERCEL_ENV=production, and sends only page-view events on static app routes with query strings and fragments removed. It respects browser opt-out and privacy signals. See Settings > Privacy preferences and the privacy policy. No financial data or custom events are sent. Local and preview runs do not mount the tracker. Verify network requests and the analytics dashboard only after the approved release. See https://vercel.com/docs/analytics/quickstart and https://vercel.com/docs/analytics/privacy-policy.

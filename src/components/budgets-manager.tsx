@@ -14,6 +14,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { Progress } from "@/components/ui/progress";
 
+import {budgetWindow,budgetSpent} from "@/domain/budget";
+import {formatCurrency,sumCurrencyAmounts} from "@/domain/currency";
 import { listLocalAccounts, listLocalTransactions, listLocalBudgets, saveLocalBudget, updateLocalBudget, removeLocalBudget } from "@/database";
 import { SuccessToast } from "@/components/success-toast";
 
@@ -67,6 +69,7 @@ const categories = [
   "Personal care",
   "Family",
   "Other expense",
+  "Savings",
 ];
 const today = () => {
   const d = new Date();
@@ -89,131 +92,7 @@ const parseDate = (value: string) => {
   const [y, m, d] = value.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d));
 };
-const dateString = (value: Date) =>
-  [
-    value.getUTCFullYear(),
-    String(value.getUTCMonth() + 1).padStart(2, "0"),
-    String(value.getUTCDate()).padStart(2, "0"),
-  ].join("-");
-const addDays = (value: Date, days: number) =>
-  new Date(
-    Date.UTC(
-      value.getUTCFullYear(),
-      value.getUTCMonth(),
-      value.getUTCDate() + days,
-    ),
-  );
-const monthDate = (year: number, month: number, day: number) =>
-  new Date(
-    Date.UTC(
-      year,
-      month,
-      Math.min(day, new Date(Date.UTC(year, month + 1, 0)).getUTCDate()),
-    ),
-  );
-const yearDate = (year: number, month: number, day: number) =>
-  monthDate(year, month, day);
-
-function budgetWindow(budget: Budget, todayValue = today()) {
-  const anchor = parseDate(budget.start_date);
-  const current = parseDate(todayValue);
-  if (current < anchor)
-    return {
-      start: budget.start_date,
-      end: budget.end_date ?? budget.start_date,
-      state: "upcoming" as const,
-    };
-  const expired = Boolean(
-    budget.end_date && current > parseDate(budget.end_date),
-  );
-  const reference = expired ? parseDate(budget.end_date!) : current;
-  if (budget.period === "custom")
-    return {
-      start: budget.start_date,
-      end: budget.end_date ?? budget.start_date,
-      state: expired ? ("ended" as const) : ("active" as const),
-    };
-  let start = anchor;
-  let end = anchor;
-  if (budget.period === "weekly") {
-    const elapsed = Math.floor(
-      (reference.getTime() - anchor.getTime()) / 86400000,
-    );
-    start = addDays(anchor, Math.floor(elapsed / 7) * 7);
-    end = addDays(start, 6);
-  } else if (budget.period === "monthly") {
-    const months =
-      (reference.getUTCFullYear() - anchor.getUTCFullYear()) * 12 +
-      reference.getUTCMonth() -
-      anchor.getUTCMonth();
-    const candidate = monthDate(
-      anchor.getUTCFullYear(),
-      anchor.getUTCMonth() + months,
-      anchor.getUTCDate(),
-    );
-    start =
-      candidate > reference
-        ? monthDate(
-            anchor.getUTCFullYear(),
-            anchor.getUTCMonth() + months - 1,
-            anchor.getUTCDate(),
-          )
-        : candidate;
-    end = addDays(
-      monthDate(
-        start.getUTCFullYear(),
-        start.getUTCMonth() + 1,
-        anchor.getUTCDate(),
-      ),
-      -1,
-    );
-  } else {
-    const years = reference.getUTCFullYear() - anchor.getUTCFullYear();
-    const candidate = yearDate(
-      anchor.getUTCFullYear() + years,
-      anchor.getUTCMonth(),
-      anchor.getUTCDate(),
-    );
-    start =
-      candidate > reference
-        ? yearDate(
-            anchor.getUTCFullYear() + years - 1,
-            anchor.getUTCMonth(),
-            anchor.getUTCDate(),
-          )
-        : candidate;
-    end = addDays(
-      yearDate(
-        start.getUTCFullYear() + 1,
-        anchor.getUTCMonth(),
-        anchor.getUTCDate(),
-      ),
-      -1,
-    );
-  }
-  if (budget.end_date && end > parseDate(budget.end_date))
-    end = parseDate(budget.end_date);
-  return {
-    start: dateString(start),
-    end: dateString(end),
-    state: expired ? ("ended" as const) : ("active" as const),
-  };
-}
-function money(amount: number, currency: string) {
-  try {
-    return new Intl.NumberFormat("en-PH", {
-      style: "currency",
-      currency,
-      maximumFractionDigits: 2,
-    }).format(amount);
-  } catch {
-    return (
-      currency +
-      " " +
-      amount.toLocaleString("en-PH", { maximumFractionDigits: 2 })
-    );
-  }
-}
+const money=formatCurrency;
 function dateLabel(value: string) {
   return parseDate(value).toLocaleDateString("en-PH", {
     year: "numeric",
@@ -263,14 +142,14 @@ function BudgetDialog({
     onSave({ ...form, name: form.name.trim(), amount: String(amount) });
   }
 
-  return <Modal titleId="mm-budget-title" busy={saving} onClose={onClose}><form onSubmit={submit} className="flex flex-col gap-3 p-5"><h2 id="mm-budget-title" className="m-0 text-xl font-bold">{initial.name?"Edit budget":"Create a budget"}</h2><p className="m-0 text-sm text-mm-muted">Set a spending limit for a category and track expenses from the selected account.</p>
+  return <Modal titleId="mm-budget-title" busy={saving} onClose={onClose}><form onSubmit={submit} className="flex flex-col gap-4 p-5 sm:p-6"><h2 id="mm-budget-title" className="m-0 text-xl font-bold">{initial.name?"Edit budget":"Create a budget"}</h2><p className="m-0 text-sm text-mm-muted">Set a spending limit for a category and track expenses from the selected account.</p>
     <Input label="Budget name" placeholder="e.g. Monthly groceries" value={form.name} onChange={e=>setForm(v=>({...v,name:e.target.value}))} required maxLength={100}/>
     <Select label="Account" value={form.account_id} onChange={e=>setForm(v=>({...v,account_id:e.target.value}))} required><option value="">Choose account</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name} · {a.currency}</option>)}</Select>
     <Select label="Expense category" value={form.category} onChange={e=>setForm(v=>({...v,category:e.target.value}))}>{!categories.includes(form.category)&&<option value={form.category}>{form.category}</option>}{categories.map(c=><option key={c} value={c}>{c}</option>)}</Select>
     <Input label="Budget amount" type="number" value={form.amount} onChange={e=>setForm(v=>({...v,amount:e.target.value}))} required min="0.01" step="any"/>
     <Select label="Budget period" value={form.period} onChange={e=>setForm(v=>({...v,period:e.target.value as Period,end_date:e.target.value==="custom"?v.end_date:""}))}><option value="weekly">Weekly (repeats every 7 days)</option><option value="monthly">Monthly (repeats monthly)</option><option value="yearly">Yearly (repeats annually)</option><option value="custom">Custom date range</option></Select>
-    <div className="grid gap-3 sm:grid-cols-2"><Input label="Start date" type="date" required value={form.start_date} onChange={e=>setForm(v=>({...v,start_date:e.target.value}))}/><Input label={form.period==="custom"?"End date":"End date (optional)"} type="date" required={form.period==="custom"} value={form.end_date} onChange={e=>setForm(v=>({...v,end_date:e.target.value}))} hint={form.period!=="custom"?"Optional expiry date for this budget":undefined}/></div>
-    {formError&&<Alert tone="error">{formError}</Alert>}<div className="flex justify-end gap-2 border-t border-solid border-mm-border pt-3"><Button variant="secondary" disabled={saving} onClick={onClose}>Cancel</Button><Button type="submit" busy={saving}>Save budget</Button></div>
+    <div className="grid gap-4 @lg:grid-cols-2"><Input label="Start date" type="date" required value={form.start_date} onChange={e=>setForm(v=>({...v,start_date:e.target.value}))}/><Input label={form.period==="custom"?"End date":"End date (optional)"} type="date" required={form.period==="custom"} value={form.end_date} onChange={e=>setForm(v=>({...v,end_date:e.target.value}))} hint={form.period!=="custom"?"Optional expiry date for this budget":undefined}/></div>
+    {formError&&<Alert tone="error">{formError}</Alert>}<div className="mm-dialog-actions flex flex-wrap justify-end gap-2"><Button variant="secondary" disabled={saving} onClick={onClose}>Cancel</Button><Button type="submit" busy={saving}>Save budget</Button></div>
   </form></Modal>;
 }
 export function BudgetsManager() {
@@ -397,23 +276,15 @@ export function BudgetsManager() {
     [accounts],
   );
   const rows = budgets.map((budget) => {
-    const window = budgetWindow(budget);
-    const spent = expenses
-      .filter(
-        (e) =>
-          e.account_id === budget.account_id &&
-          e.category === budget.category &&
-          e.transaction_date >= window.start &&
-          e.transaction_date <= window.end,
-      )
-      .reduce((sum, e) => sum + Number(e.amount), 0);
-    const account = accountById.get(budget.account_id);
+    const window=budgetWindow(budget,today());
+    const account=accountById.get(budget.account_id);
+    const spent=budgetSpent(budget,window,expenses,account?.currency??"PHP");
     return {
       budget,
       window,
       spent,
       account,
-      remaining: Number(budget.amount) - spent,
+      remaining: sumCurrencyAmounts([Number(budget.amount),-spent],account?.currency??"PHP"),
       progress: Math.min(100, (spent / Number(budget.amount)) * 100),
     };
   });
@@ -432,8 +303,8 @@ export function BudgetsManager() {
   activeRows.forEach((r) => {
     const currency = r.account?.currency ?? "PHP";
     const item = totals.get(currency) ?? { budget: 0, spent: 0 };
-    item.budget += Number(r.budget.amount);
-    item.spent += r.spent;
+    item.budget=sumCurrencyAmounts([item.budget,Number(r.budget.amount)],currency);
+    item.spent=sumCurrencyAmounts([item.spent,r.spent],currency);
     totals.set(currency, item);
   });
   const totalLabels =
@@ -444,16 +315,16 @@ export function BudgetsManager() {
     ).join(" · ") || "—";
 
 
-  return <div className="flex min-w-0 flex-col gap-5">
+  return <div className="flex min-w-0 flex-col gap-6 @3xl:gap-8">
     <PageHeader title="Budgets" description="Give every spending category a limit, and keep an eye on your progress." actions={<Button onClick={openCreate} disabled={accounts.every(a=>a.is_archived)}><Plus className="size-4"/>Create budget</Button>}/>
     {error&&<Alert tone="error" onClose={()=>setError("")}>{error}</Alert>}<SuccessToast message={notice} onClose={()=>setNotice("")}/>
     {accounts.every(a=>a.is_archived)&&!loading&&<Alert><div className="flex flex-wrap items-center justify-between gap-2">Add an active account before creating a budget.<Button variant="ghost" onClick={()=>router.push("/accounts")}>Go to accounts</Button></div></Alert>}
-    <div className="grid gap-3 md:grid-cols-2">{[["Active budget limits",activeRows.length],["Spent / budget limits this period",totalLabels]].map(([label,value])=><Card key={label}><p className="m-0 text-xs text-mm-muted">{label}</p><p className="mt-1 mb-0 break-words text-xl font-bold tabular-nums">{value}</p></Card>)}</div>
-    <div><h2 className="m-0 text-lg font-bold">Your budgets</h2><p className="mt-1 mb-0 text-sm text-mm-muted">{filtered.length} {filtered.length===1?"budget":"budgets"}</p></div>
-    <div className="grid items-end gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,160px)_minmax(0,150px)_auto]"><Input label="Search budgets" value={search} placeholder="Search budgets" onChange={e=>setSearch(e.target.value)}/><Select label="Account" value={accountFilter} onChange={e=>setAccountFilter(e.target.value)}><option value="all">All accounts</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</Select><Select label="Period" value={periodFilter} onChange={e=>setPeriodFilter(e.target.value)}><option value="all">All periods</option>{(["weekly","monthly","yearly","custom"] as Period[]).map(p=><option key={p} value={p}>{periodLabel(p)}</option>)}</Select><Button variant="ghost" busy={loading} aria-label="Refresh budgets" onClick={()=>void loadData()}><RefreshCw className="size-4"/></Button></div>
-    {loading?<Card><LoadingState/></Card>:filtered.length===0?<EmptyState title={budgets.length?"No matching budgets":"Start with a spending plan"} description={budgets.length?"Try adjusting your filters.":"Create a budget for a category, choose an account, and MoneyManner will track matching expenses automatically."} icon={<PiggyBank className="size-6"/>} action={!budgets.length&&!accounts.every(a=>a.is_archived)?<Button onClick={openCreate}>Create your first budget</Button>:undefined}/>:<div className="grid gap-3 lg:grid-cols-2">{filtered.map(({budget,window,spent,account,remaining,progress})=><Card key={budget.id} className="flex flex-col gap-3"><div className="flex items-start gap-3"><div className="grid size-11 shrink-0 place-items-center rounded-mm-control bg-mm-hover text-mm-primary"><PiggyBank className="size-5"/></div><div className="min-w-0 flex-1"><h3 className="m-0 break-words text-base font-bold">{budget.name}</h3><p className="mt-1 mb-0 text-sm text-mm-muted">{budget.category} · {account?.name??"Unknown account"}</p></div><ActionMenu label={"Actions for "+budget.name}>{close=><><ActionMenuItem onClick={()=>{close();openEdit(budget);}}><Pencil className="size-4"/>Edit budget</ActionMenuItem><ActionMenuItem danger onClick={()=>{close();setDeleteTarget(budget);}}><Trash2 className="size-4"/>Delete budget</ActionMenuItem></>}</ActionMenu></div>
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-mm-muted"><span>{window.state==="upcoming"?"Starts":window.state==="ended"?"Ended":"Spent this period"}</span><span className="rounded-full border border-solid border-mm-border px-2 py-1">{periodLabel(budget.period)}</span></div><p className="m-0 break-words text-xl font-bold tabular-nums">{money(spent,account?.currency??"PHP")} <span className="text-sm font-normal text-mm-muted">of {money(Number(budget.amount),account?.currency??"PHP")}</span></p><Progress label={budget.name+" spending progress"} value={window.state==="upcoming"?0:progress} tone={spent>Number(budget.amount)?"error":progress>=80?"warning":"primary"}/><div className="flex flex-wrap justify-between gap-2 text-sm"><span className="text-xs text-mm-muted">{window.state==="upcoming"?"Begins "+dateLabel(window.start):window.state==="ended"?"Ended "+dateLabel(window.end):dateLabel(window.start)+" – "+dateLabel(window.end)}</span><strong className={remaining<0?"text-mm-danger-text":"text-mm-text"}>{window.state==="active"?remaining>=0?money(remaining,account?.currency??"PHP")+" left":money(Math.abs(remaining),account?.currency??"PHP")+" over":window.state==="upcoming"?"Not started":"Completed period"}</strong></div></Card>)}</div>}
+    <div className="grid gap-4 @lg:grid-cols-2">{[["Active budget limits",activeRows.length],["Spent / budget limits this period",totalLabels]].map(([label,value])=><Card key={label}><p className="m-0 text-xs text-mm-muted">{label}</p><p className="mt-1 mb-0 break-words text-mm-figure font-bold tracking-tight tabular-nums">{value}</p></Card>)}</div>
+    <div><h2 className="m-0 text-xl font-semibold tracking-tight">Your budgets</h2><p className="mt-1 mb-0 text-sm text-mm-muted">{filtered.length} {filtered.length===1?"budget":"budgets"}</p></div>
+    <div className="mm-filter-bar grid items-end gap-3 @lg:grid-cols-2 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,160px)_minmax(0,150px)_auto]"><Input label="Search budgets" value={search} placeholder="Search budgets" onChange={e=>setSearch(e.target.value)}/><Select label="Account" value={accountFilter} onChange={e=>setAccountFilter(e.target.value)}><option value="all">All accounts</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</Select><Select label="Period" value={periodFilter} onChange={e=>setPeriodFilter(e.target.value)}><option value="all">All periods</option>{(["weekly","monthly","yearly","custom"] as Period[]).map(p=><option key={p} value={p}>{periodLabel(p)}</option>)}</Select><Button variant="ghost" busy={loading} iconOnly aria-label="Refresh budgets" onClick={()=>void loadData()}><RefreshCw className="size-4"/></Button></div>
+    {loading?<Card><LoadingState/></Card>:filtered.length===0?<EmptyState title={budgets.length?"No matching budgets":"Start with a spending plan"} description={budgets.length?"Try adjusting your filters.":"Create a budget for a category, choose an account, and MoneyManner will track matching expenses automatically."} icon={<PiggyBank className="size-6"/>} action={!budgets.length&&!accounts.every(a=>a.is_archived)?<Button onClick={openCreate}>Create your first budget</Button>:undefined}/>:<div className="grid gap-4 @3xl:grid-cols-2">{filtered.map(({budget,window,spent,account,remaining,progress})=><Card key={budget.id} className="flex flex-col gap-3"><div className="flex items-start gap-3"><div className="grid size-11 shrink-0 place-items-center rounded-mm-control bg-mm-hover text-mm-primary"><PiggyBank className="size-5"/></div><div className="min-w-0 flex-1"><h3 className="m-0 break-words text-lg font-semibold tracking-tight">{budget.name}</h3><p className="mt-1 mb-0 text-sm text-mm-muted">{budget.category} · {account?.name??"Unknown account"}</p></div><ActionMenu label={"Actions for "+budget.name}>{close=><><ActionMenuItem onClick={()=>{close();openEdit(budget);}}><Pencil className="size-4"/>Edit budget</ActionMenuItem><ActionMenuItem danger onClick={()=>{close();setDeleteTarget(budget);}}><Trash2 className="size-4"/>Delete budget</ActionMenuItem></>}</ActionMenu></div>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-mm-muted"><span>{window.state==="upcoming"?"Starts":window.state==="ended"?"Ended":"Spent this period"}</span><span className="rounded-full border border-solid border-mm-border px-2 py-1">{periodLabel(budget.period)}</span></div><p className="m-0 break-words text-mm-figure font-bold tracking-tight tabular-nums">{money(spent,account?.currency??"PHP")} <span className="text-sm font-normal text-mm-muted">of {money(Number(budget.amount),account?.currency??"PHP")}</span></p><Progress label={budget.name+" spending progress"} value={window.state==="upcoming"?0:progress} tone={spent>Number(budget.amount)?"error":progress>=80?"warning":"primary"}/><div className="flex flex-wrap justify-between gap-2 text-sm"><span className="text-xs text-mm-muted">{window.state==="upcoming"?"Begins "+dateLabel(window.start):window.state==="ended"?"Ended "+dateLabel(window.end):dateLabel(window.start)+" – "+dateLabel(window.end)}</span><strong className={remaining<0?"text-mm-danger-text":"text-mm-text"}>{window.state==="active"?remaining>=0?money(remaining,account?.currency??"PHP")+" left":money(Math.abs(remaining),account?.currency??"PHP")+" over":window.state==="upcoming"?"Not started":"Completed period"}</strong></div></Card>)}</div>}
     {dialogOpen&&<BudgetDialog accounts={accounts.filter(a=>!a.is_archived||a.id===editing?.account_id)} initial={form} saving={saving} onClose={()=>setDialogOpen(false)} onSave={saveBudget}/>}
-    {deleteTarget&&<Modal titleId="mm-delete-budget-title" busy={saving} onClose={()=>setDeleteTarget(null)}><div className="flex flex-col gap-3 p-5"><h2 id="mm-delete-budget-title" className="m-0 text-xl font-bold">Delete this budget?</h2><p className="m-0 text-sm text-mm-muted">This removes the budget limit. Your transactions will not be affected.</p><div className="flex justify-end gap-2"><Button variant="secondary" disabled={saving} onClick={()=>setDeleteTarget(null)}>Cancel</Button><Button variant="danger" busy={saving} onClick={()=>void deleteBudget()}>Delete</Button></div></div></Modal>}
+    {deleteTarget&&<Modal titleId="mm-delete-budget-title" busy={saving} onClose={()=>setDeleteTarget(null)}><div className="flex flex-col gap-4 p-5 sm:p-6"><h2 id="mm-delete-budget-title" className="m-0 text-xl font-bold">Delete this budget?</h2><p className="m-0 text-sm text-mm-muted">This removes the budget limit. Your transactions will not be affected.</p><div className="flex justify-end gap-2"><Button variant="secondary" disabled={saving} onClick={()=>setDeleteTarget(null)}>Cancel</Button><Button variant="danger" busy={saving} onClick={()=>void deleteBudget()}>Delete</Button></div></div></Modal>}
   </div>;
 }

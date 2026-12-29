@@ -1,15 +1,13 @@
-import React from 'react';
-import SvgIcon, { SvgIconProps } from '@mui/material/SvgIcon';
+import type { SVGProps } from 'react';
 
 export type BudgetNestWebVariant = 'duotone' | 'outlined' | 'filled';
 
-export interface BudgetNestMuiIconProps extends Omit<SvgIconProps, 'variant'> {
+export interface BudgetNestMuiIconProps extends Omit<SVGProps<SVGSVGElement>, 'variant'> {
   variant?: BudgetNestWebVariant;
 }
 
 /**
- * Native Material UI (MUI) SvgIcon wrapper for BudgetNest.
- * Supports all standard MUI props: `fontSize`, `color`, `sx`, etc.
+ * Historical BudgetNest mark retained as a framework-independent SVG.
  */
 export function BudgetNestMuiIcon({
   variant = 'duotone',
@@ -17,7 +15,7 @@ export function BudgetNestMuiIcon({
 }: BudgetNestMuiIconProps) {
   if (variant === 'filled') {
     return (
-      <SvgIcon viewBox="0 0 24 24" {...props}>
+      <svg viewBox="0 0 24 24" {...props}>
         <path d="M18 4C14.69 4 12 6.69 12 10V12H14C17.31 12 20 9.31 20 6V4H18Z" />
         <path d="M7 6H5V7C5 9.76 7.24 12 10 12H12V11C12 8.24 9.76 6 7 6Z" />
         <path d="M11 10H13V16H11V10Z" />
@@ -29,12 +27,12 @@ export function BudgetNestMuiIcon({
           strokeWidth="2"
           strokeLinecap="round"
         />
-      </SvgIcon>
+      </svg>
     );
   }
 
   return (
-    <SvgIcon viewBox="0 0 24 24" {...props}>
+    <svg viewBox="0 0 24 24" {...props}>
       <path
         d="M12 10C12 6.68629 14.6863 4 18 4H20V6C20 9.31371 17.3137 12 14 12H12V10Z"
         fill={variant === 'duotone' ? '#789B82' : 'none'}
@@ -77,6 +75,6 @@ export function BudgetNestMuiIcon({
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-    </SvgIcon>
+    </svg>
   );
 }

@@ -4,12 +4,8 @@ import {
   type CanonicalRecord, type CanonicalSnapshot,
 } from "./contract";
 
-const ZERO_DECIMAL = new Set(["BIF","CLP","DJF","GNF","ISK","JPY","KMF","KRW","PYG","RWF","UGX","VND","VUV","XAF","XOF","XPF"]);
-const THREE_DECIMAL = new Set(["BHD","IQD","JOD","KWD","LYD","OMR","TND"]);
-export function currencyExponent(currency: string): number {
-  const code=currency.toUpperCase(); if(!/^[A-Z]{3}$/.test(code))throw new Error("Unsupported currency code.");
-  return ZERO_DECIMAL.has(code)?0:THREE_DECIMAL.has(code)?3:2;
-}
+import {currencyExponent} from "@/domain/currency";
+export {currencyExponent} from "@/domain/currency";
 function base(row:{id:string;createdAt:string;updatedAt:string;deletedAt?:string}):Pick<CanonicalRecord,"id"|"createdAt"|"updatedAt"|"deletedAt">{return{id:row.id,createdAt:row.createdAt,updatedAt:row.updatedAt,...(row.deletedAt?{deletedAt:row.deletedAt}:{})};}
 function money(amount:number,currency:string,entity:string):number{
  const exponent=currencyExponent(currency);const result=toMinorUnits(amount,exponent);
@@ -23,6 +19,8 @@ export function isPlatformLinkedTransaction(id:string):boolean{return LINKED_TRA
 export function assertTwoDecimalCurrency(currency:string):void{if(currencyExponent(currency)!==2)throw new Error("This platform stores transaction amounts at two decimal places; this currency requires a different precision and cannot be exported losslessly yet.");}
 export function resolveWebTransactionCategory(row:TransactionRecord,categories:CategoryRecord[]):string|null{
  if(row.transaction_type==="transfer"||row.category===null||!row.category.trim())return null;
+ const direct=(row.recurring_rule_id||row.id.startsWith("recurring-"))?categories.find(c=>c.id===row.category&&c.type===row.transaction_type):undefined;
+ if(direct)return direct.id;
  const matches=categories.filter(c=>c.type===row.transaction_type&&c.name.trim().toLocaleLowerCase()===row.category!.trim().toLocaleLowerCase());
  if(matches.length>1)throw new Error(`Transaction category "${row.category}" is ambiguous; it must be resolved before sync.`);
  // Preserve the transaction even when its legacy category was deleted or never seeded.
@@ -31,7 +29,7 @@ export function resolveWebTransactionCategory(row:TransactionRecord,categories:C
 }
 export function webTransactionToCanonical(row:TransactionRecord,accounts:AccountRecord[],categories:CategoryRecord[]):CanonicalRecord{
  const account=accounts.find(x=>x.id===row.account_id);if(!account)throw new Error(`Transaction ${row.id} references a missing account.`);
- assertTwoDecimalCurrency(account.currency);if(!Number.isFinite(row.amount)||row.amount<0)throw new Error(`Transaction ${row.id} has an invalid amount.`);
+ if(!Number.isFinite(row.amount)||row.amount<0)throw new Error(`Transaction ${row.id} has an invalid amount.`);
  const amountMinor=money(row.amount,account.currency,`Transaction ${row.id}`);
  if(row.transaction_type==="transfer"&&(!row.transfer_group_id||!row.transfer_direction))throw new Error(`Transfer ${row.id} is missing its pair metadata.`);
  if(row.transaction_type!=="transfer"&&(row.transfer_group_id||row.transfer_direction))throw new Error(`Non-transfer transaction ${row.id} contains transfer metadata.`);
@@ -87,7 +85,7 @@ export async function createWebCanonicalSnapshot(deviceId:string,collections:("a
  const goals=collections.includes("savings_goals")?await db.goals.toArray():[];
  if(collections.includes("accounts"))snapshot.collections.accounts=accounts.map(webAccountToCanonical);
  if(collections.includes("categories"))snapshot.collections.categories=categories.map(webCategoryToCanonical);
- if(collections.includes("transactions")){const rows=(await db.transactions.toArray()).filter(x=>preserveWebTransactions||!isPlatformLinkedTransaction(x.id));const mapped=rows.map(x=>({...webTransactionToCanonical(x,accounts,categories),...(preserveWebTransactions?{webCategory:x.category}:{})}));assertCanonicalTransferPairs(mapped);snapshot.collections.transactions=mapped;}
+ if(collections.includes("transactions")){const rows=(await db.transactions.toArray()).filter(x=>preserveWebTransactions||!isPlatformLinkedTransaction(x.id));const mapped=rows.map(x=>({...webTransactionToCanonical(x,accounts,categories),...(preserveWebTransactions?{webCategory:x.category,webRecurringRuleId:x.recurring_rule_id??null,webRecurringOccurrenceDate:x.recurring_occurrence_date??null}:{})}));assertCanonicalTransferPairs(mapped);snapshot.collections.transactions=mapped;}
  if(collections.includes("budgets")){
   const budgets=await db.budgets.toArray();
   // Preserve legacy budget categories that were removed or renamed by adding
