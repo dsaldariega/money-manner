@@ -105,6 +105,8 @@ export interface LoanRecord extends LocalRecord {
   due_date: string | null;
   notes: string | null;
   status: LoanStatus;
+  /** Absent on legacy tracker-only loans; do not auto-post historical movements. */
+  ledger_enabled?: boolean;
 }
 export interface LoanPaymentRecord extends LocalRecord {
   user_id: string;

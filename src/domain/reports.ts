@@ -1,3 +1,4 @@
+import {isLoanFinancingEntry} from "./ledger-kind";
 import {sumCurrencyAmounts} from "./currency";
 export type ReportPeriod = "month" | "quarter" | "year";
 
@@ -84,7 +85,7 @@ export function buildFinancialReport(
     return (
       !transaction.deletedAt &&
       Boolean(currency) &&
-      transaction.transaction_type !== "transfer" &&
+      transaction.transaction_type !== "transfer" && !isLoanFinancingEntry(transaction.id) &&
       Number.isFinite(Number(transaction.amount)) &&
       Number(transaction.amount) >= 0
     );

@@ -15,6 +15,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
 import { DataTable } from "@/components/ui/data-table";
 import { cx } from "@/components/ui/classes";
+import {isManagedLedgerEntry,isLoanFinancingEntry} from "@/domain/ledger-kind";
 import { accountBalance } from "@/domain/ledger";
 import { formatCurrency } from "@/domain/currency";
 import { listLocalAccounts, listLocalTransactions, saveLocalTransaction, saveLocalTransfer, updateLocalTransaction, removeLocalTransaction } from "@/database";
@@ -43,6 +44,7 @@ type Transaction = {
   transfer_group_id: string | null;
   transfer_direction: TransferDirection | null;
   created_at: string;
+  recurring_rule_id?:string|null;
 };
 type FormValue = {
   transaction_type: TransactionType;
@@ -173,6 +175,9 @@ function TransactionDialog({
   </form></Modal>;
 }
 function transactionLabel(t:Transaction) {
+  if(t.id.startsWith("loan-disbursement-"))return "Loan proceeds";
+  if(t.id.startsWith("loan-principal-"))return "Loan principal";
+  if(t.id.startsWith("loan-interest-"))return "Loan interest";
   return t.transaction_type==="transfer"?t.transfer_direction==="in"?"Transfer in":"Transfer out":t.transaction_type==="income"?"Income":"Expense";
 }
 function TransactionAmount({item,currency}:{item:Transaction;currency:string}) {
@@ -219,7 +224,7 @@ export function TransactionsManager() {
       setError("");
       setAccounts(localAccounts.map((a) => ({ ...a, created_at: a.createdAt })) as Account[]);
       setLedger(localTransactions.map(t=>({...t,created_at:t.createdAt,user_id:"local"})) as Transaction[]);
-      setTransactions(localTransactions.filter((t) => !t.id.startsWith("loan-") && !t.id.startsWith("loan-payment-") && !t.id.startsWith("subscription-payment-") && !t.id.startsWith("goal-contribution-") && !t.id.startsWith("recurring-")).map((t) => ({ ...t, created_at: t.createdAt, user_id: "local" })) as Transaction[]);
+      setTransactions(localTransactions.map((t) => ({ ...t, created_at: t.createdAt, user_id: "local" })) as Transaction[]);
     } catch (loadError) {
       if (!signal.aborted) setError(
         loadError instanceof Error
@@ -349,10 +354,10 @@ export function TransactionsManager() {
 
   function exportTransactions() {
     const visibleIds = new Set(filtered.map(item => item.id));
-    const selected = transactions.filter(item => visibleIds.has(item.id));
+    const selected = transactions.filter(item => visibleIds.has(item.id)&&!isManagedLedgerEntry(item));
     const transferGroups = new Set(selected.filter(item => item.transfer_group_id).map(item => item.transfer_group_id));
     const exportRows = transactions.filter(item =>
-      visibleIds.has(item.id) || Boolean(item.transfer_group_id && transferGroups.has(item.transfer_group_id))
+      !isManagedLedgerEntry(item)&&(visibleIds.has(item.id) || Boolean(item.transfer_group_id && transferGroups.has(item.transfer_group_id)))
     );
     const csvRows: TransactionCsvRow[] = exportRows.map(item => ({
       id: item.id,
@@ -470,7 +475,7 @@ export function TransactionsManager() {
     .reverse();
   const monthStart = todayLocal().slice(0, 7);
   const currentMonth = ledger.filter(
-    (t) => t.transaction_date.slice(0, 7) === monthStart,
+    (t) => t.transaction_date.slice(0, 7) === monthStart && t.transaction_date<=todayLocal()&&!isLoanFinancingEntry(t.id),
   );
   const totalByCurrency = (
     items: Transaction[],
@@ -559,14 +564,14 @@ export function TransactionsManager() {
             setNotice(`Generated ${sampleRows.length.toLocaleString()} sample transactions for your ${account.name} account. Review the CSV before importing.`);
 
   }
-  const actionsFor=(t:Transaction)=><><Button variant="ghost" iconOnly aria-label="Edit transaction" title="Edit transaction" disabled={t.transaction_type==="transfer"} onClick={()=>openEdit(t)}><Pencil className="size-4"/></Button><Button variant="danger" iconOnly aria-label={t.transfer_group_id?"Delete transfer":"Delete transaction"} title={t.transfer_group_id?"Delete transfer":"Delete transaction"} onClick={()=>setDeleteTarget(t)}><Trash2 className="size-4"/></Button></>;
+  const actionsFor=(t:Transaction)=>isManagedLedgerEntry(t)?<span className="text-xs text-mm-muted">Managed by {t.id.startsWith("loan-")?"Loans":t.id.startsWith("subscription-")?"Subscriptions":t.id.startsWith("goal-")?"Savings Goals":"Recurring"}</span>:<><Button variant="ghost" iconOnly aria-label="Edit transaction" title="Edit transaction" disabled={t.transaction_type==="transfer"} onClick={()=>openEdit(t)}><Pencil className="size-4"/></Button><Button variant="danger" iconOnly aria-label={t.transfer_group_id?"Delete transfer":"Delete transaction"} title={t.transfer_group_id?"Delete transfer":"Delete transaction"} onClick={()=>setDeleteTarget(t)}><Trash2 className="size-4"/></Button></>;
   return <div className="flex min-w-0 flex-col gap-6 @3xl:gap-8">
     <PageHeader title="Transactions" description="Track every peso coming in, going out, or moving between accounts." actions={<Button onClick={openCreate} disabled={!activeAccounts.length}><Plus className="size-4"/>Add transaction</Button>}/>
     {error&&<Alert tone="error" onClose={()=>setError("")}>{error}</Alert>}<SuccessToast message={notice} onClose={()=>setNotice("")}/>
     {!activeAccounts.length&&!loading&&<Alert><div className="flex flex-wrap items-center justify-between gap-2">Add an active account before recording transactions.<Button variant="ghost" onClick={()=>router.push("/accounts")}>Go to accounts</Button></div></Alert>}
     <div className="grid gap-4 @lg:grid-cols-2 @3xl:grid-cols-3">{[["Income this month",totalByCurrency(currentMonth,"income"),<ArrowDown key="in" className="size-5 text-mm-income"/>],["Expenses this month",totalByCurrency(currentMonth,"expense"),<ArrowUp key="out" className="size-5 text-mm-danger-text"/>],["Transactions this month",currentMonth.filter(t=>t.transfer_direction!=="in").length,<ArrowLeftRight key="transfer" className="size-5 text-mm-primary"/>]].map(([label,value,icon],i)=><Card key={i} className="flex items-center gap-3"><div className="grid size-10 shrink-0 place-items-center rounded-mm-control bg-mm-hover">{icon}</div><div className="min-w-0"><p className="m-0 text-xs text-mm-muted">{label}</p><p className="mt-1 mb-0 break-words text-xl font-bold tracking-tight tabular-nums">{value}</p></div></Card>)}</div>
     {activeAccounts.length>0&&<section><h2 className="mt-0 mb-3 text-xl font-semibold tracking-tight">Account balances</h2><div className="grid gap-4 @lg:grid-cols-2 @5xl:grid-cols-3">{activeAccounts.map(a=><Card key={a.id}><p className="m-0 text-sm text-mm-muted">{a.name}</p><p className="mt-1 mb-0 break-words text-xl font-bold tracking-tight tabular-nums">{money(balanceFor(a),a.currency)}</p><p className="mt-1 mb-0 text-xs text-mm-muted">Starting balance + all ledger entries</p></Card>)}</div></section>}
-    <div><h2 className="m-0 text-xl font-semibold tracking-tight">Transaction history</h2><p className="mt-1 mb-0 text-sm text-mm-muted">{filtered.length} manual records · Generated entries are managed in their source modules.</p></div>
+    <div><h2 className="m-0 text-xl font-semibold tracking-tight">Transaction history</h2><p className="mt-1 mb-0 text-sm text-mm-muted">{filtered.length} ledger records · Linked entries are read-only. CSV exports manual entries only.</p></div>
     <div className="mm-filter-bar grid items-end gap-3 @lg:grid-cols-2 @4xl:grid-cols-[minmax(0,1fr)_minmax(0,140px)_minmax(0,160px)_minmax(0,150px)_auto]">
       <Input label="Search transactions" placeholder="Search transactions" value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}}/>
       <Select label="Type" value={typeFilter} onChange={e=>{setTypeFilter(e.target.value);setPage(0);}}><option value="all">All types</option><option value="income">Income</option><option value="expense">Expense</option><option value="transfer">Transfer</option></Select>

@@ -13,6 +13,7 @@ import { Progress } from "@/components/ui/progress";
 import { cx } from "@/components/ui/classes";
 import { getLocalDatabase, listLocalAccounts, listLocalTransactions, listLocalBudgets, listLocalGoals, listLocalGoalContributions, listLocalSubscriptions } from "@/database";
 import {budgetWindow,budgetSpent} from "@/domain/budget";
+import {isLoanFinancingEntry} from "@/domain/ledger-kind";
 import { accountBalance } from "@/domain/ledger";
 import {sumCurrencyAmounts,formatCurrency} from "@/domain/currency";
 import { calculateGoalSavedAmount } from "@/domain/goal";
@@ -209,7 +210,7 @@ export function DashboardManager() {
         (t) =>
           t.transaction_date >= range.start &&
           t.transaction_date <= range.end &&
-          t.transaction_type !== "transfer" &&
+          t.transaction_type !== "transfer" && !isLoanFinancingEntry(t.id) &&
           (selectedCurrency === "all" ||
             accountMap.get(t.account_id)?.currency === selectedCurrency),
       )
@@ -284,7 +285,7 @@ export function DashboardManager() {
       const rows = transactions.filter(
         (t) =>
           t.transaction_date.startsWith(key) &&
-          t.transaction_type !== "transfer" &&
+          t.transaction_type !== "transfer" && !isLoanFinancingEntry(t.id) &&
           (selectedCurrency === "all" ||
             accountMap.get(t.account_id)?.currency === selectedCurrency),
       );
