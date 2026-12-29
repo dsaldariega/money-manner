@@ -117,7 +117,7 @@ src/
   components/          Shared layout, UI, feedback and providers
   features/            Feature-specific views and workflows
   hooks/               Shared React hooks
-  database/            IndexedDB schema and repositories
+  database/            IndexedDB schema, modular repositories and display queries
   domain/              Framework-independent financial rules
   backup/              Portable backups, restore, Drive, CSV and contracts
   lib/                 Shared application utilities

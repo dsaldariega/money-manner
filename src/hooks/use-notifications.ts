@@ -2,7 +2,8 @@
 import {useEffect,useState} from "react";
 import {buildNotifications,type AppNotification} from "@/lib/notifications";
 import {calculateGoalSavedAmount} from "@/domain/goal";
-import {listLocalAccounts,listLocalBudgets,listLocalGoals,listLocalSubscriptions,listLocalGoalContributions,listLocalBudgetExpenses} from "@/database";
+import { listLocalBudgetExpenses } from "@/database";
+import { listLocalAccounts, listLocalBudgets, listLocalGoals, listLocalSubscriptions, listLocalGoalContributions } from "@/database/view-queries";
 export function useNotifications(){
   const [notifications,setNotifications]=useState<AppNotification[]>([]);
   const [dismissedIds,setDismissedIds]=useState<string[]>([]);

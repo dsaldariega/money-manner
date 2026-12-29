@@ -19,7 +19,8 @@ import { DataTable } from "@/components/ui/data-table";
 import { Pagination } from "@/components/ui/pagination";
 import { cx } from "@/components/ui/classes";
 
-import { listLocalAccounts, listLocalGoals, saveLocalGoal, updateLocalGoal, removeLocalGoal, listLocalGoalContributions, saveLocalGoalContribution, removeLocalGoalContribution } from "@/database";
+import { saveLocalGoal, updateLocalGoal, removeLocalGoal, saveLocalGoalContribution, removeLocalGoalContribution } from "@/database";
+import { listLocalAccounts, listLocalGoals, listLocalGoalContributions } from "@/database/view-queries";
 import { calculateGoalSavedAmount } from "@/domain/goal";
 import {sumCurrencyAmounts} from "@/domain/currency";
 import { SuccessToast } from "@/components/feedback/success-toast";

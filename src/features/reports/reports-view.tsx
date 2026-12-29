@@ -11,7 +11,8 @@ import { cx } from "@/components/ui/classes";
 
 import {formatCurrency,sumCurrencyAmounts} from "@/domain/currency";
 import {financePeriodOptions} from "@/domain/period";
-import { listLocalAccounts, listLocalTransactions } from "@/database";
+import {invalidateWorkspaceQueries} from "@/database/read-cache";
+import { listLocalAccounts, listLocalTransactions } from "@/database/view-queries";
 import {
   buildFinancialReport,
   type FinancialReport,
@@ -89,7 +90,7 @@ export function ReportsView() {
 
 
   return <div className="flex min-w-0 flex-col gap-6 @3xl:gap-8">
-    <PageHeader title="Reports" description="Review your income, spending, and cash flow from your locally stored transactions." actions={<div className="flex flex-wrap gap-1" aria-label="Reporting period">{periodOptions.map(option=><Button key={option.value} variant={period===option.value?"primary":"secondary"} aria-pressed={period===option.value} onClick={()=>setPeriod(option.value)}>{option.label}</Button>)}<Button variant="ghost" busy={loading} iconOnly aria-label="Refresh reports" onClick={()=>void load()}><RefreshCw className="size-4"/></Button></div>}/>
+    <PageHeader title="Reports" description="Review your income, spending, and cash flow from your locally stored transactions." actions={<div className="flex flex-wrap gap-1" aria-label="Reporting period">{periodOptions.map(option=><Button key={option.value} variant={period===option.value?"primary":"secondary"} aria-pressed={period===option.value} onClick={()=>setPeriod(option.value)}>{option.label}</Button>)}<Button variant="ghost" busy={loading} iconOnly aria-label="Refresh reports" onClick={()=>{invalidateWorkspaceQueries();void load();}}><RefreshCw className="size-4"/></Button></div>}/>
     {error&&<div role="alert" className="flex items-center justify-between gap-2 rounded-mm-control bg-mm-danger-surface p-3 text-sm text-mm-danger-text">{error}<button type="button" className="mm-focus border-0 bg-transparent text-mm-danger-text" aria-label="Dismiss error" onClick={()=>setError("")}><X className="size-5"/></button></div>}
     {loading&&!report?<Card><LoadingState/></Card>:report&&<>
       <p className="m-0 text-xs text-mm-muted">Reporting period: {period==="all"?"All recorded history through "+dateLabel(report.range.end):dateLabel(report.range.start)+" – "+dateLabel(report.range.end)}</p>

@@ -13,11 +13,8 @@ import { LoadingState } from "@/components/ui/loading-state";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { cx } from "@/components/ui/classes";
-import {
-  generateLocalRecurringEntries, listLocalAccounts, listLocalRecurringRules, listLocalCategories,
-  listLocalTransactions, removeLocalRecurringRule, saveLocalRecurringRule,
-  setLocalRecurringRuleActive,
-} from "@/database";
+import { generateLocalRecurringEntries, removeLocalRecurringRule, saveLocalRecurringRule, setLocalRecurringRuleActive } from "@/database";
+import { listLocalAccounts, listLocalRecurringRules, listLocalCategories, listLocalTransactions } from "@/database/view-queries";
 import type { AccountRecord, RecurringRuleRecord, CategoryRecord } from "@/database";
 import { DEFAULT_CATEGORIES, resolveCategoryChoice } from "@/domain/categories";
 import type { RecurringFrequency } from "@/domain/recurring";

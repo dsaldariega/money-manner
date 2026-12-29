@@ -15,7 +15,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
 import { DataTable } from "@/components/ui/data-table";
-import { listLocalAccounts, listLocalSubscriptions, listLocalSubscriptionPayments, saveLocalSubscription, updateLocalSubscription, removeLocalSubscription, saveLocalSubscriptionPayment, removeLocalSubscriptionPayment } from "@/database";
+import { saveLocalSubscription, updateLocalSubscription, removeLocalSubscription, saveLocalSubscriptionPayment, removeLocalSubscriptionPayment } from "@/database";
+import { listLocalAccounts, listLocalSubscriptions, listLocalSubscriptionPayments } from "@/database/view-queries";
 import { SuccessToast } from "@/components/feedback/success-toast";
 
 type Frequency = "weekly" | "monthly" | "quarterly" | "yearly";

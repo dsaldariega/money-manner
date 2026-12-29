@@ -24,7 +24,9 @@ import { cx } from "@/components/ui/classes";
 import {isManagedLedgerEntry,isLoanFinancingEntry} from "@/domain/ledger-kind";
 import { accountBalance } from "@/domain/ledger";
 import { formatCurrency, sumCurrencyAmounts } from "@/domain/currency";
-import { listLocalAccounts, listLocalTransactions, saveLocalTransaction, saveLocalTransfer, updateLocalTransaction, removeLocalTransaction, unlinkLocalRecurringMatch } from "@/database";
+import { saveLocalTransaction, saveLocalTransfer, updateLocalTransaction, removeLocalTransaction, unlinkLocalRecurringMatch } from "@/database";
+import {invalidateWorkspaceQueries} from "@/database/read-cache";
+import { listLocalAccounts, listLocalTransactions } from "@/database/view-queries";
 import { importLocalTransactionBatch, previewLocalTransactionBatch, type CsvImportPlan } from "@/database/csv-import";
 import { parseTransactionsCsv, serializeTransactionsCsv, type TransactionCsvRow } from "@/backup/csv/transaction-csv";
 import { SuccessToast } from "@/components/feedback/success-toast";
@@ -580,7 +582,7 @@ export function TransactionsView() {
       <Select label="Type" value={typeFilter} onValueChange={selectedValue=>{setTypeFilter(selectedValue);setPage(0);}}><option value="all">All types</option><option value="income">Income</option><option value="expense">Expense</option><option value="transfer">Transfer</option></Select>
       <Select label="Account" value={accountFilter} onValueChange={selectedValue=>{setAccountFilter(selectedValue);setPage(0);}}><option value="all">All accounts</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</Select>
       <Select label="Month" value={monthFilter} onValueChange={selectedValue=>{setMonthFilter(selectedValue);setPage(0);}}><option value="all">All time</option>{months.map(m=><option key={m} value={m}>{monthsLabel(m)}</option>)}</Select>
-      <div className="flex gap-1"><Button variant="ghost" disabled={!search&&typeFilter==="all"&&accountFilter==="all"&&monthFilter==="all"&&dateStatus==="all"} onClick={()=>{setSearch("");setTypeFilter("all");setAccountFilter("all");setMonthFilter("all");setDateStatus("all");setPage(0);}}>Clear</Button><Button variant="ghost" busy={loading} iconOnly aria-label="Refresh transactions" onClick={()=>void loadData()}><RefreshCw className="size-4"/></Button></div>
+      <div className="flex gap-1"><Button variant="ghost" disabled={!search&&typeFilter==="all"&&accountFilter==="all"&&monthFilter==="all"&&dateStatus==="all"} onClick={()=>{setSearch("");setTypeFilter("all");setAccountFilter("all");setMonthFilter("all");setDateStatus("all");setPage(0);}}>Clear</Button><Button variant="ghost" busy={loading} iconOnly aria-label="Refresh transactions" onClick={()=>{invalidateWorkspaceQueries();void loadData();}}><RefreshCw className="size-4"/></Button></div>
     </div>
     <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex flex-wrap gap-2" aria-label="Activity date status">{[["all","All activity"],["actual","Actual"],["planned","Planned ("+plannedCount+")"]].map(([value,label])=><Button key={value} variant={dateStatus===value?"primary":"secondary"} aria-pressed={dateStatus===value} onClick={()=>{setDateStatus(value);setPage(0);}}>{label}</Button>)}</div><p className="m-0 text-xs text-mm-muted">Planned entries are excluded from current balances and actual totals. CSV exports manual entries only.</p></div>
     {loading?<Card><LoadingState/></Card>:!filtered.length?<EmptyState title={transactions.length?"No matching transactions":"Start with your first transaction"} description={transactions.length?"Try adjusting your search or filters.":"Record income, expenses, and transfers to build your transaction history."} icon={<ArrowLeftRight className="size-6"/>} action={!transactions.length&&activeAccounts.length?<Button onClick={openCreate}>Add your first transaction</Button>:undefined}/>:<>
