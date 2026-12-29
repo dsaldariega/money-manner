@@ -2,6 +2,7 @@
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { cx } from "./classes";
+import {ScrollRegion} from "./scroll-region";
 export function FloatingPanel({anchor,host,children,className,id,onDismiss,minWidth=0,align="start"}:{anchor:RefObject<HTMLElement|null>;host:HTMLElement;children:ReactNode;className?:string;id?:string;onDismiss:()=>void;minWidth?:number;align?:"start"|"end"}){
  const panel=useRef<HTMLDivElement>(null);
  useLayoutEffect(()=>{
@@ -26,5 +27,5 @@ export function FloatingPanel({anchor,host,children,className,id,onDismiss,minWi
   document.addEventListener("pointerdown",outside,true);document.addEventListener("keydown",escape,true);window.addEventListener("resize",place);window.addEventListener("scroll",scroll,true);window.visualViewport?.addEventListener("resize",place);window.visualViewport?.addEventListener("scroll",place);
   return()=>{observer.disconnect();document.removeEventListener("pointerdown",outside,true);document.removeEventListener("keydown",escape,true);window.removeEventListener("resize",place);window.removeEventListener("scroll",scroll,true);window.visualViewport?.removeEventListener("resize",place);window.visualViewport?.removeEventListener("scroll",place);};
  },[anchor,host,onDismiss,minWidth,align]);
- return createPortal(<div ref={panel} id={id} className={cx("mm-popover fixed z-[1600] overflow-y-auto overscroll-contain rounded-mm-card border border-mm-border bg-mm-surface p-1.5 text-mm-text shadow-xl",className)} style={{visibility:"hidden",top:0,left:0}}>{children}</div>,host);
+ return createPortal(<ScrollRegion ref={panel} tabIndex={-1} role="presentation" id={id} className={cx("mm-popover fixed z-[1600] overflow-y-auto overscroll-contain rounded-mm-card border border-mm-border bg-mm-surface p-1.5 text-mm-text shadow-xl",className)} style={{visibility:"hidden",top:0,left:0}}>{children}</ScrollRegion>,host);
 }

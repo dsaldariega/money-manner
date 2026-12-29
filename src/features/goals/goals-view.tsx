@@ -1,7 +1,7 @@
 "use client";
 import {invalidateWorkspaceQueries} from "@/database/read-cache";
 import {DialogHeader,DialogBody,DialogFooter,dialogContentClass} from "@/components/ui/dialog-parts";
-import {FormDialog} from "@/components/patterns/form-dialog";
+import {FormDialog,FormCancelButton} from "@/components/patterns/form-dialog";
 import {FinancialAmount} from "@/components/patterns/financial-amount";
 import {FinancialProgressCard} from "@/components/patterns/financial-progress-card";
 import {FilterToolbar} from "@/components/patterns/filter-toolbar";
@@ -30,7 +30,7 @@ import { saveLocalGoal, updateLocalGoal, removeLocalGoal, saveLocalGoalContribut
 import { listLocalAccounts, listLocalGoals, listLocalGoalContributions } from "@/database/view-queries";
 import { calculateGoalSavedAmount } from "@/domain/goal";
 import {sumCurrencyAmounts,formatCurrency} from "@/domain/currency";
-import { SuccessToast } from "@/components/feedback/success-toast";
+import { SuccessToast, useToastNotice } from "@/components/feedback/success-toast";
 
 type GoalStatus = "active" | "completed" | "paused";
 type Account = { id: string; name: string; currency: string; is_archived: boolean };
@@ -75,7 +75,7 @@ function GoalDialog({
     onSave({ ...form, name: form.name.trim(), target_amount: String(target), current_amount: String(current), status: current >= target ? "completed" : form.status });
   }
 
-  return <FormDialog title={<>{initial.name?"Edit savings goal":"Create a savings goal"}</>} description={<>Give your goal a name, choose where you’re saving, and set a target to work toward.</>} busy={saving} size="wide" onClose={onClose} onSubmit={submit} actions={<><Button variant="secondary" disabled={saving} onClick={onClose}>Cancel</Button><Button type="submit" busy={saving}>Save goal</Button></>}>
+  return <FormDialog title={<>{initial.name?"Edit savings goal":"Create a savings goal"}</>} description={<>Give your goal a name, choose where you’re saving, and set a target to work toward.</>} busy={saving} size="wide" onClose={onClose} onSubmit={submit} actions={<><FormCancelButton disabled={saving}/><Button type="submit" busy={saving}>Save goal</Button></>}>
     <Input label="Goal name" placeholder="e.g. Emergency fund, Japan trip" value={form.name} onChange={e=>setForm(v=>({...v,name:e.target.value}))} required maxLength={100}/>
     <Select label="Linked account" value={form.account_id} onValueChange={selectedValue=>setForm(v=>({...v,account_id:selectedValue}))} required><option value="">Choose account</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name} · {a.currency}</option>)}</Select>
     <div className="grid gap-4 @lg:grid-cols-2"><Input label="Target amount" type="number" value={form.target_amount} onChange={e=>setForm(v=>({...v,target_amount:e.target.value}))} required min="0.01" step="any"/><Input label="Already saved" type="number" value={form.current_amount} onChange={e=>setForm(v=>({...v,current_amount:e.target.value}))} min="0" step="any"/></div>
@@ -106,7 +106,7 @@ export function GoalsView() {
   const [accountFilter, setAccountFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice, noticeType] = useToastNotice();
 
   const loadController = useRef<AbortController | null>(null);
 
@@ -155,7 +155,7 @@ export function GoalsView() {
     try {
       if (editing) await updateLocalGoal(editing.id, payload);
       else await saveLocalGoal({ ...payload, user_id: "local" });
-      setDialogOpen(false); setNotice(editing ? "Savings goal updated." : "Savings goal created."); await loadData();
+      setDialogOpen(false); setNotice(editing ? "Savings goal updated." : "Savings goal created.", editing ? "update" : "success"); await loadData();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to save savings goal."); }
     finally { setSaving(false); }
   }
@@ -171,7 +171,7 @@ export function GoalsView() {
   }
   async function deleteContribution(goalId: string, contributionId: string) {
     setSaving(true); setError("");
-    try { await removeLocalGoalContribution(goalId, contributionId); setNotice("Contribution removed."); setContributionDelete(null); await loadData(); }
+    try { await removeLocalGoalContribution(goalId, contributionId); setNotice("Contribution removed.", "delete"); setContributionDelete(null); await loadData(); }
     catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to remove contribution."); }
     finally { setSaving(false); }
   }
@@ -180,7 +180,7 @@ export function GoalsView() {
     setSaving(true); setError("");
     try {
       await removeLocalGoal(deleteTarget.id);
-      setDeleteTarget(null); setNotice("Savings goal deleted."); await loadData();
+      setDeleteTarget(null); setNotice("Savings goal deleted.", "delete"); await loadData();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to delete savings goal."); setDeleteTarget(null);
     } finally { setSaving(false); }
@@ -189,7 +189,7 @@ export function GoalsView() {
     setError("");
     try {
       await updateLocalGoal(goal.id, { status });
-      setNotice(status === "completed" ? "Goal marked as completed." : status === "paused" ? "Goal paused." : "Goal resumed."); await loadData();
+      setNotice(status === "completed" ? "Goal marked as completed." : status === "paused" ? "Goal paused." : "Goal resumed.", "update"); await loadData();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to update goal status."); }
   }
 
@@ -217,7 +217,7 @@ export function GoalsView() {
 
   return <div className="flex w-full min-w-0 max-w-full flex-col gap-mm-section @3xl:gap-mm-section-wide">
     <PageHeader title="Savings goals" description="Turn the things you’re saving for into clear, trackable milestones." actions={<Button onClick={openCreate} disabled={!accounts.some(a=>!a.is_archived)}><Plus className="size-4"/>Create goal</Button>}/>
-    {error&&<Alert tone="error" onClose={()=>setError("")}>{error}</Alert>}<SuccessToast message={notice} onClose={()=>setNotice("")}/>
+    {error&&<Alert tone="error" onClose={()=>setError("")}>{error}</Alert>}<SuccessToast message={notice} type={noticeType} onClose={()=>setNotice("")}/>
     {!accounts.some(a=>!a.is_archived)&&!loading&&<Alert><div className="flex flex-wrap items-center justify-between gap-2">Add an active account before creating a savings goal.<Button variant="ghost" onClick={()=>router.push("/accounts")}>Go to accounts</Button></div></Alert>}
     <SummaryGrid><MetricCard title="Active goals" values={[activeGoals.length]} layout="inline" icon={<PiggyBank className="size-5"/>}/><MetricCard title="Saved / active targets" values={[progressLabels]} layout="inline"/><MetricCard title="Completed goals" values={[completedGoals.length]} layout="inline"/></SummaryGrid>
     <SectionHeader title="Your goals" description={filtered.length+" "+(filtered.length===1?"goal":"goals")}/>
@@ -226,7 +226,7 @@ export function GoalsView() {
       {history.slice(0,1).map(item=><div key={item.id} className="flex items-center justify-between gap-2"><div className="min-w-0"><p className="m-0 text-sm">{money(item.amount,account?.currency??"PHP")}</p><p className="mt-1 mb-0 break-words text-xs text-mm-muted">{dateLabel(item.contributed_at)}{item.contributed_at>localToday()?" · Planned":""}{item.note?" · "+item.note:""}</p></div><Button variant="danger" disabled={saving} onClick={()=>{setError("");setContributionDelete({goalId:goal.id,id:item.id});}}>Remove</Button></div>)}
     </FinancialProgressCard>;})}</div>}
     {historyGoal&&<Modal titleId="mm-goal-history" wide busy={saving} onClose={()=>setHistoryGoal(null)} structured><div className={dialogContentClass}><DialogHeader id="mm-goal-history" title={<>{historyGoal.name} — contribution history</>}/><DialogBody className="flex flex-col gap-4">{error&&<Alert tone="error">{error}</Alert>}{fullHistory.length===0?<Alert>No contributions have been recorded yet.</Alert>:<><DataTable columns={[{id:"date",header:"Date"},{id:"amount",header:"Amount",align:"end"},{id:"note",header:"Note"},{id:"actions",header:"Action",align:"end"}]} className="max-h-[360px]" footer={<Pagination embedded count={fullHistory.length} page={displayedHistoryPage} rowsPerPage={10} onPageChange={setHistoryPage}/>}>{fullHistory.slice(displayedHistoryPage*10,displayedHistoryPage*10+10).map(item=><tr key={item.id}><td className="whitespace-nowrap">{dateLabel(item.contributed_at)}</td><td className="text-right whitespace-nowrap tabular-nums">{money(item.amount,accountById.get(historyGoal.account_id)?.currency??"PHP")}</td><td className="break-words">{item.note||"—"}</td><td className="text-right"><Button variant="danger" disabled={saving} onClick={()=>{setError("");setContributionDelete({goalId:historyGoal.id,id:item.id});}}>Remove</Button></td></tr>)}</DataTable></>}</DialogBody><DialogFooter><Button onClick={()=>setHistoryGoal(null)} disabled={saving}>Close</Button></DialogFooter></div></Modal>}
-    {contributionTarget&&<FormDialog title={<>Add savings contribution</>} description={<>{contributionTarget.name} · This records an expense against the linked account.</>} busy={saving} size="standard" onClose={()=>setContributionTarget(null)} onSubmit={e=>{e.preventDefault();void addContribution();}} actions={<><Button variant="secondary" disabled={saving} onClick={()=>setContributionTarget(null)}>Cancel</Button><Button type="submit" busy={saving} disabled={!contributionAmount||Number(contributionAmount)<=0}>Record contribution</Button></>}>
+    {contributionTarget&&<FormDialog title={<>Add savings contribution</>} description={<>{contributionTarget.name} · This records an expense against the linked account.</>} busy={saving} size="standard" onClose={()=>setContributionTarget(null)} onSubmit={e=>{e.preventDefault();void addContribution();}} actions={<><FormCancelButton disabled={saving}/><Button type="submit" busy={saving} disabled={!contributionAmount||Number(contributionAmount)<=0}>Record contribution</Button></>}>
     <Input label="Amount" type="number" min="0.01" step="any" required value={contributionAmount} onChange={e=>setContributionAmount(e.target.value)}/><Input label="Contribution date" type="date" required value={contributionDate} onValueChange={selectedValue=>setContributionDate(selectedValue)}/><label className="flex flex-col gap-1.5 text-sm font-medium">Note (optional)<textarea rows={2} className="mm-focus rounded-mm-control border border-solid border-mm-control-border bg-mm-surface p-3 font-sans text-sm text-mm-text" value={contributionNote} onChange={e=>setContributionNote(e.target.value)}/></label>{error&&<Alert tone="error">{error}</Alert>}
   </FormDialog>}
     {dialogOpen&&<GoalDialog accounts={accounts.filter(a=>!a.is_archived||a.id===editing?.account_id)} initial={form} saving={saving} error={error} onClose={()=>setDialogOpen(false)} onSave={saveGoal}/>}

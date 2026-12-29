@@ -1,6 +1,6 @@
 "use client";
 import {DialogHeader,DialogBody,DialogFooter,dialogContentClass} from "@/components/ui/dialog-parts";
-import {FormDialog} from "@/components/patterns/form-dialog";
+import {FormDialog,FormCancelButton} from "@/components/patterns/form-dialog";
 import {StatusBadge} from "@/components/ui/status-badge";
 import {FinancialAmount} from "@/components/patterns/financial-amount";
 import {FinancialProgressCard} from "@/components/patterns/financial-progress-card";
@@ -27,7 +27,7 @@ import {formatCurrency,sumCurrencyAmounts} from "@/domain/currency";
 import { saveLocalBudget, updateLocalBudget, removeLocalBudget } from "@/database";
 import {invalidateWorkspaceQueries} from "@/database/read-cache";
 import { listLocalAccounts, listLocalTransactions, listLocalBudgets } from "@/database/view-queries";
-import { SuccessToast } from "@/components/feedback/success-toast";
+import { SuccessToast, useToastNotice } from "@/components/feedback/success-toast";
 
 type Period = "weekly" | "monthly" | "yearly" | "custom";
 type Account = {
@@ -151,7 +151,7 @@ function BudgetDialog({
     onSave({ ...form, name: form.name.trim(), amount: String(amount) });
   }
 
-  return <FormDialog title={<>{initial.name?"Edit budget":"Create a budget"}</>} description={<>Set a spending limit for a category and track expenses from the selected account.</>} busy={saving} size="wide" onClose={onClose} onSubmit={submit} actions={<><Button variant="secondary" disabled={saving} onClick={onClose}>Cancel</Button><Button type="submit" busy={saving}>Save budget</Button></>}>
+  return <FormDialog title={<>{initial.name?"Edit budget":"Create a budget"}</>} description={<>Set a spending limit for a category and track expenses from the selected account.</>} busy={saving} size="wide" onClose={onClose} onSubmit={submit} actions={<><FormCancelButton disabled={saving}/><Button type="submit" busy={saving}>Save budget</Button></>}>
     <Input label="Budget name" placeholder="e.g. Monthly groceries" value={form.name} onChange={e=>setForm(v=>({...v,name:e.target.value}))} required maxLength={100}/>
     <Select label="Account" value={form.account_id} onValueChange={selectedValue=>setForm(v=>({...v,account_id:selectedValue}))} required><option value="">Choose account</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name} · {a.currency}</option>)}</Select>
     <Select label="Expense category" value={form.category} onValueChange={selectedValue=>setForm(v=>({...v,category:selectedValue}))}>{!categories.includes(form.category)&&<option value={form.category}>{form.category}</option>}{categories.map(c=><option key={c} value={c}>{c}</option>)}</Select>
@@ -176,7 +176,7 @@ export function BudgetsView() {
   const [accountFilter, setAccountFilter] = useState("all");
   const [periodFilter, setPeriodFilter] = useState("all");
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice, noticeType] = useToastNotice();
 
   const loadController = useRef<AbortController | null>(null);
 
@@ -253,7 +253,7 @@ export function BudgetsView() {
       if (editing) await updateLocalBudget(editing.id, payload);
       else await saveLocalBudget({ ...payload, user_id: "local" });
       setDialogOpen(false);
-      setNotice(editing ? "Budget updated." : "Budget created.");
+      setNotice(editing ? "Budget updated." : "Budget created.", editing ? "update" : "success");
       await loadData();
     } catch (cause) {
       setError(
@@ -271,7 +271,7 @@ export function BudgetsView() {
     try {
       await removeLocalBudget(deleteTarget.id);
       setDeleteTarget(null);
-      setNotice("Budget deleted.");
+      setNotice("Budget deleted.", "delete");
       await loadData();
     } catch (cause) {
       setError(
@@ -329,7 +329,7 @@ export function BudgetsView() {
 
   return <div className="flex w-full min-w-0 max-w-full flex-col gap-mm-section @3xl:gap-mm-section-wide">
     <PageHeader title="Budgets" description="Give every spending category a limit, and keep an eye on your progress." actions={<Button onClick={openCreate} disabled={accounts.every(a=>a.is_archived)}><Plus className="size-4"/>Create budget</Button>}/>
-    {error&&<Alert tone="error" onClose={()=>setError("")}>{error}</Alert>}<SuccessToast message={notice} onClose={()=>setNotice("")}/>
+    {error&&<Alert tone="error" onClose={()=>setError("")}>{error}</Alert>}<SuccessToast message={notice} type={noticeType} onClose={()=>setNotice("")}/>
     {accounts.every(a=>a.is_archived)&&!loading&&<Alert><div className="flex flex-wrap items-center justify-between gap-2">Add an active account before creating a budget.<Button variant="ghost" onClick={()=>router.push("/accounts")}>Go to accounts</Button></div></Alert>}
     <SummaryGrid><MetricCard title="Active budget limits" values={[activeRows.length]} layout="inline" icon={<PiggyBank className="size-5"/>}/><MetricCard title="Spent / budget limits this period" values={[totalLabels]} layout="inline"/></SummaryGrid>
     <SectionHeader title="Your budgets" description={filtered.length+" "+(filtered.length===1?"budget":"budgets")}/>

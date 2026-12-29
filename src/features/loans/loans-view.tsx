@@ -1,6 +1,6 @@
 "use client";
 import {DialogHeader,DialogBody,DialogFooter,dialogContentClass} from "@/components/ui/dialog-parts";
-import {FormDialog} from "@/components/patterns/form-dialog";
+import {FormDialog,FormCancelButton} from "@/components/patterns/form-dialog";
 import {RecordCard} from "@/components/patterns/record-card";
 import {FilterToolbar} from "@/components/patterns/filter-toolbar";
 import {SectionHeader} from "@/components/patterns/section-header";
@@ -26,7 +26,7 @@ import { DataTable } from "@/components/ui/data-table";
 import { saveLocalLoan, updateLocalLoan, removeLocalLoan, saveLocalLoanPayment, removeLocalLoanPayment, isLoanCategory, type LoanCategory } from "@/database";
 import {invalidateWorkspaceQueries} from "@/database/read-cache";
 import { listLocalAccounts, listLocalLoans, listLocalLoanPayments } from "@/database/view-queries";
-import { SuccessToast } from "@/components/feedback/success-toast";
+import { SuccessToast, useToastNotice } from "@/components/feedback/success-toast";
 import {sumCurrencyAmounts,formatCurrency} from "@/domain/currency";
 import { calculateLoanDueDate, calculateLoanPaymentPreview, calculateLoanPaymentState, calculateMonthlyLoanEstimate, roundLoanMoney } from "@/domain/loan";
 
@@ -120,7 +120,7 @@ function LoanDialog({ accounts, initial, saving, error, onClose, onSave }: {
   const estimate = calculateMonthlyLoanEstimate(Number(form.principal_amount) || 0, Number(form.monthly_interest_rate) || 0, Number(form.term_months) || 0, form.interest_type);
   const calculatedDueDate = calculateLoanDueDate(form.start_date, Number(form.term_months));
 
-  return <FormDialog title={<>{initial.name?"Edit loan":"Add a loan"}</>} description={<>Record the original loan details. Repayments are recorded separately.</>} busy={saving} size="wide" onClose={onClose} onSubmit={submit} actions={<><Button variant="secondary" disabled={saving} onClick={onClose}>Cancel</Button><Button type="submit" busy={saving}>Save loan</Button></>}>
+  return <FormDialog title={<>{initial.name?"Edit loan":"Add a loan"}</>} description={<>Record the original loan details. Repayments are recorded separately.</>} busy={saving} size="wide" onClose={onClose} onSubmit={submit} actions={<><FormCancelButton disabled={saving}/><Button type="submit" busy={saving}>Save loan</Button></>}>
     <div className="grid min-w-0 gap-4 @lg:grid-cols-2"><Select label="Loan category" value={form.category} onValueChange={selectedValue=>setForm(v=>({...v,category:selectedValue as LoanCategory}))}>{loanCategoryOptions.map(option=><option key={option.value} value={option.value}>{option.label} · {option.createsCashInflow?"cash proceeds":"no cash proceeds"}</option>)}</Select>
     <Input label="Loan name" placeholder="e.g. Personal loan, Car loan" required maxLength={100} value={form.name} onChange={e=>setForm(v=>({...v,name:e.target.value}))}/></div>
     <div className="grid min-w-0 gap-4 @lg:grid-cols-2"><Select label="Linked account" required value={form.account_id} onValueChange={selectedValue=>setForm(v=>({...v,account_id:selectedValue}))}><option value="">Choose account</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name} · {a.currency}</option>)}</Select>
@@ -166,7 +166,7 @@ function PaymentDialog({ loan, currency, remainingPrincipal, accruedInterest, fl
     onSave(form);
   }
 
-  return <FormDialog title={<>Record a loan payment</>} description={<>{loan?.name} · Outstanding principal {money(remainingPrincipal,currency)}</>} busy={saving} size="wide" onClose={onClose} onSubmit={submit} actions={<><Button variant="secondary" disabled={saving} onClick={onClose}>Cancel</Button><Button type="submit" busy={saving}>Record payment</Button></>}>
+  return <FormDialog title={<>Record a loan payment</>} description={<>{loan?.name} · Outstanding principal {money(remainingPrincipal,currency)}</>} busy={saving} size="wide" onClose={onClose} onSubmit={submit} actions={<><FormCancelButton disabled={saving}/><Button type="submit" busy={saving}>Record payment</Button></>}>
     <Input label="Total amount paid" type="number" min="0.01" step="any" required value={form.amount} onChange={e=>setForm(v=>({...v,amount:e.target.value}))}/>
     <Card><p className="m-0 text-xs text-mm-muted">Estimated payment allocation</p><div className="mt-2 flex flex-col gap-2 text-sm">{[["Interest portion",interestPaid],["Principal portion",principalPaid],["Principal remaining",remainingAfterPayment]].map(([label,value])=><div key={label} className="flex justify-between gap-2"><span className="text-mm-muted">{label}</span><strong>{money(Number(value),currency)}</strong></div>)}</div>{amount>0&&amount<accruedInterestDue&&<p className="mb-0 text-xs text-mm-danger-text">The payment is below accrued interest; the unpaid interest will carry forward.</p>}{futureInterestPaid>0&&<p className="mb-0 text-xs text-mm-muted">This payment also settles part of the remaining fixed-term interest.</p>}</Card>
     <Alert>{loan?.interest_type==="flat_rate"?"Flat Rate accrues agreed interest against the original principal over the loan term.":"Reducing Balance calculates interest against the remaining principal."} Enter only the total amount paid; MoneyManner allocates it automatically.</Alert>
@@ -193,7 +193,7 @@ export function LoansView() {
   const [accountFilter, setAccountFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice, noticeType] = useToastNotice();
 
   const loadController = useRef<AbortController | null>(null);
 
@@ -249,7 +249,7 @@ export function LoansView() {
         if(existingPayments.length>0&&termsChanged) throw new Error("Loan calculation details cannot be changed after repayments have been recorded. Keep the original terms or create a separate loan record.");
         await updateLocalLoan(editing.id,payload);
       } else await saveLocalLoan({...payload,user_id:"local"});
-      setLoanDialog(false); setNotice(editing ? "Loan updated." : "Loan created."); await loadData();
+      setLoanDialog(false); setNotice(editing ? "Loan updated." : "Loan created.", editing ? "update" : "success"); await loadData();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to save loan."); }
     finally { setSaving(false); }
   }
@@ -267,7 +267,7 @@ export function LoansView() {
     setSaving(true); setError("");
     try {
       await removeLocalLoan(deleteTarget.id);
-      setDeleteTarget(null); setNotice("Loan and its repayment history deleted."); await loadData();
+      setDeleteTarget(null); setNotice("Loan and its repayment history deleted.", "delete"); await loadData();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to delete loan."); }
     finally { setSaving(false); }
   }
@@ -277,7 +277,7 @@ export function LoansView() {
     setSaving(true); setError("");
     try {
       await removeLocalLoanPayment(payment.loan_id,payment.id);
-      setPaymentDeleteTarget(null); setNotice("Payment deleted and subsequent automatic allocations recalculated."); await loadData();
+      setPaymentDeleteTarget(null); setNotice("Payment deleted and subsequent automatic allocations recalculated.", "delete"); await loadData();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to delete payment.");
       setPaymentDeleteTarget(null);
@@ -287,7 +287,7 @@ export function LoansView() {
     setError("");
     try {
       await updateLocalLoan(loan.id,{status});
-      setNotice(status === "paid" ? "Loan marked as paid." : status === "paused" ? "Loan paused." : "Loan resumed.");
+      setNotice(status === "paid" ? "Loan marked as paid." : status === "paused" ? "Loan paused." : "Loan resumed.", "update");
       await loadData();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to update loan status."); }
   }
@@ -314,7 +314,7 @@ export function LoansView() {
 
   return <div className="flex w-full min-w-0 max-w-full flex-col gap-mm-section @3xl:gap-mm-section-wide">
     <PageHeader title="Loans" description="Track borrowed money and repayments. New loans update account balances; older loans remain tracker-only until reconciled." actions={<Button onClick={openCreate} disabled={!accounts.some(a=>!a.is_archived)}><Plus className="size-4"/>Add loan</Button>}/>
-    {error&&<Alert tone="error" onClose={()=>setError("")}>{error}</Alert>}<SuccessToast message={notice} onClose={()=>setNotice("")}/>
+    {error&&<Alert tone="error" onClose={()=>setError("")}>{error}</Alert>}<SuccessToast message={notice} type={noticeType} onClose={()=>setNotice("")}/>
     {!accounts.some(a=>!a.is_archived)&&!loading&&<Alert><div className="flex flex-wrap items-center justify-between gap-2">Add an active account before creating a loan.<Button variant="ghost" onClick={()=>router.push("/accounts")}>Go to accounts</Button></div></Alert>}
     <SummaryGrid><MetricCard title="Active loans" values={[activeRows.length]} layout="inline" icon={<Banknote className="size-5"/>}/><MetricCard title="Outstanding balance" values={[balanceLabel]} layout="inline"/><MetricCard title="Total interest paid" values={[interestLabel]} layout="inline"/></SummaryGrid>
     <SectionHeader title="Your loans" description={filtered.length+" "+(filtered.length===1?"loan":"loans")}/>

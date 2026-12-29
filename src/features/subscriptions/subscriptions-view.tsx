@@ -1,7 +1,7 @@
 "use client";
 import {invalidateWorkspaceQueries} from "@/database/read-cache";
 import {DialogHeader,DialogBody,DialogFooter,dialogContentClass} from "@/components/ui/dialog-parts";
-import {FormDialog} from "@/components/patterns/form-dialog";
+import {FormDialog,FormCancelButton} from "@/components/patterns/form-dialog";
 import {formatLedgerDate} from "@/lib/display-date";
 import {formatCurrency} from "@/domain/currency";
 import {SectionHeader} from "@/components/patterns/section-header";
@@ -26,7 +26,7 @@ import { Pagination, DEFAULT_PAGE_SIZE } from "@/components/ui/pagination";
 import {DataTable, TablePanel} from "@/components/ui/data-table";
 import { saveLocalSubscription, updateLocalSubscription, removeLocalSubscription, saveLocalSubscriptionPayment, removeLocalSubscriptionPayment } from "@/database";
 import { listLocalAccounts, listLocalSubscriptions, listLocalSubscriptionPayments } from "@/database/view-queries";
-import { SuccessToast } from "@/components/feedback/success-toast";
+import { SuccessToast, useToastNotice } from "@/components/feedback/success-toast";
 
 type Frequency = "weekly" | "monthly" | "quarterly" | "yearly";
 type Account = { id: string; name: string; currency: string; is_archived: boolean };
@@ -85,7 +85,7 @@ function SubscriptionDialog({
     onSave({ ...form, name: form.name.trim(), amount: String(amount), category: form.category.trim() });
   }
 
-  return <FormDialog title={<>{initial.name?"Edit subscription":"Add a subscription"}</>} description={<>Keep recurring services, billing dates, and the account you use to pay them in one place.</>} busy={saving} size="wide" onClose={onClose} onSubmit={submit} actions={<><Button variant="secondary" disabled={saving} onClick={onClose}>Cancel</Button><Button type="submit" busy={saving}>Save subscription</Button></>}>
+  return <FormDialog title={<>{initial.name?"Edit subscription":"Add a subscription"}</>} description={<>Keep recurring services, billing dates, and the account you use to pay them in one place.</>} busy={saving} size="wide" onClose={onClose} onSubmit={submit} actions={<><FormCancelButton disabled={saving}/><Button type="submit" busy={saving}>Save subscription</Button></>}>
     <div className="grid min-w-0 gap-4 @lg:grid-cols-2"><Input label="Service name" placeholder="e.g. Netflix, Spotify, iCloud+" required maxLength={100} value={form.name} onChange={e=>setForm(v=>({...v,name:e.target.value}))}/>
     <Select label="Linked account" required value={form.account_id} onValueChange={selectedValue=>setForm(v=>({...v,account_id:selectedValue}))}><option value="">Choose account</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name} · {a.currency}{a.is_archived?" (Archived)":""}</option>)}</Select></div>
     <div className="grid gap-4 @lg:grid-cols-2"><Input label="Billing amount" type="number" min="0.01" step="any" required value={form.amount} onChange={e=>setForm(v=>({...v,amount:e.target.value}))}/><Select label="Billing frequency" value={form.billing_frequency} onValueChange={selectedValue=>setForm(v=>({...v,billing_frequency:selectedValue as Frequency}))}><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="yearly">Yearly</option></Select></div>
@@ -117,7 +117,7 @@ export function SubscriptionsView() {
   const [rowsPerPage, setRowsPerPage] = useState(DEFAULT_PAGE_SIZE);
   const [historyPage, setHistoryPage] = useState(0);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice, noticeType] = useToastNotice();
 
   const loadController = useRef<AbortController | null>(null);
 
@@ -184,7 +184,7 @@ export function SubscriptionsView() {
         await saveLocalSubscription({...payload,user_id:"local"});
       }
       setDialogOpen(false);
-      setNotice(editing ? "Subscription updated." : "Subscription added.");
+      setNotice(editing ? "Subscription updated." : "Subscription added.", editing ? "update" : "success");
       await loadData();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to save subscription.");
@@ -198,7 +198,7 @@ export function SubscriptionsView() {
     try {
       await removeLocalSubscription(deleteTarget.id);
       setDeleteTarget(null);
-      setNotice("Subscription and its payment history deleted.");
+      setNotice("Subscription and its payment history deleted.", "delete");
       await loadData();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to delete subscription.");
@@ -210,7 +210,7 @@ export function SubscriptionsView() {
     setError("");
     try {
       await updateLocalSubscription(subscription.id,{is_active});
-      setNotice(is_active ? "Subscription resumed." : "Subscription paused.");
+      setNotice(is_active ? "Subscription resumed." : "Subscription paused.", "update");
       await loadData();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to update subscription status.");
@@ -244,7 +244,7 @@ export function SubscriptionsView() {
     setSaving(true); setError("");
     try {
       await removeLocalSubscriptionPayment(historyTarget.id,payment.id);
-      setNotice("Payment and linked expense removed. The next billing date was restored when it was the immediately preceding billing cycle.");
+      setNotice("Payment and linked expense removed. The next billing date was restored when it was the immediately preceding billing cycle.", "delete");
       await loadData();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to delete payment history.");
@@ -280,7 +280,7 @@ export function SubscriptionsView() {
   const subscriptionStatus=(subscription:Subscription,days:number)=><StatusBadge tone={!subscription.is_active?"neutral":days<0?"danger":days<=7?"warning":"success"}>{!subscription.is_active?"Inactive":days<0?"Overdue":days<=7?"Due soon":"Active"}</StatusBadge>;
   return <div className="flex w-full min-w-0 max-w-full flex-col gap-mm-section @3xl:gap-mm-section-wide">
     <PageHeader title="Subscriptions" description="Stay ahead of recurring charges and keep track of what you pay." actions={<Button onClick={openCreate} disabled={!accounts.some(a=>!a.is_archived)}><Plus className="size-4"/>Add subscription</Button>}/>
-    {error&&<Alert tone="error" onClose={()=>setError("")}>{error}</Alert>}<SuccessToast message={notice} onClose={()=>setNotice("")}/>
+    {error&&<Alert tone="error" onClose={()=>setError("")}>{error}</Alert>}<SuccessToast message={notice} type={noticeType} onClose={()=>setNotice("")}/>
     {!accounts.some(a=>!a.is_archived)&&!loading&&<Alert><div className="flex flex-wrap items-center justify-between gap-2">Add an active account before creating a subscription.<Button variant="ghost" onClick={()=>router.push("/accounts")}>Go to accounts</Button></div></Alert>}
     <SummaryGrid><MetricCard title="Active subscriptions" values={[active.length]} layout="inline" icon={<CalendarClock className="size-5"/>}/><MetricCard title="Estimated monthly cost" values={[monthlyEstimate]} layout="inline"/><MetricCard title="Due in 7 days · Overdue" values={[dueSoon.length+" · "+overdue.length]} layout="inline"/></SummaryGrid>
     <TablePanel toolbar={<div className="flex min-w-0 flex-col gap-2.5">
@@ -293,7 +293,7 @@ export function SubscriptionsView() {
     </>}
     </TablePanel>
     {dialogOpen&&<SubscriptionDialog accounts={accounts} initial={form} saving={saving} error={error} onClose={()=>setDialogOpen(false)} onSave={saveSubscription}/>}
-    {paymentTarget&&<FormDialog title={<>Record subscription payment</>} description={<>{paymentTarget.name} · Billing date {dateLabel(paymentTarget.next_billing_date)}</>} busy={saving} size="standard" onClose={()=>setPaymentTarget(null)} onSubmit={e=>{e.preventDefault();void recordPayment();}} actions={<><Button variant="secondary" disabled={saving} onClick={()=>setPaymentTarget(null)}>Cancel</Button><Button type="submit" busy={saving}>Record payment</Button></>}>
+    {paymentTarget&&<FormDialog title={<>Record subscription payment</>} description={<>{paymentTarget.name} · Billing date {dateLabel(paymentTarget.next_billing_date)}</>} busy={saving} size="standard" onClose={()=>setPaymentTarget(null)} onSubmit={e=>{e.preventDefault();void recordPayment();}} actions={<><FormCancelButton disabled={saving}/><Button type="submit" busy={saving}>Record payment</Button></>}>
     <Input label="Amount paid" type="number" min="0.01" step="any" required value={paymentAmount} onChange={e=>setPaymentAmount(e.target.value)}/><Input label="Payment date" type="date" required value={paymentDate} onValueChange={selectedValue=>setPaymentDate(selectedValue)}/><Textarea label="Notes (optional)" rows={2} value={paymentNotes} onChange={e=>setPaymentNotes(e.target.value)}/><Alert>This records the payment against the current billing cycle and moves the next billing date forward by one cycle.</Alert>{error&&<Alert tone="error">{error}</Alert>}
   </FormDialog>}
     {historyTarget&&<Modal titleId="mm-sub-history-title" wide busy={saving} onClose={()=>setHistoryTarget(null)} structured><div className={dialogContentClass}><DialogHeader id="mm-sub-history-title" title={<>Payment history · {historyTarget.name}</>}/><DialogBody className="flex flex-col gap-4">{error&&<Alert tone="error">{error}</Alert>}{history.length===0?<Alert>No payments have been recorded for this subscription yet.</Alert>:<><DataTable columns={[{id:"billing",header:"Billing date"},{id:"paid",header:"Paid date"},{id:"amount",header:"Amount",align:"end"},{id:"notes",header:"Notes"},{id:"actions",header:"Actions",align:"end"}]} className="max-h-[360px]" footer={<Pagination embedded count={history.length} page={currentHistoryPage} rowsPerPage={10} onPageChange={setHistoryPage}/>}>{paginatedHistory.map(payment=><tr key={payment.id}><td className="whitespace-nowrap">{dateLabel(payment.billing_date)}</td><td className="whitespace-nowrap">{dateLabel(payment.paid_date)}</td><td className="text-right whitespace-nowrap tabular-nums">{money(Number(payment.amount),accountById.get(historyTarget.account_id)?.currency??"PHP")}</td><td>{payment.notes||"—"}</td><td className="text-right"><Button variant="danger" disabled={saving} aria-label="Delete history entry" onClick={()=>void deletePayment(payment)}><Trash2 className="size-4"/></Button></td></tr>)}</DataTable></>}</DialogBody><DialogFooter><Button disabled={saving} onClick={()=>setHistoryTarget(null)}>Close</Button></DialogFooter></div></Modal>}

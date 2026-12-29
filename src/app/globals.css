@@ -163,11 +163,11 @@ html[data-theme="dark"] {
 @layer components {
   /* Motion is opt-in on interactive controls, never on decorative icons or busy spinners. */
   @media (prefers-reduced-motion: no-preference) {
-    .mm-icon-action:not(:disabled):not([aria-busy="true"]) > svg:not(.animate-spin):not(.mm-icon-state) { transition: scale 180ms cubic-bezier(.2,.8,.2,1), rotate 220ms cubic-bezier(.2,.8,.2,1); }
-    .mm-icon-action:not(:disabled):not([aria-busy="true"]):focus-visible > svg:not(.animate-spin):not(.mm-icon-state) { scale: 1.08; }
+    .mm-icon-action:not(:disabled):not([aria-busy="true"]) > svg:not(.animate-spin):not(.mm-icon-state),.mm-icon-action:not(:disabled):not([aria-busy="true"]) > span > .mm-button-content > svg:not(.animate-spin):not(.mm-icon-state) { transition: scale 180ms cubic-bezier(.2,.8,.2,1), rotate 220ms cubic-bezier(.2,.8,.2,1); }
+    .mm-icon-action:not(:disabled):not([aria-busy="true"]):focus-visible > svg:not(.animate-spin):not(.mm-icon-state),.mm-icon-action:not(:disabled):not([aria-busy="true"]):focus-visible > span > .mm-button-content > svg:not(.animate-spin):not(.mm-icon-state) { scale: 1.08; }
     .mm-icon-action:not(:disabled):not([aria-busy="true"]):focus-visible > .mm-icon-rotate { rotate: 35deg; }
     @media (hover: hover) and (pointer: fine) {
-      .mm-icon-action:not(:disabled):not([aria-busy="true"]):hover > svg:not(.animate-spin):not(.mm-icon-state) { scale: 1.1; }
+      .mm-icon-action:not(:disabled):not([aria-busy="true"]):hover > svg:not(.animate-spin):not(.mm-icon-state),.mm-icon-action:not(:disabled):not([aria-busy="true"]):hover > span > .mm-button-content > svg:not(.animate-spin):not(.mm-icon-state) { scale: 1.1; }
       .mm-icon-action:not(:disabled):not([aria-busy="true"]):hover > .mm-icon-rotate { rotate: 45deg; }
     }
   }

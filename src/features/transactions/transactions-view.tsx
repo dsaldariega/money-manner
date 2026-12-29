@@ -1,6 +1,6 @@
 "use client";
 import {DialogHeader,DialogBody,DialogFooter,dialogContentClass} from "@/components/ui/dialog-parts";
-import {FormDialog} from "@/components/patterns/form-dialog";
+import {FormDialog,FormCancelButton} from "@/components/patterns/form-dialog";
 import {formatLedgerDate} from "@/lib/display-date";
 import {FinancialAmount} from "@/components/patterns/financial-amount";
 import {SectionHeader} from "@/components/patterns/section-header";
@@ -37,7 +37,7 @@ import {invalidateWorkspaceQueries} from "@/database/read-cache";
 import { listLocalAccounts, listLocalTransactions } from "@/database/view-queries";
 import { importLocalTransactionBatch, previewLocalTransactionBatch, type CsvImportPlan } from "@/database/csv-import";
 import { parseTransactionsCsv, serializeTransactionsCsv, type TransactionCsvRow } from "@/backup/csv/transaction-csv";
-import { SuccessToast } from "@/components/feedback/success-toast";
+import { SuccessToast, useToastNotice } from "@/components/feedback/success-toast";
 
 type TransactionType = "income" | "expense" | "transfer";
 type TransferDirection = "in" | "out";
@@ -176,7 +176,7 @@ function TransactionDialog({
     });
   }
 
-  return <FormDialog title={<>{editing?"Edit transaction":"Add a transaction"}</>} description={<>Record money moving into, out of, or between your accounts.</>} busy={saving} size="wide" onClose={onClose} onSubmit={submit} actions={<><Button variant="secondary" disabled={saving} onClick={onClose}>Cancel</Button><Button type="submit" busy={saving}>Save transaction</Button></>}>
+  return <FormDialog title={<>{editing?"Edit transaction":"Add a transaction"}</>} description={<>Record money moving into, out of, or between your accounts.</>} busy={saving} size="wide" onClose={onClose} onSubmit={submit} actions={<><FormCancelButton disabled={saving}/><Button type="submit" busy={saving}>Save transaction</Button></>}>
     <div className="grid min-w-0 gap-4 @lg:grid-cols-2"><Select label="Transaction type" value={form.transaction_type} onValueChange={selectedValue=>setForm(v=>({...v,transaction_type:selectedValue as TransactionType,category:selectedValue==="income"?"Salary":"Food & dining"}))}><option value="expense">Expense</option><option value="income">Income</option>{!editing&&<option value="transfer">Transfer</option>}</Select>
     <Select label={form.transaction_type==="transfer"?"From account":"Account"} value={form.account_id} required onValueChange={selectedValue=>setForm(v=>({...v,account_id:selectedValue,destination_account_id:v.destination_account_id===selectedValue?"":v.destination_account_id}))}><option value="">Choose account</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name} · {a.currency}</option>)}</Select></div>
     {form.transaction_type==="transfer"&&<Select label="To account" required value={form.destination_account_id} onValueChange={selectedValue=>setForm(v=>({...v,destination_account_id:selectedValue}))}><option value="">Choose destination</option>{availableDestinations.map(a=><option key={a.id} value={a.id}>{a.name} · {a.currency}</option>)}</Select>}
@@ -211,7 +211,7 @@ export function TransactionsView() {
   const [unlinkTarget,setUnlinkTarget]=useState<Transaction|null>(null);
   const [unlinkError,setUnlinkError]=useState("");
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice, noticeType] = useToastNotice();
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
   const [accountFilter, setAccountFilter] = useState("all");
@@ -280,6 +280,7 @@ export function TransactionsView() {
     if (item.transaction_type === "transfer") {
       setNotice(
         "To change a transfer, delete it and create it again so both sides stay matched.",
+        "info",
       );
       return;
     }
@@ -344,7 +345,7 @@ export function TransactionsView() {
       }
 
       setDialogOpen(false);
-      setNotice(editing ? "Transaction updated." : "Transaction added.");
+      setNotice(editing ? "Transaction updated." : "Transaction added.", editing ? "update" : "success");
       await loadData();
     } catch (saveError) {
       setError(
@@ -367,6 +368,7 @@ export function TransactionsView() {
         deleteTarget.transfer_group_id
           ? "Transfer deleted from both accounts."
           : "Transaction deleted.",
+        "delete",
       );
       await loadData();
     } catch (deleteError) {
@@ -570,11 +572,11 @@ export function TransactionsView() {
             setNotice(`Generated ${sampleRows.length.toLocaleString()} sample transactions for your ${account.name} account. Review the CSV before importing.`);
 
   }
-  async function unlinkMatch(){if(!unlinkTarget?.recurring_rule_id||saving)return;setSaving(true);setUnlinkError("");try{await unlinkLocalRecurringMatch(unlinkTarget.id,unlinkTarget.recurring_rule_id);setUnlinkTarget(null);setNotice("Recurring match unlinked. Transaction retained.");await loadData();}catch(cause){setUnlinkError(cause instanceof Error?cause.message:"Unable to unlink transaction.");}finally{setSaving(false);}}
+  async function unlinkMatch(){if(!unlinkTarget?.recurring_rule_id||saving)return;setSaving(true);setUnlinkError("");try{await unlinkLocalRecurringMatch(unlinkTarget.id,unlinkTarget.recurring_rule_id);setUnlinkTarget(null);setNotice("Recurring match unlinked. Transaction retained.", "update");await loadData();}catch(cause){setUnlinkError(cause instanceof Error?cause.message:"Unable to unlink transaction.");}finally{setSaving(false);}}
   const actionsFor=(t:Transaction)=>t.recurring_rule_id&&!isManagedLedgerEntry({id:t.id})?<Button variant="secondary" onClick={()=>{setUnlinkError("");setUnlinkTarget(t);}}>Unlink match</Button>:isManagedLedgerEntry(t)?<span className="text-xs text-mm-muted">Managed by {t.id.startsWith("loan-")?"Loans":t.id.startsWith("subscription-")?"Subscriptions":t.id.startsWith("goal-")?"Savings Goals":"Recurring"}</span>:<><Button variant="ghost" iconOnly aria-label="Edit transaction" title="Edit transaction" disabled={t.transaction_type==="transfer"} onClick={()=>openEdit(t)}><Pencil className="size-4"/></Button><Button variant="danger" className="mm-table-action-danger" iconOnly aria-label={t.transfer_group_id?"Delete transfer":"Delete transaction"} title={t.transfer_group_id?"Delete transfer":"Delete transaction"} onClick={()=>setDeleteTarget(t)}><Trash2 className="size-4"/></Button></>;
   return <div className="flex w-full min-w-0 max-w-full flex-col gap-mm-section @3xl:gap-mm-section-wide">
     <PageHeader title="Transactions" description="Record income, expenses and transfers across your accounts." actions={<Button onClick={openCreate} disabled={!activeAccounts.length}><Plus className="size-4"/>Add transaction</Button>}/>
-    {error&&!dialogOpen&&!importOpen&&<Alert tone="error" onClose={()=>setError("")}>{error}</Alert>}<SuccessToast message={notice} onClose={()=>setNotice("")}/>
+    {error&&!dialogOpen&&!importOpen&&<Alert tone="error" onClose={()=>setError("")}>{error}</Alert>}<SuccessToast message={notice} type={noticeType} onClose={()=>setNotice("")}/>
     {!activeAccounts.length&&!loading&&<Alert><div className="flex flex-wrap items-center justify-between gap-2">Add an active account before recording transactions.<Button variant="ghost" onClick={()=>router.push("/accounts")}>Go to accounts</Button></div></Alert>}
     <SummaryGrid><MetricCard title="Income this month" values={[totalByCurrency(currentMonth,"income")]} layout="inline" icon={<ArrowDown className="size-5"/>} tone="income"/><MetricCard title="Expenses this month" values={[totalByCurrency(currentMonth,"expense")]} layout="inline" icon={<ArrowUp className="size-5"/>} tone="expense"/><MetricCard title="Transactions this month" values={[currentMonth.filter(t=>t.transfer_direction!=="in").length]} layout="inline" icon={<ArrowLeftRight className="size-5"/>}/></SummaryGrid>
     {(activeAccounts.length>0||selectedAccount)&&<Card padding="compact" className="flex flex-wrap items-center justify-between gap-2"><div className="min-w-0"><p className="m-0 text-xs text-mm-muted">{selectedAccount?"Selected account":"Account overview"}</p><p className="mt-1 mb-0 break-words text-base font-semibold">{selectedAccount?selectedAccount.name:activeAccounts.length+" active account"+(activeAccounts.length===1?"":"s")}</p></div>{selectedAccount&&<div className="min-w-0"><p className="m-0 text-xs text-mm-muted">Current balance</p><p className="mm-financial-figure mt-1 mb-0 text-lg font-semibold"><FinancialAmount amount={balanceFor(selectedAccount)} currency={selectedAccount.currency} tone="auto"/></p></div>}<Link href="/accounts" className="mm-focus inline-flex min-h-mm-control items-center rounded-mm-control px-3 text-sm font-semibold text-mm-primary hover:bg-mm-hover">View accounts</Link></Card>}

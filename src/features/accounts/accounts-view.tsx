@@ -1,6 +1,6 @@
 "use client";
 import {DialogHeader,DialogBody,DialogFooter,dialogContentClass} from "@/components/ui/dialog-parts";
-import {FormDialog} from "@/components/patterns/form-dialog";
+import {FormDialog,FormCancelButton} from "@/components/patterns/form-dialog";
 import {FinancialAmount} from "@/components/patterns/financial-amount";
 import {StatusBadge} from "@/components/ui/status-badge";
 import {RecordCard} from "@/components/patterns/record-card";
@@ -25,7 +25,7 @@ import { saveLocalAccount, updateLocalAccount, getLocalDatabase } from "@/databa
 import {invalidateWorkspaceQueries} from "@/database/read-cache";
 import { listLocalAccounts, listLocalTransactions } from "@/database/view-queries";
 import { deleteLocalAccount, getLocalAccountDeleteImpact, type LocalAccountDeleteImpact } from "@/database/account-repository";
-import { SuccessToast } from "@/components/feedback/success-toast";
+import { SuccessToast, useToastNotice } from "@/components/feedback/success-toast";
 
 type AccountType =
   | "cash"
@@ -116,7 +116,7 @@ function AccountDialog({
   }
 
 
-  return <FormDialog title={<>{initialValue.name?"Edit account":"Add an account"}</>} description={<>Add a place where you keep or manage your money.</>} busy={saving} size="standard" onClose={onClose} onSubmit={submit} actions={<><Button variant="secondary" onClick={onClose} disabled={saving}>Cancel</Button><Button type="submit" busy={saving}>Save account</Button></>}>
+  return <FormDialog title={<>{initialValue.name?"Edit account":"Add an account"}</>} description={<>Add a place where you keep or manage your money.</>} busy={saving} size="standard" onClose={onClose} onSubmit={submit} actions={<><FormCancelButton disabled={saving}/><Button type="submit" busy={saving}>Save account</Button></>}>
     <Input label="Account name" placeholder="e.g. Main Savings, GCash, Wallet" value={form.name} onChange={event=>setForm(current=>({...current,name:event.target.value}))} required autoFocus maxLength={80} disabled={saving}/>
       <Select label="Account type" value={form.account_type} onValueChange={selectedValue=>setForm(current=>({...current,account_type:selectedValue as AccountType}))} disabled={saving}>{accountTypes.map(type=><option key={type.value} value={type.value}>{type.label}</option>)}</Select>
       <Input label="Starting balance" type="number" step="any" value={form.opening_balance} onChange={event=>setForm(current=>({...current,opening_balance:event.target.value}))} disabled={saving}/>
@@ -136,7 +136,7 @@ export function AccountsView() {
   const [deleteImpactLoading, setDeleteImpactLoading] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice, noticeType] = useToastNotice();
 
   const loadController = useRef<AbortController | null>(null);
 
@@ -220,7 +220,7 @@ export function AccountsView() {
       }
 
       setDialogOpen(false);
-      setNotice(editingAccount ? "Account updated." : "Account added.");
+      setNotice(editingAccount ? "Account updated." : "Account added.", editingAccount ? "update" : "success");
       await loadAccounts();
     } catch (saveError) {
       setError(
@@ -238,6 +238,7 @@ export function AccountsView() {
       await updateLocalAccount(account.id, { is_archived: !account.is_archived });
       setNotice(
         account.is_archived ? "Account restored." : "Account archived.",
+        "update",
       );
       await loadAccounts();
     } catch (archiveError) {
@@ -256,7 +257,7 @@ export function AccountsView() {
     try {
       await deleteLocalAccount(deleteTarget.id);
       setDeleteTarget(null);
-      setNotice("Account deleted.");
+      setNotice("Account deleted.", "delete");
       await loadAccounts();
     } catch (deleteError) {
       setError(
@@ -283,7 +284,7 @@ export function AccountsView() {
   return <div className="flex w-full min-w-0 max-w-full flex-col gap-mm-section @3xl:gap-mm-section-wide">
     <PageHeader title="Accounts" description="Keep your cash, bank accounts, and e-wallets organized in one place." actions={<Button onClick={openCreate}><Plus className="size-4"/>Add account</Button>}/>
     {error&&!dialogOpen&&!deleteTarget&&<Alert tone="error" onClose={()=>setError("")}>{error}</Alert>}
-    <SuccessToast message={notice} onClose={()=>setNotice("")}/>
+    <SuccessToast message={notice} type={noticeType} onClose={()=>setNotice("")}/>
     <SummaryGrid><MetricCard title="Combined current balance" values={[summaryBalance]} layout="inline" icon={<Wallet className="size-5"/>}/><MetricCard title="Active accounts" values={[activeAccounts.length]} layout="inline"/></SummaryGrid>
     <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="m-0 text-xl font-semibold tracking-tight">Your accounts</h2><p className="mt-1 mb-0 text-sm text-mm-muted">{visibleAccounts.length} {visibleAccounts.length===1?"account":"accounts"} shown</p></div><div className="flex flex-wrap gap-2"><Button variant="ghost" onClick={()=>setShowArchived(value=>!value)}>{showArchived?"Hide archived":"Show archived"}</Button><Button variant="ghost" busy={loading} iconOnly aria-label="Refresh accounts" onClick={()=>{invalidateWorkspaceQueries();void loadAccounts();}}><RefreshCw className="size-4"/></Button></div></div>
     {loading?<Card><LoadingState/></Card>:visibleAccounts.length===0?<EmptyState title={showArchived?"No archived accounts":"Start with your first account"} description={showArchived?"Accounts you archive will appear here.":"Add the places where you keep your money. You can connect transactions, budgets, and goals to an account later."} icon={<Wallet className="size-6"/>} action={!showArchived?<Button onClick={openCreate}><Plus className="size-4"/>Add your first account</Button>:undefined}/>:<div className="grid w-full min-w-0 max-w-full gap-mm-grid @lg:grid-cols-2 @5xl:grid-cols-3">{visibleAccounts.map(account=>{const Icon=typeIcon[account.account_type]??Wallet;return <RecordCard key={account.id} title={account.name} description={accountTypes.find(type=>type.value===account.account_type)?.label??"Account"} icon={<Icon className="size-6"/>} className={cx("group transition-colors hover:border-mm-primary/40",account.is_archived&&"opacity-70")} actions={<ActionMenu label={"Actions for "+account.name}><ActionMenuItem onClick={()=>{openEdit(account);}}><Pencil className="size-4"/>Edit account</ActionMenuItem><ActionMenuItem onClick={()=>{void toggleArchive(account);}}><Archive className="size-4"/>{account.is_archived?"Restore account":"Archive account"}</ActionMenuItem><ActionMenuItem danger onClick={()=>{setDeleteImpact(null);setDeleteImpactLoading(true);setDeleteTarget(account);}}><Trash2 className="size-4"/>Delete account</ActionMenuItem></ActionMenu>} footer={<><span className="rounded-full border border-solid border-mm-border px-2.5 py-1 text-xs">{account.currency}</span>{account.is_archived&&<StatusBadge>Archived</StatusBadge>}</>}><div className="min-w-0"><p className="m-0 text-xs text-mm-muted">Current balance</p><p className="mt-1 mb-0 text-mm-figure font-bold tracking-tight"><FinancialAmount amount={currentBalance(account)} currency={account.currency} tone="auto"/></p></div></RecordCard>;})}</div>}
