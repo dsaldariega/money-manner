@@ -83,7 +83,7 @@ export function LocalSettingsManager() {
       const snapshot = await createCompleteWebCanonicalSnapshot(deviceId);
       const filename = "moneymanner-backup-" + new Date().toISOString().slice(0, 10) + ".json";
       downloadBackup(filename, snapshot);
-      setToast({ severity: "success", message: "Backup saved to this device successfully." });
+      setToast({ severity: "success", message: "Backup download requested. Verify the file in your Downloads." });
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "Unable to create a complete backup. Check your local data for unresolved references.";
       setToast({ severity: "error", message });
@@ -99,7 +99,7 @@ export function LocalSettingsManager() {
     setImportingBackup(true);
     setPendingBackup(null);
     try {
-      if (file.size > MAX_BACKUP_BYTES) throw new Error("Choose a MoneyManner or legacy BudgetNest JSON backup no larger than 10 MB.");
+      if (file.size > MAX_BACKUP_BYTES) throw new Error("Choose a MoneyManner or legacy BudgetNest JSON backup no larger than 50 MB.");
       const prepared = prepareBrowserRestore(JSON.parse(await file.text()) as unknown);
       setPendingBackup({ ...prepared, name: file.name });
     } catch (cause) {
@@ -142,6 +142,6 @@ export function LocalSettingsManager() {
       <p className="m-0 text-xs leading-5 text-mm-muted">{totalRecords.toLocaleString()} records currently stored on this device across {Object.keys(recordCounts).length} collections. Backups include supported accounts, transactions, budgets, goals, recurring schedules, subscriptions, loans, payments, activity history, and portable preferences.</p>
     </Card>
     <Card className="flex flex-col gap-3"><h2 className="text-lg font-semibold">Help &amp; history</h2><div className="grid gap-2 @lg:grid-cols-3">{[{href:"/activity",label:"Activity Log",detail:"Review past changes"},{href:"/about",label:"About & Help",detail:"Learn how MoneyManner works"},{href:"/privacy",label:"Privacy",detail:"Understand data handling"}].map(item=><a key={item.href} href={item.href} className="mm-focus rounded-mm-control border border-mm-border p-3 hover:bg-mm-hover"><p className="font-semibold text-mm-primary">{item.label}</p><p className="text-sm text-mm-muted">{item.detail}</p></a>)}</div></Card>
-    {pendingBackup&&<BackupRestoreDialog source={pendingBackup.name} preview={pendingBackup.preview} busy={importingBackup} onCancel={()=>setPendingBackup(null)} onConfirm={()=>void importFullBackup()}/>}
+    {pendingBackup&&<BackupRestoreDialog source={pendingBackup.name} preview={pendingBackup.preview} busy={importingBackup} error={toast?.severity==="error"?toast.message:undefined} onCancel={()=>setPendingBackup(null)} onConfirm={()=>void importFullBackup()}/>}
   </div>;
 }

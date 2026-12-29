@@ -2,6 +2,7 @@ import { getLocalDatabase, type TransactionRecord, type LoanPaymentRecord, type 
 import { fromMinorUnits, validateCompleteCanonicalSnapshot, type CanonicalRecord, type CanonicalSnapshot } from "./contract";
 import { currencyExponent } from "./adapters";
 import { createCompleteWebCanonicalSnapshot } from "./complete-adapters";
+import { validateWebDomainRecords } from "./restore-validation";
 
 const DATA_TABLES = ["accounts","categories","recurring_rules","transactions","budgets","goals","goal_contributions","subscriptions","subscriptionPayments","loans","loanPayments","activity","guestState"] as const;
 const RESTORE_TABLES = [...DATA_TABLES,"settings","syncChanges","syncConflicts"] as const;
@@ -33,6 +34,7 @@ function categoryName(categories: Map<string, CanonicalRecord>, id: unknown, lab
 
 function prepareRestore(snapshot: unknown) {
   validateCompleteCanonicalSnapshot(snapshot);
+  validateWebDomainRecords(snapshot);
   const c = snapshot.collections;
   const accounts = new Map((c.accounts ?? []).map(r => [r.id, r]));
   const categories = new Map((c.categories ?? []).map(r => [r.id, r]));

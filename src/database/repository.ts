@@ -125,6 +125,7 @@ export async function updateLocalTransaction(id: string, patch: Partial<Omit<Tra
   }
   const existing = await db.transactions.get(id);
   if (!existing || existing.deletedAt) throw new Error("Transaction not found.");
+  if(existing.recurring_rule_id)throw new Error("This entry fulfills a recurring schedule and must be reconciled before editing.");
   if (existing.transfer_group_id || existing.transaction_type === "transfer") throw new Error("Use the transfer workflow to edit transfer transactions.");
   const next = { ...existing, ...patch };
   assertPositiveTransactionAmount(next.amount);
@@ -148,6 +149,7 @@ export async function removeLocalTransaction(id: string) {
   const db = getLocalDatabase();
   const existing = await db.transactions.get(id);
   if (!existing || existing.deletedAt) return;
+  if(existing.recurring_rule_id)throw new Error("This entry fulfills a recurring schedule and must be reconciled before deleting.");
   if (existing.transfer_group_id) {
     await db.transaction("rw", db.transactions, async () => {
       const siblings = await db.transactions.where("transfer_group_id").equals(existing.transfer_group_id!).toArray();
@@ -449,10 +451,9 @@ export async function generateLocalRecurringEntries(throughDate: string) {
       for (const occurrenceDate of dates) {
         const id = "recurring-" + rule.id + "-" + occurrenceDate;
         const existing = await db.transactions.get(id);
-        if (existing || hasMatchingManualRecurringTransaction({...rule,category_id:category.name}, occurrenceDate, existingTransactions)) {
-          skippedCount++;
-          continue;
-        }
+        if (existing) {skippedCount++;continue;}
+        const manual=existingTransactions.find(t=>hasMatchingManualRecurringTransaction({...rule,category_id:category.name},occurrenceDate,[t]));
+        if(manual){manual.recurring_rule_id=rule.id;manual.recurring_occurrence_date=occurrenceDate;manual.updatedAt=now;await db.transactions.put(manual);skippedCount++;continue;}
         await db.transactions.add({
           id, account_id: rule.account_id, transaction_type: rule.type,
           amount: rule.amount, category: category.name, description: rule.name,

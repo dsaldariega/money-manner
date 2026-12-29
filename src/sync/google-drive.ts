@@ -1,3 +1,4 @@
+import {assertBackupSize,MAX_BACKUP_BYTES} from "./backup-limits";
 export type DriveFile = {
   id: string;
   name: string;
@@ -63,7 +64,10 @@ export async function downloadPortableBudgetNestBackup(token: string, id: string
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!response.ok) await fail(response);
-  return response.json() as Promise<unknown>;
+  const declared=Number(response.headers.get("content-length")??0);assertBackupSize(declared);
+  if(!response.body){const raw=await response.text();assertBackupSize(new Blob([raw]).size);return JSON.parse(raw) as unknown;}
+  const reader=response.body.getReader(),decoder=new TextDecoder();let bytes=0,raw="";
+  try{while(true){const {value,done}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>MAX_BACKUP_BYTES){await reader.cancel();assertBackupSize(bytes);}raw+=decoder.decode(value,{stream:true});}raw+=decoder.decode();return JSON.parse(raw) as unknown;}finally{reader.releaseLock();}
 }
 
 /** Creates a dated backup file; earlier backups are intentionally retained for recovery. */
@@ -75,6 +79,7 @@ export async function uploadPortableBudgetNestBackup(token: string, snapshot: un
     mimeType: "application/json",
     parents: [folderId],
   };
+  assertBackupSize(new Blob([JSON.stringify(snapshot,null,2)]).size);
   const body = buildMultipartBody(boundary, metadata, snapshot);
   return driveJson<DriveFile>(await fetch(`${UPLOAD}?uploadType=multipart&fields=id,name,modifiedTime,version,webViewLink`, {
     method: "POST",

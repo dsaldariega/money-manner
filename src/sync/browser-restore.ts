@@ -2,7 +2,8 @@ import { createCanonicalBackupPreview } from "./backup-preview";
 import { validateWebRestore, restoreCompleteWebCanonicalSnapshot } from "./complete-import";
 import type { CanonicalSnapshot } from "./contract";
 
-export const MAX_BACKUP_BYTES = 10 * 1024 * 1024;
+import {assertBackupSize} from "./backup-limits";
+export {MAX_BACKUP_BYTES} from "./backup-limits";
 
 export function prepareBrowserRestore(value: unknown) {
   validateWebRestore(value);
@@ -10,7 +11,9 @@ export function prepareBrowserRestore(value: unknown) {
 }
 
 export function downloadJsonBackup(filename: string, value: unknown) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], { type: "application/json;charset=utf-8" }));
+  const blob=new Blob([JSON.stringify(value, null, 2)], {type:"application/json;charset=utf-8"});
+  assertBackupSize(blob.size);
+  const url=URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
   anchor.download = filename;

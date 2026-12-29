@@ -14,8 +14,8 @@ const labels: Record<string, string> = {
 };
 
 
-export function BackupRestoreDialog({source,preview,busy,onCancel,onConfirm}:{
-  source:string;preview:CanonicalBackupPreview;busy:boolean;onCancel:()=>void;onConfirm:()=>void;
+export function BackupRestoreDialog({source,preview,busy,error,onCancel,onConfirm}:{
+  source:string;preview:CanonicalBackupPreview;busy:boolean;error?:string;onCancel:()=>void;onConfirm:()=>void;
 }) {
   const [confirmed,setConfirmed]=useState(false);
   return <Modal titleId="mm-backup-review-title" busy={busy} onClose={onCancel}>
@@ -25,6 +25,7 @@ export function BackupRestoreDialog({source,preview,busy,onCancel,onConfirm}:{
       <p className="m-0 text-sm"><strong>Total records:</strong> {preview.totalRecords.toLocaleString()}</p>
       {preview.collections.length?preview.collections.map(item=><div key={item.name} className="flex justify-between gap-3 text-sm"><span>{labels[item.name]??item.name}</span><strong>{item.count.toLocaleString()}</strong></div>):<div role="alert" className="rounded-mm-control bg-mm-danger-surface p-3 text-sm text-mm-danger-text">This is an empty backup.</div>}
       <div role="alert" className="rounded-mm-control bg-mm-danger-surface p-3 text-sm leading-6 text-mm-danger-text">Restoring replaces the entire local workspace. Keep a separate verified JSON backup of any existing data before continuing. MoneyManner also requests a safety download before replacement; browsers may block it.</div>
+      {error&&<div role="alert" className="rounded-mm-control bg-mm-danger-surface p-3 text-sm text-mm-danger-text">{error}</div>}
       <CheckControl checked={confirmed} disabled={busy} onChange={setConfirmed} label="I understand that restoring replaces my current workspace, and have backed up any existing data."/>
     </div>
     <div className="flex justify-end gap-2 border-t border-solid border-mm-border p-4"><Button variant="secondary" disabled={busy} onClick={onCancel}>Cancel</Button><Button busy={busy} disabled={!confirmed} onClick={onConfirm}>Restore workspace</Button></div>
