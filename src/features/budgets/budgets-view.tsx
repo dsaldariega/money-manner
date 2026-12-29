@@ -1,4 +1,6 @@
 "use client";
+import {DialogHeader,DialogBody,DialogFooter,dialogContentClass} from "@/components/ui/dialog-parts";
+import {FormDialog} from "@/components/patterns/form-dialog";
 import {StatusBadge} from "@/components/ui/status-badge";
 import {FinancialAmount} from "@/components/patterns/financial-amount";
 import {FinancialProgressCard} from "@/components/patterns/financial-progress-card";
@@ -122,13 +124,12 @@ function periodLabel(period: Period) {
 function BudgetDialog({
   accounts,
   initial,
-  saving,
-  onClose,
+  saving, error, onClose,
   onSave,
 }: {
   accounts: Account[];
   initial: BudgetForm;
-  saving: boolean;
+  saving: boolean; error?:string;
   onClose: () => void;
   onSave: (value: BudgetForm) => void;
 }) {
@@ -150,15 +151,15 @@ function BudgetDialog({
     onSave({ ...form, name: form.name.trim(), amount: String(amount) });
   }
 
-  return <Modal titleId="mm-budget-title" busy={saving} onClose={onClose}><form onSubmit={submit} className="flex flex-col gap-4 p-5 sm:p-6"><h2 id="mm-budget-title" className="m-0 text-xl font-bold">{initial.name?"Edit budget":"Create a budget"}</h2><p className="m-0 text-sm text-mm-muted">Set a spending limit for a category and track expenses from the selected account.</p>
+  return <FormDialog title={<>{initial.name?"Edit budget":"Create a budget"}</>} description={<>Set a spending limit for a category and track expenses from the selected account.</>} busy={saving} size="wide" onClose={onClose} onSubmit={submit} actions={<><Button variant="secondary" disabled={saving} onClick={onClose}>Cancel</Button><Button type="submit" busy={saving}>Save budget</Button></>}>
     <Input label="Budget name" placeholder="e.g. Monthly groceries" value={form.name} onChange={e=>setForm(v=>({...v,name:e.target.value}))} required maxLength={100}/>
     <Select label="Account" value={form.account_id} onValueChange={selectedValue=>setForm(v=>({...v,account_id:selectedValue}))} required><option value="">Choose account</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name} · {a.currency}</option>)}</Select>
     <Select label="Expense category" value={form.category} onValueChange={selectedValue=>setForm(v=>({...v,category:selectedValue}))}>{!categories.includes(form.category)&&<option value={form.category}>{form.category}</option>}{categories.map(c=><option key={c} value={c}>{c}</option>)}</Select>
     <Input label="Budget amount" type="number" value={form.amount} onChange={e=>setForm(v=>({...v,amount:e.target.value}))} required min="0.01" step="any"/>
     <Select label="Budget period" value={form.period} onValueChange={selectedValue=>setForm(v=>({...v,period:selectedValue as Period,end_date:selectedValue==="custom"?v.end_date:""}))}><option value="weekly">Weekly (repeats every 7 days)</option><option value="monthly">Monthly (repeats monthly)</option><option value="yearly">Yearly (repeats annually)</option><option value="custom">Custom date range</option></Select>
     <div className="grid gap-4 @lg:grid-cols-2"><Input label="Start date" type="date" required value={form.start_date} onValueChange={selectedValue=>setForm(v=>({...v,start_date:selectedValue}))}/><Input label={form.period==="custom"?"End date":"End date (optional)"} type="date" required={form.period==="custom"} value={form.end_date} onValueChange={selectedValue=>setForm(v=>({...v,end_date:selectedValue}))} hint={form.period!=="custom"?"Optional expiry date for this budget":undefined}/></div>
-    {formError&&<Alert tone="error">{formError}</Alert>}<div className="mm-dialog-actions flex flex-wrap justify-end gap-2"><Button variant="secondary" disabled={saving} onClick={onClose}>Cancel</Button><Button type="submit" busy={saving}>Save budget</Button></div>
-  </form></Modal>;
+    {(error||formError)&&<Alert tone="error">{error||formError}</Alert>}
+  </FormDialog>;
 }
 export function BudgetsView() {
   const router = useRouter();
@@ -334,7 +335,7 @@ export function BudgetsView() {
     <SectionHeader title="Your budgets" description={filtered.length+" "+(filtered.length===1?"budget":"budgets")}/>
     <FilterToolbar label="Filter budgets" fieldsClassName="@3xl:grid-cols-[minmax(0,1fr)_minmax(0,160px)_minmax(0,150px)]" actions={<Button variant="ghost" busy={loading} iconOnly aria-label="Refresh budgets" onClick={()=>{invalidateWorkspaceQueries();void loadData();}}><RefreshCw className="size-4"/></Button>}><Input label="Search budgets" value={search} placeholder="Search budgets" onChange={e=>setSearch(e.target.value)}/><Select label="Account" value={accountFilter} onValueChange={selectedValue=>setAccountFilter(selectedValue)}><option value="all">All accounts</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</Select><Select label="Period" value={periodFilter} onValueChange={selectedValue=>setPeriodFilter(selectedValue)}><option value="all">All periods</option>{(["weekly","monthly","yearly","custom"] as Period[]).map(p=><option key={p} value={p}>{periodLabel(p)}</option>)}</Select></FilterToolbar>
     {loading?<Card><LoadingState/></Card>:filtered.length===0?<EmptyState title={budgets.length?"No matching budgets":"Start with a spending plan"} description={budgets.length?"Try adjusting your filters.":"Create a budget for a category, choose an account, and MoneyManner will track matching expenses automatically."} icon={<PiggyBank className="size-6"/>} action={!budgets.length&&!accounts.every(a=>a.is_archived)?<Button onClick={openCreate}>Create your first budget</Button>:undefined}/>:<div className="grid gap-4 @3xl:grid-cols-2">{filtered.map(({budget,window,spent,account,remaining,progress})=><FinancialProgressCard key={budget.id} title={budget.name} description={budget.category+" · "+(account?.name??"Unknown account")+" · "+periodLabel(budget.period)} icon={<PiggyBank className="size-5"/>} actions={<ActionMenu label={"Actions for "+budget.name}><ActionMenuItem onClick={()=>{openEdit(budget);}}><Pencil className="size-4"/>Edit budget</ActionMenuItem><ActionMenuItem danger onClick={()=>{setDeleteTarget(budget);}}><Trash2 className="size-4"/>Delete budget</ActionMenuItem></ActionMenu>} figureLabel={window.state==="active"?(remaining<0?"Over budget":"Remaining this period"):window.state==="upcoming"?"Budget limit":"Spent in period"} figure={<FinancialAmount amount={window.state==="active"?Math.abs(remaining):window.state==="upcoming"?Number(budget.amount):spent} currency={account?.currency??"PHP"} tone={window.state==="active"&&remaining<0?"expense":"neutral"}/>} detail={money(spent,account?.currency??"PHP")+" spent of "+money(Number(budget.amount),account?.currency??"PHP")} progressLabel={budget.name+" spending progress"} progress={window.state==="upcoming"?0:progress} progressTone={spent>Number(budget.amount)?"error":progress>=80?"warning":"primary"} progressDetail={<><span>{window.state==="upcoming"?"Begins "+dateLabel(window.start):window.state==="ended"?"Ended "+dateLabel(window.end):dateLabel(window.start)+" – "+dateLabel(window.end)}</span><StatusBadge tone={window.state==="upcoming"?"info":window.state==="ended"?"neutral":remaining<0?"danger":"success"}>{window.state==="active"?(remaining<0?"Over budget":"Active"):window.state==="upcoming"?"Not started":"Completed period"}</StatusBadge></>}/>)}</div>}
-    {dialogOpen&&<BudgetDialog accounts={accounts.filter(a=>!a.is_archived||a.id===editing?.account_id)} initial={form} saving={saving} onClose={()=>setDialogOpen(false)} onSave={saveBudget}/>}
-    {deleteTarget&&<Modal titleId="mm-delete-budget-title" busy={saving} onClose={()=>setDeleteTarget(null)}><div className="flex flex-col gap-4 p-5 sm:p-6"><h2 id="mm-delete-budget-title" className="m-0 text-xl font-bold">Delete this budget?</h2><p className="m-0 text-sm text-mm-muted">This removes the budget limit. Your transactions will not be affected.</p><div className="flex justify-end gap-2"><Button variant="secondary" disabled={saving} onClick={()=>setDeleteTarget(null)}>Cancel</Button><Button variant="danger" busy={saving} onClick={()=>void deleteBudget()}>Delete</Button></div></div></Modal>}
+    {dialogOpen&&<BudgetDialog accounts={accounts.filter(a=>!a.is_archived||a.id===editing?.account_id)} initial={form} saving={saving} error={error} onClose={()=>setDialogOpen(false)} onSave={saveBudget}/>}
+    {deleteTarget&&<Modal titleId="mm-delete-budget-title" busy={saving} onClose={()=>setDeleteTarget(null)} structured><div className={dialogContentClass}><DialogHeader id="mm-delete-budget-title" title={<>Delete this budget?</>}/><DialogBody className="flex flex-col gap-4"><p className="m-0 text-sm text-mm-muted">This removes the budget limit. Your transactions will not be affected.</p></DialogBody><DialogFooter><Button variant="secondary" disabled={saving} onClick={()=>setDeleteTarget(null)}>Cancel</Button><Button variant="danger" busy={saving} onClick={()=>void deleteBudget()}>Delete</Button></DialogFooter></div></Modal>}
   </div>;
 }
