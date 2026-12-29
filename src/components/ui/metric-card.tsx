@@ -8,6 +8,6 @@ export function MetricCard({title,icon,values,detail,featured=false,className,la
  const figures=<div className="flex min-w-0 flex-col gap-1">{values.map((value,i)=><strong key={i} className={cx("mm-financial-figure min-w-0 tracking-tight",featured?"text-mm-hero font-bold":"text-mm-figure font-semibold",!featured&&(tone==="income"?"text-mm-income-text":tone==="expense"?"text-mm-expense-text":tone==="transfer"?"text-mm-transfer-text":undefined))}>{value}</strong>)}</div>;
  const note=detail!=null?<p className={cx("m-0 mt-auto text-xs leading-relaxed",featured?"text-mm-hero-muted":"text-mm-muted")}>{detail}</p>:null;
  return <section className={cx("relative isolate flex w-full min-w-0 max-w-full flex-col gap-2 rounded-mm-card border p-3 @lg:p-4",featured?"min-h-[144px] border-mm-brand bg-mm-brand text-mm-hero-text @lg:col-span-2 @3xl:col-span-3":"border-mm-border bg-mm-surface text-mm-text shadow-mm-card",className)}>
-  {layout==="inline"?<div className="flex min-w-0 items-center gap-2.5">{iconBox}<div className="flex min-w-0 flex-1 flex-col gap-1">{label}{figures}{note}</div></div>:<><div className="flex min-w-0 items-center justify-between gap-2">{label}{iconBox}</div>{figures}{note}</>}
+  {layout==="inline"?<div className="flex min-w-0 items-start gap-2.5">{iconBox}<div className="flex min-w-0 flex-1 flex-col gap-1">{label}{figures}{note}</div></div>:<><div className="flex min-w-0 items-start justify-between gap-2">{label}{iconBox}</div>{figures}{note}</>}
  </section>;
 }

@@ -37,7 +37,7 @@ export function DataTable({headers,columns,children,label="Scrollable data table
  const cols:readonly DataTableColumn[]=columns??(headers??[]).map((header,i)=>({id:String(i),header}));
  const hasState=loading||Boolean(error)||empty;
  const content=<ScrollRegion aria-label={label} aria-busy={loading||undefined} className={cx("mm-table-scroll w-full min-w-0 max-w-full overflow-auto",embedded||footer!=null?undefined:"mm-table-frame",bounded&&"mm-table-scroll-bounded",className)}>
-  <table style={{minWidth}} className="mm-data-table" data-density={density}>
+  <table aria-label={label} style={{minWidth}} className="mm-data-table" data-density={density}>
    {columns&&<colgroup>{cols.map(column=><col key={column.id} style={column.width!==undefined?{width:column.width}:undefined}/>)}</colgroup>}
    <thead className="mm-table-head"><tr>{cols.map(column=><th key={column.id} scope="col" aria-sort={column.sort?.direction} className={cx("whitespace-nowrap",alignClass(column.align))}>
     {column.sort?<button type="button" onClick={column.sort.onToggle} className={cx("mm-focus inline-flex min-h-11 items-center gap-1.5 rounded-mm-control text-inherit",column.align==="end"&&"flex-row-reverse")}>{column.header}{column.sort.direction==="ascending"?<ArrowUp aria-hidden="true" className="size-3.5"/>:column.sort.direction==="descending"?<ArrowDown aria-hidden="true" className="size-3.5"/>:<ArrowUpDown aria-hidden="true" className="size-3.5"/>}</button>:column.header}

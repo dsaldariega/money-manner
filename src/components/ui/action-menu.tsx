@@ -40,5 +40,5 @@ export function ActionMenu({label,visibleLabel,children}:{label:string;visibleLa
 
 export function ActionMenuItem({children,onClick,danger=false,disabled=false}:{children:ReactNode;onClick:()=>void;danger?:boolean;disabled?:boolean}) {
   const close=useContext(MenuCloseContext);
-  return <button type="button" role="menuitem" tabIndex={-1} disabled={disabled} onClick={()=>{close?.();onClick();}} className={cx("mm-icon-action mm-focus flex min-h-mm-control w-full cursor-pointer items-center gap-2 rounded-mm-control border-0 bg-transparent px-3 py-2 text-left text-sm transition-colors hover:bg-mm-hover disabled:cursor-not-allowed disabled:opacity-50",danger?"text-mm-danger-text":"text-mm-text")}>{children}</button>;
+  return <button type="button" role="menuitem" tabIndex={-1} disabled={disabled} onClick={()=>{close?.();onClick();}} className={cx("mm-icon-action mm-focus flex min-h-mm-control w-full cursor-pointer items-center gap-2 rounded-mm-control border-0 bg-transparent px-3 py-2 text-left text-sm break-words transition-colors hover:bg-mm-hover disabled:cursor-not-allowed disabled:opacity-50",danger?"text-mm-danger-text":"text-mm-text")}><span className="flex min-w-0 flex-wrap items-center gap-2 [&>svg]:shrink-0">{children}</span></button>;
 }

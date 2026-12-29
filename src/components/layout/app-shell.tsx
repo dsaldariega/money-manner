@@ -22,7 +22,7 @@ export function AppShell({children}:{children:ReactNode}){
   useEffect(()=>connectWorkspaceRefresh(),[]);
 
  return <div className="min-h-dvh bg-mm-background font-sans text-mm-text">
-  <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-mm-control focus:bg-mm-surface focus:p-3 focus:text-mm-text">Skip to content</a>
+  <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[1700] focus:rounded-mm-control focus:bg-mm-surface focus:p-3 focus:text-mm-text">Skip to content</a>
   <Sidebar navigation={navigation}/>
   {mobileOpen&&<MobileNavigation navigation={navigation} onClose={()=>setMobileOpen(false)}/>}
   <div className="flex min-h-dvh min-w-0 flex-col min-[1200px]:ml-[264px]">

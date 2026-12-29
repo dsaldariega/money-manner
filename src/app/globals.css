@@ -172,7 +172,13 @@ html[data-theme="dark"] {
     }
   }
   .mm-popover { animation: popover-enter 160ms cubic-bezier(.2,.8,.2,1) both; }
-  .mm-financial-figure { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .mm-financial-figure { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; min-width: 0; }
+  .mm-data-table :is(button,a):focus-visible { outline-offset: -2px; }
+  .mm-scroll-region:focus-visible { outline-offset: -2px; }
+  @media (forced-colors: active) {
+    .mm-focus:focus-visible { outline: 2px solid Highlight; }
+    .mm-data-table > .mm-table-head > tr > th { border-bottom-color: CanvasText; }
+  }
   .mm-dialog-title { font-size: 1.25rem; line-height: 1.35; font-weight: 600; letter-spacing: -.015em; }
   .mm-filter-bar { gap: .75rem; }
   .mm-toast { animation: toast-enter 220ms cubic-bezier(.2,.8,.2,1) both; }
@@ -301,5 +307,6 @@ html[data-theme="dark"] {
 @keyframes backdrop-enter { from { opacity:0; } to { opacity:1; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; }
+  .mm-icon-action { transition: none; }
   .mm-popover, .mm-toast, .mm-accordion-content, dialog[open], dialog[open][data-drawer="true"], dialog[open]::backdrop { animation: none; }
 }
