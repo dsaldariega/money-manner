@@ -153,3 +153,6 @@ Before releasing, complete the local lint, typecheck, test and production build 
 
 
 For the current architecture and release gate, see [`Phase 8.12E — Final verification`](docs/architecture/moneymanner-phase-8-12e-final-verification.md). The earlier Phase 8.11 financial verification matrix remains applicable. All runtime acceptance checks are pending until executed locally.
+
+
+UI consistency and release verification: see [Phase 8.13E — UI regression review](docs/architecture/moneymanner-phase-8-13e-ui-verification.md). Existing Phase 8.12E architecture and Phase 8.11 financial checks still apply. All runtime checks remain pending until executed locally.

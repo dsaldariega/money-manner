@@ -88,7 +88,7 @@ export function ReportsView() {
 
 
   return <div className="flex min-w-0 flex-col gap-6 @3xl:gap-8">
-    <PageHeader title="Reports" description="Review your income, spending, and cash flow from your locally stored transactions." actions={<div className="flex flex-wrap items-end gap-2"><ReportingPeriodSelect value={period} onChange={next=>{if(next!==period){setLoading(true);setReport(null);setPeriod(next);}}}/><Button variant="ghost" busy={loading} iconOnly aria-label="Refresh reports" onClick={()=>{invalidateWorkspaceQueries();void load();}}><RefreshCw className="size-4"/></Button></div>}/>
+    <PageHeader title="Reports" description="Review your income, spending, and cash flow from your locally stored transactions." actions={<div className="flex flex-wrap items-end gap-2"><ReportingPeriodSelect value={period} onChange={next=>{if(next!==period){loadSequence.current+=1;setLoading(true);setReport(null);setPeriod(next);}}}/><Button variant="ghost" busy={loading} iconOnly aria-label="Refresh reports" onClick={()=>{invalidateWorkspaceQueries();void load();}}><RefreshCw className="size-4"/></Button></div>}/>
     {error&&<div role="alert" className="flex items-center justify-between gap-2 rounded-mm-control bg-mm-danger-surface p-3 text-sm text-mm-danger-text">{error}<button type="button" className="mm-focus border-0 bg-transparent text-mm-danger-text" aria-label="Dismiss error" onClick={()=>setError("")}><X className="size-5"/></button></div>}
     {loading&&!report?<Card><LoadingState/></Card>:report&&<>
       <p className="m-0 text-xs text-mm-muted">Reporting period: {period==="all"?"All recorded history through "+dateLabel(report.range.end):dateLabel(report.range.start)+" – "+dateLabel(report.range.end)}</p>

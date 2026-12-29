@@ -3,7 +3,7 @@ import {X} from "lucide-react";
 import {Button} from "./button";
 import {cx} from "./classes";
 
-export const dialogContentClass="flex min-h-0 min-w-0 max-h-[calc(100dvh-1.5rem)] flex-col overflow-hidden sm:max-h-[calc(100dvh-3rem)]";
+export const dialogContentClass="flex min-h-0 min-w-0 max-h-[calc(100dvh-1.5rem)] flex-col overflow-hidden rounded-[inherit] sm:max-h-[calc(100dvh-3rem)]";
 export function DialogHeader({id,title,description,onClose,busy=false,icon}:{id:string;title:ReactNode;description?:ReactNode;onClose?:()=>void;busy?:boolean;icon?:ReactNode}){
  return <header className="flex shrink-0 items-start gap-3 border-b border-mm-border px-5 py-4 sm:px-6">
   {icon&&<div aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-mm-control bg-mm-selected text-mm-primary">{icon}</div>}
@@ -12,7 +12,7 @@ export function DialogHeader({id,title,description,onClose,busy=false,icon}:{id:
  </header>;
 }
 export function DialogBody({className,...props}:ComponentPropsWithRef<"div">){
- return <div {...props} className={cx("@container min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6",className)}/>;
+ return <div {...props} className={cx("@container min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain [&>*]:shrink-0 px-5 py-4 sm:px-6",className)}/>;
 }
 export function DialogFooter({className,...props}:ComponentPropsWithRef<"div">){
  return <div {...props} className={cx("flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-mm-border bg-mm-surface px-5 py-4 sm:px-6",className)}/>;
