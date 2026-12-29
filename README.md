@@ -137,3 +137,7 @@ Other important files:
 ## Important note
 
 MoneyManner is a personal finance tracking tool, not a bank or financial institution. It does not provide financial, tax, or investment advice. Verify important records independently and never store banking passwords, card PINs, or other banking credentials in the app.
+
+## Vercel Web Analytics
+
+The production-only Analytics component is integrated using @vercel/analytics 2.0.1. Enable Web Analytics for the existing Vercel project before the approved production deployment. It requires VERCEL_ENV=production, and sends only page-view events on static app routes with query strings and fragments removed. It respects browser opt-out and privacy signals. See Settings > Privacy preferences and the privacy policy. No financial data or custom events are sent. Local and preview runs do not mount the tracker. Verify network requests and the analytics dashboard only after the approved release. See https://vercel.com/docs/analytics/quickstart and https://vercel.com/docs/analytics/privacy-policy.

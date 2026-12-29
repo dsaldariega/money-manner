@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { PageHeader } from "@/components/ui/page-header";
+import { AnalyticsPreference } from "@/components/analytics-preference";
 
 import { getLocalDatabase } from "@/database";
 import { useThemeMode } from "@/components/theme-provider";
@@ -128,6 +129,7 @@ export function LocalSettingsManager() {
       <Card className="flex flex-col gap-4"><h2 className="m-0 flex items-center gap-2 text-lg font-semibold"><Settings className="size-5 text-mm-primary"/>General preferences</h2><Select label="Default currency" value={currency} disabled={loading||saving} onChange={event=>void saveCurrency(event.target.value)}>{currencies.map(item=><option key={item.code} value={item.code}>{item.code} — {item.name}</option>)}</Select><p className="m-0 text-xs leading-5 text-mm-muted">Used as the default currency when creating new accounts. Existing account currencies are not changed.</p></Card>
       <Card className="flex flex-col gap-4"><h2 className="m-0 flex items-center gap-2 text-lg font-semibold"><Palette className="size-5 text-mm-primary"/>Appearance</h2><p className="m-0 text-sm text-mm-muted">Choose how MoneyManner looks on this device.</p><div className="flex flex-wrap gap-2" aria-label="Appearance preference">{([{value:"system",label:"System",icon:Monitor},{value:"light",label:"Light",icon:Sun},{value:"dark",label:"Dark",icon:Moon}] as const).map(item=><Button key={item.value} variant={preference===item.value?"primary":"secondary"} aria-pressed={preference===item.value} onClick={()=>setPreference(item.value)}><item.icon className="size-4"/>{item.label}</Button>)}</div></Card>
     </div>
+    <Card className="flex flex-col gap-3"><h2 className="m-0 text-lg font-semibold">Privacy preferences</h2><AnalyticsPreference/><a href="/privacy" className="mm-focus self-start text-sm font-semibold text-mm-primary">Read the privacy policy</a></Card>
     <Card className="flex flex-col gap-4"><div><h2 className="m-0 flex items-center gap-2 text-lg font-semibold"><Download className="size-5 text-mm-primary"/>Backup &amp; Restore</h2><p className="mt-2 mb-0 text-sm leading-6 text-mm-muted">Save a complete copy of your MoneyManner data or restore it on another device. Choose your device or Google Drive as the backup location.</p></div>
       <div className="grid min-w-0 gap-4 lg:grid-cols-2">
         <Card className="flex flex-col gap-3"><h3 className="m-0 flex items-center gap-2 text-base font-semibold"><FolderOpen className="size-5 text-mm-primary"/>On this device</h3><p className="m-0 text-sm leading-6 text-mm-muted">Export or restore a complete JSON backup. Restoring replaces the current workspace; transaction CSV imports remain additive from the Transactions page.</p>

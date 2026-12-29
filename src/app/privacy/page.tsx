@@ -35,6 +35,15 @@ const sections = [
     ],
   },
   {
+    icon: <Lock />,
+    title: "Anonymous usage analytics",
+    paragraphs: [
+      "The production deployment may use Vercel Web Analytics for aggregate page-view and visitor statistics. Vercel may process browser, device, approximate location, referrer and event timing information; it describes its analytics service as cookie-free and not designed to identify individual users.",
+      "MoneyManner sends only recognized static page URLs with query strings and fragments removed. No financial records, account names, balances, transaction descriptions, Google Drive credentials or custom interaction events are intentionally sent to analytics.",
+      "You can disable usage analytics under Settings on this browser. Browser Do Not Track and Global Privacy Control signals are respected. Local development and preview deployments do not mount the analytics component."
+    ],
+  },
+  {
     icon: <Database />,
     title: "Retention and deletion",
     paragraphs: [

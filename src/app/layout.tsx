@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import "./globals.css";
 import { BRAND_NAME, BRAND_DESCRIPTION } from "@/lib/brand";
 import { Roboto } from "next/font/google";
+import { WebAnalytics } from "@/components/web-analytics";
 import { AppShell } from "@/components/app-shell";
 import { ThemeProvider, type ThemePreference } from "@/components/theme-provider";
 
@@ -35,6 +36,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <ThemeProvider initialPreference={initialPreference}>
           <AppShell>{children}</AppShell>
         </ThemeProvider>
+        {process.env.NODE_ENV==="production"&&process.env.VERCEL_ENV==="production"&&<WebAnalytics/>}
       </body>
     </html>
   );
