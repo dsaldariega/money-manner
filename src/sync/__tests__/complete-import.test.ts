@@ -167,6 +167,7 @@ test("downloadable sample backup validates and restores a populated workspace", 
   const db = getLocalDatabase();
   assert.equal(await db.accounts.count(), 3);
   assert.equal(await db.transactions.count(), 30);
+  assert.match((await db.transactions.get("sample-tx-001"))!.transaction_date,/^\d{4}-\d{2}-\d{2}$/);
   assert.equal(await db.categories.count(), 8);
   assert.equal(await db.budgets.count(), 3);
   assert.equal(await db.goals.count(), 3);

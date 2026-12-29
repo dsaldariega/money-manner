@@ -50,6 +50,7 @@ const actionLabels: Record<string, string> = {
   "recurring.resumed": "Resumed a recurring schedule",
   "subscription.payment_deleted": "Deleted a subscription payment",
   "recurring.deleted": "Deleted a recurring schedule",
+  "recurring.match_unlinked": "Unlinked a recurring transaction match",
   "recurring.entries_generated": "Generated recurring entries",
   "subscription.created": "Created a subscription",
   "subscription.updated": "Updated a subscription",

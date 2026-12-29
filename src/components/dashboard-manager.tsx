@@ -215,12 +215,6 @@ export function DashboardManager() {
             accountMap.get(t.account_id)?.currency === selectedCurrency),
       )
     : [], [range, transactions, selectedCurrency, accountMap]);
-  const income = periodTransactions
-    .filter((t) => t.transaction_type === "income")
-    .reduce((sum, t) => sum + Number(t.amount), 0);
-  const expenses = periodTransactions
-    .filter((t) => t.transaction_type === "expense")
-    .reduce((sum, t) => sum + Number(t.amount), 0);
   const activeGoals = goals.filter(
     (goal) =>
       goal.status === "active" &&
@@ -230,25 +224,13 @@ export function DashboardManager() {
   const incomeByCurrency = currencies
     .map((currency) => ({
       currency,
-      amount: periodTransactions
-        .filter(
-          (t) =>
-            t.transaction_type === "income" &&
-            accountMap.get(t.account_id)?.currency === currency,
-        )
-        .reduce((sum, t) => sum + Number(t.amount), 0),
+      amount: sumCurrencyAmounts(periodTransactions.filter(t=>t.transaction_type==="income"&&accountMap.get(t.account_id)?.currency===currency).map(t=>Number(t.amount)),currency),
     }))
     .filter((item) => item.amount > 0);
   const expenseByCurrency = currencies
     .map((currency) => ({
       currency,
-      amount: periodTransactions
-        .filter(
-          (t) =>
-            t.transaction_type === "expense" &&
-            accountMap.get(t.account_id)?.currency === currency,
-        )
-        .reduce((sum, t) => sum + Number(t.amount), 0),
+      amount: sumCurrencyAmounts(periodTransactions.filter(t=>t.transaction_type==="expense"&&accountMap.get(t.account_id)?.currency===currency).map(t=>Number(t.amount)),currency),
     }))
     .filter((item) => item.amount > 0);
   const goalsByCurrency = currencies
@@ -284,7 +266,7 @@ export function DashboardManager() {
       const key = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, "0")}`;
       const rows = transactions.filter(
         (t) =>
-          t.transaction_date.startsWith(key) &&
+          t.transaction_date.startsWith(key) && t.transaction_date<=isoDate(dateOnly(now)) &&
           t.transaction_type !== "transfer" && !isLoanFinancingEntry(t.id) &&
           (selectedCurrency === "all" ||
             accountMap.get(t.account_id)?.currency === selectedCurrency),
@@ -312,7 +294,7 @@ export function DashboardManager() {
         const currency = accountMap.get(t.account_id)?.currency ?? "PHP";
         const key = `${currency}::${name}`;
         const current = totals.get(key) ?? { name, amount: 0, currency };
-        current.amount += Number(t.amount);
+        current.amount = sumCurrencyAmounts([current.amount,Number(t.amount)],currency);
         totals.set(key, current);
       });
     return Array.from(totals.values())

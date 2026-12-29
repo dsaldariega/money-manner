@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Modal } from "@/components/ui/modal";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Alert } from "@/components/ui/alert";
 import { LoadingState } from "@/components/ui/loading-state";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -18,7 +19,7 @@ import { cx } from "@/components/ui/classes";
 import {isManagedLedgerEntry,isLoanFinancingEntry} from "@/domain/ledger-kind";
 import { accountBalance } from "@/domain/ledger";
 import { formatCurrency } from "@/domain/currency";
-import { listLocalAccounts, listLocalTransactions, saveLocalTransaction, saveLocalTransfer, updateLocalTransaction, removeLocalTransaction } from "@/database";
+import { listLocalAccounts, listLocalTransactions, saveLocalTransaction, saveLocalTransfer, updateLocalTransaction, removeLocalTransaction, unlinkLocalRecurringMatch } from "@/database";
 import { importLocalTransactionBatch } from "@/database/csv-import";
 import { parseTransactionsCsv, serializeTransactionsCsv, type TransactionCsvRow } from "@/sync/transaction-csv";
 import { SuccessToast } from "@/components/success-toast";
@@ -195,6 +196,8 @@ export function TransactionsManager() {
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [form, setForm] = useState<FormValue>(blankForm());
   const [deleteTarget, setDeleteTarget] = useState<Transaction | null>(null);
+  const [unlinkTarget,setUnlinkTarget]=useState<Transaction|null>(null);
+  const [unlinkError,setUnlinkError]=useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [search, setSearch] = useState("");
@@ -238,7 +241,10 @@ export function TransactionsManager() {
   useEffect(() => {
     let active = true;
     queueMicrotask(() => { if (active) void loadData(); });
-    return () => { active = false; loadController.current?.abort(); };
+    let timer:number|undefined;
+    const refresh=()=>{window.clearTimeout(timer);timer=window.setTimeout(()=>{if(active)void loadData();},80);};
+    window.addEventListener("budgetnest:data-changed",refresh);
+    return () => { active = false; window.clearTimeout(timer);window.removeEventListener("budgetnest:data-changed",refresh);loadController.current?.abort(); };
   }, [loadData]);
 
   function openCreate() {
@@ -564,7 +570,8 @@ export function TransactionsManager() {
             setNotice(`Generated ${sampleRows.length.toLocaleString()} sample transactions for your ${account.name} account. Review the CSV before importing.`);
 
   }
-  const actionsFor=(t:Transaction)=>isManagedLedgerEntry(t)?<span className="text-xs text-mm-muted">Managed by {t.id.startsWith("loan-")?"Loans":t.id.startsWith("subscription-")?"Subscriptions":t.id.startsWith("goal-")?"Savings Goals":"Recurring"}</span>:<><Button variant="ghost" iconOnly aria-label="Edit transaction" title="Edit transaction" disabled={t.transaction_type==="transfer"} onClick={()=>openEdit(t)}><Pencil className="size-4"/></Button><Button variant="danger" iconOnly aria-label={t.transfer_group_id?"Delete transfer":"Delete transaction"} title={t.transfer_group_id?"Delete transfer":"Delete transaction"} onClick={()=>setDeleteTarget(t)}><Trash2 className="size-4"/></Button></>;
+  async function unlinkMatch(){if(!unlinkTarget?.recurring_rule_id||saving)return;setSaving(true);setUnlinkError("");try{await unlinkLocalRecurringMatch(unlinkTarget.id,unlinkTarget.recurring_rule_id);setUnlinkTarget(null);setNotice("Recurring match unlinked. Transaction retained.");await loadData();}catch(cause){setUnlinkError(cause instanceof Error?cause.message:"Unable to unlink transaction.");}finally{setSaving(false);}}
+  const actionsFor=(t:Transaction)=>t.recurring_rule_id&&!isManagedLedgerEntry({id:t.id})?<Button variant="secondary" onClick={()=>{setUnlinkError("");setUnlinkTarget(t);}}>Unlink match</Button>:isManagedLedgerEntry(t)?<span className="text-xs text-mm-muted">Managed by {t.id.startsWith("loan-")?"Loans":t.id.startsWith("subscription-")?"Subscriptions":t.id.startsWith("goal-")?"Savings Goals":"Recurring"}</span>:<><Button variant="ghost" iconOnly aria-label="Edit transaction" title="Edit transaction" disabled={t.transaction_type==="transfer"} onClick={()=>openEdit(t)}><Pencil className="size-4"/></Button><Button variant="danger" iconOnly aria-label={t.transfer_group_id?"Delete transfer":"Delete transaction"} title={t.transfer_group_id?"Delete transfer":"Delete transaction"} onClick={()=>setDeleteTarget(t)}><Trash2 className="size-4"/></Button></>;
   return <div className="flex min-w-0 flex-col gap-6 @3xl:gap-8">
     <PageHeader title="Transactions" description="Track every peso coming in, going out, or moving between accounts." actions={<Button onClick={openCreate} disabled={!activeAccounts.length}><Plus className="size-4"/>Add transaction</Button>}/>
     {error&&<Alert tone="error" onClose={()=>setError("")}>{error}</Alert>}<SuccessToast message={notice} onClose={()=>setNotice("")}/>
@@ -587,6 +594,7 @@ export function TransactionsManager() {
     </>}
     {importOpen&&<Modal titleId="mm-csv-import-title" busy={importing} onClose={()=>setImportOpen(false)}><div className="flex flex-col gap-4 p-5 sm:p-6"><h2 id="mm-csv-import-title" className="m-0 text-xl font-bold">Import MoneyManner CSV</h2><p className="m-0 break-all text-sm text-mm-muted">{importName}</p><Alert>MoneyManner and legacy BudgetNest transaction CSV exports are supported. Accounts must already exist on this device. Existing records and linked system transactions are not imported again.</Alert>{error&&<Alert tone="error">{error}</Alert>}<p className="m-0 text-sm font-semibold">{importRows.length} ready to import · {importErrors.length} issues</p>{importErrors.length>0&&<Alert tone="warning">{importErrors.slice(0,5).map((message,i)=><p key={i} className="m-0 break-words">{message}</p>)}{importErrors.length>5&&<p className="m-0 text-xs">And {importErrors.length-5} more issue(s).</p>}</Alert>}{!importRows.length&&<Alert>There are no new valid transactions to import.</Alert>}{error&&<Alert tone="error">{error}</Alert>}<div className="flex justify-end gap-2"><Button variant="secondary" disabled={importing} onClick={()=>setImportOpen(false)}>Cancel</Button><Button busy={importing} disabled={!importRows.length} onClick={()=>void confirmImport()}>Import {importRows.length} entries</Button></div></div></Modal>}
     {dialogOpen&&<TransactionDialog editing={Boolean(editing)} accounts={activeAccounts} initial={form} saving={saving} onClose={()=>setDialogOpen(false)} onSave={saveTransaction}/>}
+    {unlinkTarget&&<ConfirmDialog title="Unlink recurring match?" description="The manual transaction will remain in your account history. The schedule will not rewind or recreate an earlier occurrence automatically. You can edit or delete this transaction after unlinking." confirmLabel="Unlink match" busy={saving} error={unlinkError} onCancel={()=>setUnlinkTarget(null)} onConfirm={()=>void unlinkMatch()}/>}
     {deleteTarget&&<Modal titleId="mm-delete-transaction-title" busy={saving} onClose={()=>setDeleteTarget(null)}><div className="flex flex-col gap-4 p-5 sm:p-6"><h2 id="mm-delete-transaction-title" className="m-0 text-xl font-bold">{deleteTarget.transfer_group_id?"Delete this transfer?":"Delete this transaction?"}</h2><p className="m-0 text-sm text-mm-muted">{deleteTarget.transfer_group_id?"This removes both matching entries from the source and destination accounts.":"This transaction will be removed and the account balance will be recalculated."}</p><Card><p className="m-0 font-semibold">{deleteTarget.category??(deleteTarget.transaction_type==="transfer"?"Account transfer":"Uncategorised")}</p>{deleteTarget.description?.trim()&&<p className="mt-1 mb-0 text-sm text-mm-muted">{deleteTarget.description.trim()}</p>}<p className="mt-1 mb-2 text-xs text-mm-muted">{dateLabel(deleteTarget.transaction_date)} · {accountById.get(deleteTarget.account_id)?.name??"Unknown account"}</p><TransactionAmount item={deleteTarget} currency={accountById.get(deleteTarget.account_id)?.currency??"PHP"}/></Card><Alert tone="warning">Deleting financial records cannot be undone from the Transactions screen. If you may need this record later, export a backup first.</Alert><div className="flex justify-end gap-2"><Button variant="secondary" disabled={saving} onClick={()=>setDeleteTarget(null)}>Cancel</Button><Button variant="danger" busy={saving} onClick={()=>void deleteTransaction()}>Delete</Button></div></div></Modal>}
   </div>;
 }

@@ -9,6 +9,7 @@ import {
 import {
   listLocalActivity,
   queryLocalActivityPage,
+  unlinkLocalRecurringMatch,
   listLocalRecurringRules,
   saveLocalRecurringRule,
   generateLocalRecurringEntries,
@@ -362,4 +363,11 @@ test("activity paging can reach older matching records",async()=>{
  await db.activity.bulkAdd(Array.from({length:5101},(_,i)=>({id:"activity-"+i,action:"transaction.created",entity_type:"transaction",entity_id:"entry-"+i,details:{},created_at:new Date(Date.parse(now)+i*1000).toISOString(),createdAt:now,updatedAt:now})));
  const result=await queryLocalActivityPage({page:51,pageSize:100,entityType:"transaction"});
  assert.equal(result.count,5101);assert.equal(result.rows.length,1);assert.equal(result.rows[0].id,"activity-0");
+});
+
+test("unlinking a matched manual transaction preserves the entry and schedule cursor",async()=>{
+ const db=getLocalDatabase(),now="2026-12-01T00:00:00.000Z";
+ await db.transactions.put({id:"manual-match",account_id:"cash",transaction_type:"expense",amount:10,category:"Food",description:null,transaction_date:"2026-12-01",transfer_group_id:null,transfer_direction:null,recurring_rule_id:"rule",recurring_occurrence_date:"2026-12-01",createdAt:now,updatedAt:now});
+ await unlinkLocalRecurringMatch("manual-match","rule");
+ const row=await db.transactions.get("manual-match");assert.equal(row?.amount,10);assert.equal(row?.recurring_rule_id,null);assert.equal(row?.recurring_occurrence_date,null);assert.equal(row?.deletedAt,undefined);
 });

@@ -156,7 +156,10 @@ export function AccountsManager() {
   useEffect(() => {
     let active = true;
     queueMicrotask(() => { if (active) void loadAccounts(); });
-    return () => { active = false; loadController.current?.abort(); };
+    let timer:number|undefined;
+    const refresh=()=>{window.clearTimeout(timer);timer=window.setTimeout(()=>{if(active)void loadAccounts();},80);};
+    window.addEventListener("budgetnest:data-changed",refresh);
+    return () => { active = false; window.clearTimeout(timer);window.removeEventListener("budgetnest:data-changed",refresh);loadController.current?.abort(); };
   }, [loadAccounts]);
 
   useEffect(() => {

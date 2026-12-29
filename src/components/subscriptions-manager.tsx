@@ -139,7 +139,10 @@ export function SubscriptionsManager() {
   useEffect(() => {
     let active = true;
     queueMicrotask(() => { if (active) void loadData(); });
-    return () => { active = false; loadController.current?.abort(); };
+    let timer:number|undefined;
+    const refresh=()=>{window.clearTimeout(timer);timer=window.setTimeout(()=>{if(active)void loadData();},80);};
+    window.addEventListener("budgetnest:data-changed",refresh);
+    return () => { active = false; window.clearTimeout(timer);window.removeEventListener("budgetnest:data-changed",refresh);loadController.current?.abort(); };
   }, [loadData]);
 
   const accountById = useMemo(() => new Map(accounts.map(a => [a.id, a])), [accounts]);

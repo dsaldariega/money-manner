@@ -142,25 +142,29 @@ export async function updateLocalTransaction(id: string, patch: Partial<Omit<Tra
   await recordLocalActivity("transaction.updated", "transaction", row.id, { amount: row.amount, transaction_type: row.transaction_type });
   return row;
 }
-export async function removeLocalTransaction(id: string) {
-  if (id.startsWith("loan-") || id.startsWith("loan-payment-") || id.startsWith("subscription-payment-") || id.startsWith("goal-contribution-") || id.startsWith("recurring-")) {
-    throw new Error("Linked financial transactions must be deleted from their source record.");
-  }
-  const db = getLocalDatabase();
-  const existing = await db.transactions.get(id);
-  if (!existing || existing.deletedAt) return;
-  if(existing.recurring_rule_id)throw new Error("This entry fulfills a recurring schedule and must be reconciled before deleting.");
-  if (existing.transfer_group_id) {
-    await db.transaction("rw", db.transactions, async () => {
-      const siblings = await db.transactions.where("transfer_group_id").equals(existing.transfer_group_id!).toArray();
-      const now = timestamp();
-      for (const row of siblings) if (!row.deletedAt) await db.transactions.put({ ...row, updatedAt: now, deletedAt: now });
-    });
-    await recordLocalActivity("transaction.deleted", "transaction", id, { transfer_group_id: existing.transfer_group_id });
-    return;
-  }
-  await new LocalRepository(db.transactions).remove(id);
-  await recordLocalActivity("transaction.deleted", "transaction", id, { amount: existing.amount });
+export async function unlinkLocalRecurringMatch(id:string,expectedRuleId:string){
+ const db=getLocalDatabase();
+ const row=await db.transaction("rw",db.transactions,db.recurring_rules,async()=>{
+  const row=await db.transactions.get(id);
+  if(!row||row.deletedAt||row.recurring_rule_id!==expectedRuleId||["loan-","subscription-payment-","goal-contribution-","recurring-"].some(prefix=>id.startsWith(prefix)))throw new Error("Only a matched manual transaction can be unlinked.");
+  await db.transactions.put({...row,recurring_rule_id:null,recurring_occurrence_date:null,updatedAt:timestamp()});
+  return row;
+ });
+ await recordLocalActivity("recurring.match_unlinked","transaction",id,{rule_id:row.recurring_rule_id});
+}
+export async function removeLocalTransaction(id:string){
+ if(["loan-","subscription-payment-","goal-contribution-","recurring-"].some(prefix=>id.startsWith(prefix)))throw new Error("Linked financial transactions must be deleted from their source record.");
+ const db=getLocalDatabase();
+ const existing=await db.transaction("rw",db.transactions,async()=>{
+  const row=await db.transactions.get(id);
+  if(!row||row.deletedAt)return null;
+  if(row.recurring_rule_id)throw new Error("Unlink the recurring match before deleting.");
+  const now=timestamp();
+  const rows=row.transfer_group_id?await db.transactions.where("transfer_group_id").equals(row.transfer_group_id).toArray():[row];
+  await db.transactions.bulkPut(rows.filter(item=>!item.deletedAt).map(item=>({...item,updatedAt:now,deletedAt:now})));
+  return row;
+ });
+ if(existing)await recordLocalActivity("transaction.deleted","transaction",id,existing.transfer_group_id?{transfer_group_id:existing.transfer_group_id}:{amount:existing.amount});
 }
 export async function saveLocalTransfer(input: Omit<TransactionInput, "id" | "transfer_direction" | "transfer_group_id"> & { destinationAccountId: string }, recordActivity = true) {
   const db = getLocalDatabase();
@@ -472,7 +476,7 @@ export async function generateLocalRecurringEntries(throughDate: string) {
       for (const occurrenceDate of dates) {
         const id = "recurring-" + rule.id + "-" + occurrenceDate;
         const existing = await db.transactions.get(id);
-        if (existing) {skippedCount++;continue;}
+        if (existing || existingTransactions.some(t=>!t.deletedAt&&t.recurring_rule_id===rule.id&&t.recurring_occurrence_date===occurrenceDate)) {skippedCount++;continue;}
         const manual=existingTransactions.find(t=>hasMatchingManualRecurringTransaction({...rule,category_id:category.name},occurrenceDate,[t]));
         if(manual){manual.recurring_rule_id=rule.id;manual.recurring_occurrence_date=occurrenceDate;manual.updatedAt=now;await db.transactions.put(manual);skippedCount++;continue;}
         await db.transactions.add({
