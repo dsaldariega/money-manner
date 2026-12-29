@@ -12,12 +12,13 @@ const variants = {
 export type ButtonProps = ComponentPropsWithRef<"button"> & {
   variant?: keyof typeof variants;
   busy?: boolean;
+  iconOnly?: boolean;
 };
 
-export function Button({ variant = "primary", type = "button", busy = false, disabled, className, children, ...props }: ButtonProps) {
+export function Button({ variant = "primary", type = "button", busy = false, iconOnly = false, disabled, className, children, ...props }: ButtonProps) {
   return (
     <button {...props} type={type} disabled={disabled || busy} aria-busy={busy || undefined}
-      className={cx("mm-focus inline-flex min-h-[44px] max-w-full cursor-pointer items-center justify-center gap-2 rounded-mm-control border border-solid px-4 py-2 font-sans text-sm font-semibold leading-5 transition-colors disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none", variants[variant], className)}>
+      className={cx("mm-focus inline-flex min-h-[44px] max-w-full cursor-pointer items-center justify-center gap-2 rounded-mm-control border border-solid py-2.5 font-sans text-sm font-semibold leading-5 transition-[background-color,color,opacity,transform] motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none", iconOnly ? "size-11 shrink-0 p-0" : "px-4", variants[variant], className)}>
       {busy && <LoaderCircle aria-hidden="true" className="size-4 shrink-0 animate-spin motion-reduce:animate-none" />}
       {children}
     </button>

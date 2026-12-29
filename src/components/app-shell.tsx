@@ -50,17 +50,17 @@ const slides = [
 ];
 
 function Brand() {
-  return <div className="flex min-w-0 items-center gap-2"><Image src="/brand/moneymanner-mark.svg" alt="" width={36} height={36} className="shrink-0" /><span className="truncate text-lg font-bold tracking-tight">{BRAND_NAME}</span></div>;
+  return <div className="flex min-w-0 items-center gap-3"><Image src="/brand/moneymanner-mark.svg" alt="" width={36} height={36} className="shrink-0" /><div className="min-w-0"><div className="truncate text-lg font-bold tracking-tight">{BRAND_NAME}</div><div className="truncate text-xs text-mm-muted">Personal finance</div></div></div>;
 }
 function Navigation({pathname,onSelect}:{pathname:string;onSelect?:()=>void}) {
   return <nav aria-label="Main navigation" className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-4">
     {navGroups.map(group=><div key={group.label}>
-      <p className="mt-0 mb-2 px-3 text-xs font-semibold tracking-wider text-mm-muted uppercase">{group.label}</p>
+      <p className="mt-0 mb-2 px-3 text-xs font-semibold tracking-wide text-mm-muted uppercase">{group.label}</p>
       <div className="flex flex-col gap-1">{group.items.map(item=>{
         const selected=pathname===item.href;
         return <Link key={item.href} href={item.href} aria-current={selected?"page":undefined} onClick={onSelect}
-          className={cx("mm-focus flex min-h-[44px] items-center gap-3 rounded-mm-control px-3 py-2 text-sm no-underline hover:bg-mm-hover",selected?"bg-mm-hover font-semibold text-mm-primary":"text-mm-muted")}>
-          <item.icon aria-hidden="true" className="size-5 shrink-0"/><span>{item.label}</span>{selected&&<span aria-hidden="true" className="ml-auto size-1.5 rounded-full bg-mm-primary"/>}
+          className={cx("mm-focus flex min-h-[44px] items-center gap-3 rounded-mm-control px-3 py-2 text-sm no-underline transition-colors hover:bg-mm-hover group",selected?"bg-mm-selected font-semibold text-mm-primary":"text-mm-text")}>
+          <item.icon aria-hidden="true" className="size-5 shrink-0 transition-transform motion-safe:group-hover:scale-105"/><span>{item.label}</span>{selected&&<span aria-hidden="true" className="ml-auto size-1.5 rounded-full bg-mm-primary"/>}
         </Link>;
       })}</div>
     </div>)}
@@ -224,11 +224,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const selectedAppearance=appearances.find(item=>item.value===preference)??appearances[0];
   const email=googleDriveEmail||"Local workspace";
   const toggle=(value:NonNullable<typeof panel>)=>setPanel(current=>current===value?null:value);
-  const panelClass="absolute right-0 top-full z-40 mt-2 max-h-[calc(100dvh-5rem)] w-[min(360px,calc(100vw-2rem))] overflow-y-auto rounded-mm-card border border-solid border-mm-border bg-mm-surface p-2 text-mm-text shadow-xl";
+  const panelClass="absolute right-0 top-full z-40 mt-3 max-h-[calc(100dvh-5rem)] w-[min(380px,calc(100vw-2rem))] overflow-y-auto rounded-mm-card border border-solid border-mm-border bg-mm-surface p-2 text-mm-text shadow-xl";
   return (
     <div onClickCapture={handleNavigationClick} className="min-h-dvh bg-mm-background font-sans text-mm-text">
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-mm-control focus:bg-mm-surface focus:p-3 focus:text-mm-text">Skip to content</a>
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[252px] flex-col border-r border-solid border-mm-border bg-mm-surface min-[1200px]:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[264px] flex-col border-r border-solid border-mm-border bg-mm-surface min-[1200px]:flex">
         <div className="flex h-[68px] shrink-0 items-center border-b border-solid border-mm-border px-5"><Brand/></div>
         <Navigation pathname={pathname}/>
         <div className="m-3 rounded-mm-card bg-mm-hover p-3 text-xs leading-5 text-mm-muted"><strong className="text-mm-text">A little progress adds up.</strong><div>Build a clearer picture of your money, one entry at a time.</div></div>
@@ -239,10 +239,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Navigation pathname={pathname} onSelect={()=>setMobileOpen(false)}/>
         </div>
       </Modal>}
-      <div className="flex min-h-dvh min-w-0 flex-col min-[1200px]:ml-[252px]">
-        <header className="sticky top-0 z-20 flex h-[60px] items-center gap-1 border-b border-solid border-mm-border bg-mm-background px-3 sm:h-[68px] sm:px-5">
+      <div className="flex min-h-dvh min-w-0 flex-col min-[1200px]:ml-[264px]">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-1 border-b border-solid border-mm-border bg-mm-surface/95 px-3 backdrop-blur-md sm:h-[72px] sm:px-6">
           <button type="button" className={cx(iconButton,"min-[1200px]:hidden")} aria-label="Open navigation" aria-expanded={mobileOpen} onClick={()=>{setPanel(null);setMobileOpen(true);}}><Menu className="size-6"/></button>
           <div className="mr-auto min-w-0 truncate text-sm font-semibold sm:text-base min-[1200px]:hidden">{BRAND_NAME}</div>
+          <div className="hidden min-w-0 flex-1 truncate text-sm font-semibold text-mm-muted min-[1200px]:block">{navGroups.flatMap(group=>group.items).find(item=>item.href===pathname)?.label??BRAND_NAME}</div>
           <div ref={panelRoot} className="relative ml-auto flex items-center gap-1">
             <button type="button" className={iconButton} aria-label={"Appearance: "+preference} aria-expanded={panel==="appearance"} onClick={()=>toggle("appearance")}><selectedAppearance.icon className="size-5"/></button>
             <button type="button" className={iconButton} aria-label={`Notifications (${visibleNotifications.length})`} aria-expanded={panel==="notifications"} onClick={()=>toggle("notifications")}><Bell className="size-5"/>{visibleNotifications.length>0&&<span className="absolute top-1 right-1 rounded-full bg-mm-danger-surface px-1 text-xs font-bold text-mm-danger-text">{Math.min(visibleNotifications.length,9)}{visibleNotifications.length>9?"+":""}</span>}</button>
@@ -255,7 +256,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </section>}
           </div>
         </header>
-        <main id="main-content" tabIndex={-1} aria-busy={navigationLoading} className="mx-auto w-full max-w-[1840px] min-w-0 flex-1 px-4 py-5 sm:px-6 sm:py-7 lg:px-8 xl:px-10">{navigationLoading?<PageContentSkeleton/>:children}</main>
+        <main id="main-content" tabIndex={-1} aria-busy={navigationLoading} className="@container mx-auto w-full max-w-[1680px] min-w-0 flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">{navigationLoading?<PageContentSkeleton/>:<div key={pathname} className="page-transition min-w-0">{children}</div>}</main>
         <footer className="border-t border-solid border-mm-border px-4 py-3 text-xs text-mm-muted sm:px-6">{BRAND_NAME} · {BRAND_TAGLINE}</footer>
       </div>
       {welcomeOpen&&<Welcome onClose={dismissWelcome}/>}

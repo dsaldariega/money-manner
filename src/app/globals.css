@@ -22,7 +22,24 @@
   --radius-mm-control: var(--mm-radius-control);
   --radius-mm-card: var(--mm-radius-card);
   --radius-mm-dialog: var(--mm-radius-dialog);
-  --font-sans: var(--mm-font-family);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --color-mm-brand: var(--mm-brand);
+  --color-mm-hero-text: #FFFFFF;
+  --color-mm-hero-muted: #DCE8DC;
+  --color-mm-warning-text: var(--mm-warning-text);
+  --color-mm-warning-surface: var(--mm-warning-surface);
+  --color-mm-selected: var(--mm-selected);
+  --shadow-mm-card: var(--mm-card-shadow);
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.45;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.5;
+  --text-mm-page: clamp(1.625rem, 1.25rem + 0.9vw, 2rem);
+  --text-mm-page--line-height: 1.18;
+  --text-mm-figure: clamp(1.5rem, 1.2rem + 0.6vw, 2rem);
+  --text-mm-figure--line-height: 1.2;
+  --text-mm-hero: clamp(1.875rem, 1.35rem + 1.5vw, 2.75rem);
+  --text-mm-hero--line-height: 1.14;
 }
 
 :root {
@@ -46,10 +63,14 @@
   --mm-danger-surface: #FBEDE7;
   --mm-control-height: 44px;
   --mm-radius-control: 10px;
-  --mm-radius-card: 14px;
-  --mm-radius-dialog: 16px;
+  --mm-radius-card: 16px;
+  --mm-radius-dialog: 20px;
   --mm-focus-ring: 0 0 0 3px rgba(120, 155, 130, .24);
-  --mm-font-family: var(--font-roboto), Arial, sans-serif;
+  --mm-font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --mm-warning-text: #785A1E;
+  --mm-warning-surface: #F5EBD4;
+  --mm-selected: #E3EEE5;
+  --mm-card-shadow: 0 1px 2px rgb(38 53 45 / 0.05), 0 4px 14px rgb(38 53 45 / 0.035);
   /* Retain legacy color variable aliases for older visual assets. */
   --budgetnest-income: var(--mm-income);
   --budgetnest-expense: var(--mm-expense);
@@ -80,6 +101,10 @@ html[data-theme="dark"] {
   --mm-warning: #E2C47A;
   --mm-danger-text: #F5B4A2;
   --mm-danger-surface: #432D27;
+  --mm-warning-text: #F0D79C;
+  --mm-warning-surface: #453B25;
+  --mm-selected: #30483A;
+  --mm-card-shadow: 0 1px 3px rgb(0 0 0 / .18);
   --mm-focus-ring: 0 0 0 3px rgba(168, 198, 174, .24);
   --budgetnest-category-rose: #DDAFA8;
   --budgetnest-category-lavender: #C8B9D8;
@@ -91,7 +116,7 @@ html[data-theme="dark"] {
 
 @layer base {
   html, body { min-height: 100%; }
-  body { background: var(--mm-background); color: var(--mm-text); font-family: var(--mm-font-family); }
+  body { background: var(--mm-background); color: var(--mm-text); font-family: var(--mm-font-family); font-size: 1rem; line-height: 1.5; }
   a { color: inherit; text-decoration: none; }
   :focus-visible { outline: 2px solid var(--mm-primary); outline-offset: 2px; }
   ::selection { background: rgba(120, 155, 130, .24); }
@@ -102,10 +127,16 @@ html[data-theme="dark"] {
 }
 @layer components {
   .mm-focus:focus-visible { outline: 2px solid var(--mm-primary); outline-offset: 2px; }
-  .page-transition { animation: page-enter 220ms cubic-bezier(.22,1,.36,1) both; }
+  .page-transition { animation: page-enter 180ms cubic-bezier(.22,1,.36,1) both; }
+  dialog[open] { animation: dialog-enter 180ms cubic-bezier(.22,1,.36,1) both; }
+  dialog[open]::backdrop { animation: backdrop-enter 180ms ease-out both; }
+  .mm-dialog-actions { position: sticky; bottom: 0; background: var(--mm-surface); padding-block: 1rem .25rem; border-top: 1px solid var(--mm-border); z-index: 1; }
+  .mm-filter-bar { border: 1px solid var(--mm-border); border-radius: var(--mm-radius-card); background: var(--mm-surface); padding: 1rem; }
 }
 @keyframes page-enter { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:translateY(0); } }
+@keyframes dialog-enter { from { opacity:0; scale:.985; } to { opacity:1; scale:1; } }
+@keyframes backdrop-enter { from { opacity:0; } to { opacity:1; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; }
-  .page-transition { animation: none; }
+  .page-transition, dialog[open], dialog[open]::backdrop { animation: none; }
 }
