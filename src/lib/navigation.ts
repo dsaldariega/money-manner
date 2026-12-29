@@ -17,7 +17,7 @@ export const navGroups = [
   {label:"Commitments",items:[
     {label:"Loans",href:"/loans",icon:TrendingUp},
     {label:"Subscriptions",href:"/subscriptions",icon:CalendarClock},
-    {label:"Recurring",href:"/recurring",icon:RefreshCw},
+    {label:"Recurring Entries",href:"/recurring",icon:RefreshCw},
   ]},
 ];
 

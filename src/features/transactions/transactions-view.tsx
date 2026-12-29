@@ -193,7 +193,7 @@ function managedDestination(t:Transaction){
  if(t.id.startsWith("loan-"))return {label:"Loans",href:"/loans"};
  if(t.id.startsWith("subscription-payment-"))return {label:"Subscriptions",href:"/subscriptions"};
  if(t.id.startsWith("goal-contribution-"))return {label:"Savings Goals",href:"/goals"};
- return {label:"Recurring",href:"/recurring"};
+ return {label:"Recurring Entries",href:"/recurring"};
 }
 function transactionLabel(t:Transaction) {
   if(t.id.startsWith("loan-disbursement-"))return "Loan proceeds";
