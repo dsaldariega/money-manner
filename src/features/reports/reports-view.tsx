@@ -8,7 +8,7 @@ import {ReportingPeriodSelect} from "@/components/patterns/reporting-period-sele
 import { useCallback,useEffect,useMemo,useRef,useState } from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, RefreshCw, ChartNoAxesCombined, X } from "lucide-react";
-import { Card } from "@/components/ui/card";
+import { Card, CardScrollBody } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { LoadingState } from "@/components/ui/loading-state";
@@ -96,8 +96,8 @@ export function ReportsView() {
       <Card className="flex min-w-0 flex-col gap-3"><SectionHeader title="Monthly trend" description="Year-to-date income and expenses, shown separately by currency."/>
        {report.monthlyTrend.length===0?<p className="m-0 py-6 text-center text-sm text-mm-muted">No monthly activity available.</p>:currencies.filter(currency=>report.monthlyTrend.some(item=>item.currency===currency)).map(currency=><section key={currency} className="flex min-w-0 flex-col gap-3 border-b border-mm-border pb-3 last:border-0 last:pb-0"><h3 className="m-0 text-sm font-semibold">{currency}</h3><IncomeExpenseChart currency={currency} rows={report.monthlyTrend.filter(item=>item.currency===currency).map(item=>({label:monthLabel(item.month),income:item.income,expense:item.expenses}))}/></section>)}
       </Card>
-      <Card className="flex min-w-0 flex-col gap-3"><SectionHeader title="Expense breakdown" description="Actual outflows grouped by category and currency."/>
-       {report.categories.length===0?<p className="m-0 py-6 text-center text-sm text-mm-muted">No expenses recorded for this period.</p>:currencies.filter(currency=>report.categories.some(item=>item.currency===currency)).map(currency=><section key={currency} className="flex min-w-0 flex-col gap-3 border-b border-mm-border pb-3 last:border-0 last:pb-0"><h3 className="m-0 text-sm font-semibold">{currency}</h3><CategoryBreakdown currency={currency} rows={report.categories.filter(item=>item.currency===currency)}/></section>)}
+      <Card className="flex min-h-0 min-w-0 flex-col gap-3"><SectionHeader className="shrink-0" title="Expense breakdown" description="Actual outflows grouped by category and currency."/>
+       {report.categories.length===0?<p className="m-0 py-6 text-center text-sm text-mm-muted">No expenses recorded for this period.</p>:<CardScrollBody label="Expense breakdown by category and currency"><div className="flex min-w-0 flex-col gap-3">{currencies.filter(currency=>report.categories.some(item=>item.currency===currency)).map(currency=><section key={currency} className="flex min-w-0 flex-col gap-3 border-b border-mm-border pb-3 last:border-0 last:pb-0"><h3 className="m-0 text-sm font-semibold">{currency}</h3><CategoryBreakdown currency={currency} rows={report.categories.filter(item=>item.currency===currency)}/></section>)}</div></CardScrollBody>}
       </Card>
     </>}
   </div>;
