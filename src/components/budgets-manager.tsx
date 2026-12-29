@@ -1,38 +1,18 @@
 "use client";
-
-import { useCallback, useEffect, useMemo, useState, useRef } from "react";
+import { useCallback,useEffect,useMemo,useState,useRef } from "react";
 import { useRouter } from "next/navigation";
-import {
-  AddRounded,
-  CalendarMonthRounded,
-  DeleteOutlineRounded,
-  EditOutlined,
-  MoreHorizRounded,
-  RefreshRounded,
-  SavingsRounded,
-  SearchRounded,
-} from "@mui/icons-material";
-import {
-  Alert,
-  Avatar,
-  Box,
-  Button,
-  Chip,
-  CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  IconButton,
-  LinearProgress,
-  Menu,
-  MenuItem,
-  Paper,
-  Stack,
-  TextField,
-  Tooltip,
-  Typography,
-} from "@mui/material";
+import { Plus,PiggyBank,RefreshCw,Pencil,Trash2 } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { Modal } from "@/components/ui/modal";
+import { Alert } from "@/components/ui/alert";
+import { ActionMenu,ActionMenuItem } from "@/components/ui/action-menu";
+import { LoadingState } from "@/components/ui/loading-state";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
+import { Progress } from "@/components/ui/progress";
 
 import { listLocalAccounts, listLocalTransactions, listLocalBudgets, saveLocalBudget, updateLocalBudget, removeLocalBudget } from "@/database";
 import { SuccessToast } from "@/components/success-toast";
@@ -251,15 +231,14 @@ function periodLabel(period: Period) {
   }[period];
 }
 
+
 function BudgetDialog({
-  open,
   accounts,
   initial,
   saving,
   onClose,
   onSave,
 }: {
-  open: boolean;
   accounts: Account[];
   initial: BudgetForm;
   saving: boolean;
@@ -283,153 +262,17 @@ function BudgetDialog({
       return setFormError("The end date cannot be before the start date.");
     onSave({ ...form, name: form.name.trim(), amount: String(amount) });
   }
-  return (
-    <Dialog
-      scroll="paper"
-      open={open}
-      onClose={saving ? undefined : onClose}
-      fullWidth
-      maxWidth="sm"
-    >
-      <Box
-        component="form"
-        onSubmit={submit}
-        sx={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}
-      >
-        <DialogTitle sx={{ fontWeight: 700 }}>
-          {initial.name ? "Edit budget" : "Create a budget"}
-        </DialogTitle>
-        <DialogContent>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            Set a spending limit for a category and track expenses from the
-            selected account.
-          </Typography>
-          <Stack spacing={2}>
-            <TextField
-              label="Budget name"
-              placeholder="e.g. Monthly groceries"
-              value={form.name}
-              onChange={(e) => setForm((v) => ({ ...v, name: e.target.value }))}
-              fullWidth
-              required
-              inputProps={{ maxLength: 100 }}
-            />
-            <TextField
-              select
-              label="Account"
-              value={form.account_id}
-              onChange={(e) =>
-                setForm((v) => ({ ...v, account_id: e.target.value }))
-              }
-              fullWidth
-            >
-              {accounts.map((a) => (
-                <MenuItem key={a.id} value={a.id}>
-                  {a.name} · {a.currency}
-                </MenuItem>
-              ))}
-            </TextField>
-            <TextField
-              select
-              label="Expense category"
-              value={form.category}
-              onChange={(e) =>
-                setForm((v) => ({ ...v, category: e.target.value }))
-              }
-              fullWidth
-            >
-              {categories.map((c) => (
-                <MenuItem key={c} value={c}>
-                  {c}
-                </MenuItem>
-              ))}
-            </TextField>
-            <TextField
-              label="Budget amount"
-              type="number"
-              value={form.amount}
-              onChange={(e) =>
-                setForm((v) => ({ ...v, amount: e.target.value }))
-              }
-              fullWidth
-              required
-              inputProps={{ min: "0.01", step: "any" }}
 
-            />
-            <TextField
-              select
-              label="Budget period"
-              value={form.period}
-              onChange={(e) =>
-                setForm((v) => ({
-                  ...v,
-                  period: e.target.value as Period,
-                  end_date: e.target.value === "custom" ? v.end_date : "",
-                }))
-              }
-              fullWidth
-            >
-              <MenuItem value="weekly">Weekly (repeats every 7 days)</MenuItem>
-              <MenuItem value="monthly">Monthly (repeats monthly)</MenuItem>
-              <MenuItem value="yearly">Yearly (repeats annually)</MenuItem>
-              <MenuItem value="custom">Custom date range</MenuItem>
-            </TextField>
-            <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-              <TextField
-                label="Start date"
-                type="date"
-                value={form.start_date}
-                onChange={(e) =>
-                  setForm((v) => ({ ...v, start_date: e.target.value }))
-                }
-                fullWidth
-                InputLabelProps={{ shrink: true }}
-              />
-              {form.period === "custom" ? (
-                <TextField
-                  label="End date"
-                  type="date"
-                  value={form.end_date}
-                  onChange={(e) =>
-                    setForm((v) => ({ ...v, end_date: e.target.value }))
-                  }
-                  fullWidth
-                  InputLabelProps={{ shrink: true }}
-                />
-              ) : (
-                <TextField
-                  label="End date (optional)"
-                  type="date"
-                  value={form.end_date}
-                  onChange={(e) =>
-                    setForm((v) => ({ ...v, end_date: e.target.value }))
-                  }
-                  fullWidth
-                  InputLabelProps={{ shrink: true }}
-                  helperText="Optional expiry date for this budget"
-                />
-              )}
-            </Stack>
-            {formError && <Alert severity="error">{formError}</Alert>}
-          </Stack>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2.5 }}>
-          <Button color="inherit" onClick={onClose} disabled={saving}>
-            Cancel
-          </Button>
-          <Button type="submit" variant="contained" disabled={saving}>
-            {saving ? (
-              <CircularProgress size={18} color="inherit" />
-            ) : (
-              "Save budget"
-            )}
-          </Button>
-        </DialogActions>
-      </Box>
-    </Dialog>
-  );
+  return <Modal titleId="mm-budget-title" busy={saving} onClose={onClose}><form onSubmit={submit} className="flex flex-col gap-3 p-5"><h2 id="mm-budget-title" className="m-0 text-xl font-bold">{initial.name?"Edit budget":"Create a budget"}</h2><p className="m-0 text-sm text-mm-muted">Set a spending limit for a category and track expenses from the selected account.</p>
+    <Input label="Budget name" placeholder="e.g. Monthly groceries" value={form.name} onChange={e=>setForm(v=>({...v,name:e.target.value}))} required maxLength={100}/>
+    <Select label="Account" value={form.account_id} onChange={e=>setForm(v=>({...v,account_id:e.target.value}))} required><option value="">Choose account</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name} · {a.currency}</option>)}</Select>
+    <Select label="Expense category" value={form.category} onChange={e=>setForm(v=>({...v,category:e.target.value}))}>{!categories.includes(form.category)&&<option value={form.category}>{form.category}</option>}{categories.map(c=><option key={c} value={c}>{c}</option>)}</Select>
+    <Input label="Budget amount" type="number" value={form.amount} onChange={e=>setForm(v=>({...v,amount:e.target.value}))} required min="0.01" step="any"/>
+    <Select label="Budget period" value={form.period} onChange={e=>setForm(v=>({...v,period:e.target.value as Period,end_date:e.target.value==="custom"?v.end_date:""}))}><option value="weekly">Weekly (repeats every 7 days)</option><option value="monthly">Monthly (repeats monthly)</option><option value="yearly">Yearly (repeats annually)</option><option value="custom">Custom date range</option></Select>
+    <div className="grid gap-3 sm:grid-cols-2"><Input label="Start date" type="date" required value={form.start_date} onChange={e=>setForm(v=>({...v,start_date:e.target.value}))}/><Input label={form.period==="custom"?"End date":"End date (optional)"} type="date" required={form.period==="custom"} value={form.end_date} onChange={e=>setForm(v=>({...v,end_date:e.target.value}))} hint={form.period!=="custom"?"Optional expiry date for this budget":undefined}/></div>
+    {formError&&<Alert tone="error">{formError}</Alert>}<div className="flex justify-end gap-2 border-t border-solid border-mm-border pt-3"><Button variant="secondary" disabled={saving} onClick={onClose}>Cancel</Button><Button type="submit" busy={saving}>Save budget</Button></div>
+  </form></Modal>;
 }
-
 export function BudgetsManager() {
   const router = useRouter();
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -440,10 +283,6 @@ export function BudgetsManager() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Budget | null>(null);
   const [form, setForm] = useState<BudgetForm>(emptyForm());
-  const [menu, setMenu] = useState<{
-    element: HTMLElement;
-    budget: Budget;
-  } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Budget | null>(null);
   const [search, setSearch] = useState("");
   const [accountFilter, setAccountFilter] = useState("all");
@@ -504,7 +343,6 @@ export function BudgetsManager() {
       start_date: budget.start_date,
       end_date: budget.end_date ?? "",
     });
-    setMenu(null);
     setDialogOpen(true);
   }
   async function saveBudget(value: BudgetForm) {
@@ -605,416 +443,17 @@ export function BudgetsManager() {
         `${money(item.spent, currency)} / ${money(item.budget, currency)}`,
     ).join(" · ") || "—";
 
-  return (
-    <Stack spacing={3}>
-      <Stack
-        direction={{ xs: "column", sm: "row" }}
-        alignItems={{ xs: "stretch", sm: "center" }}
-        justifyContent="space-between"
-        spacing={2}
-       className="budgetnest-page-header">
-        <Box>
-          <Typography variant="h4" fontWeight={700} letterSpacing={-0.8}>
-            Budgets
-          </Typography>
-          <Typography color="text.secondary" sx={{ mt: 0.7 }}>
-            Give every spending category a limit, and keep an eye on your
-            progress.
-          </Typography>
-        </Box>
-        <Button
-          variant="contained"
-          startIcon={<AddRounded />}
-          onClick={openCreate}
-          disabled={accounts.every((a) => a.is_archived)}
-        >
-          Create budget
-        </Button>
-      </Stack>
-      {error && (
-        <Alert severity="error" onClose={() => setError("")}>
-          {error}
-        </Alert>
-      )}
-      <SuccessToast message={notice} onClose={() => setNotice("")} />
-      {accounts.every((a) => a.is_archived) && !loading && (
-        <Alert
-          severity="info"
-          action={
-            <Button
-              color="inherit"
-              size="small"
-              onClick={() => router.push("/accounts")}
-            >
-              Go to accounts
-            </Button>
-          }
-        >
-          Add an active account before creating a budget.
-        </Alert>
-      )}
-      <Box
-        sx={{
-          display: "grid",
-          gridTemplateColumns: { xs: "1fr", md: "repeat(2,minmax(0,1fr))" },
-          gap: 2,
-        }}
-      >
-        <Paper variant="outlined" sx={{ p: 2.3, borderRadius: 1.5 }}>
-          <Stack direction="row" alignItems="center" spacing={1.3}>
-            <Avatar sx={{ bgcolor: "action.hover", color: "primary.main" }}>
-              <SavingsRounded />
-            </Avatar>
-            <Box>
-              <Typography variant="caption" color="text.secondary">
-                Active budget limits
-              </Typography>
-              <Typography variant="h6" fontWeight={700}>
-                {activeRows.length}
-              </Typography>
-            </Box>
-          </Stack>
-        </Paper>
-        <Paper variant="outlined" sx={{ p: 2.3, borderRadius: 1.5 }}>
-          <Stack direction="row" alignItems="center" spacing={1.3}>
-            <Avatar sx={{ bgcolor: "action.hover", color: "success.main" }}>
-              <CalendarMonthRounded />
-            </Avatar>
-            <Box>
-              <Typography variant="caption" color="text.secondary">
-                Spent / budget limits this period
-              </Typography>
-              <Typography
-                variant="h6"
-                fontWeight={700}
-                sx={{ fontSize: { xs: 18, sm: 21 } }}
-              >
-                {totalLabels}
-              </Typography>
-            </Box>
-          </Stack>
-        </Paper>
-      </Box>
-      <Stack
-        direction={{ xs: "column", xl: "row" }}
-        alignItems={{ xs: "stretch", xl: "center" }}
-        justifyContent="space-between"
-        spacing={1.5}
-      >
-        <Box>
-          <Typography variant="h6" fontWeight={700}>
-            Your budgets
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            {filtered.length} {filtered.length === 1 ? "budget" : "budgets"}
-          </Typography>
-        </Box>
-        <Stack
-          direction="row"
-          spacing={1}
-          useFlexGap
-          flexWrap="wrap"
-          alignItems="center"
-          sx={{
-            width: { xs: "100%", md: "auto" },
-            "& > .MuiFormControl-root, & > .MuiTextField-root": {
-              width: { xs: "100%", sm: "auto" },
-              minWidth: { sm: 135 },
-            },
-          }}
-        >
-          <TextField
-            size="small"
-            placeholder="Search budgets"
-            sx={{ minWidth: { sm: 220 } }}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            InputProps={{
-              startAdornment: (
-                <SearchRounded
-                  fontSize="small"
-                  sx={{ mr: 1, color: "text.secondary" }}
-                />
-              ),
-            }}
-          />
-          <TextField
-            select
-            size="small"
-            label="Account"
-            value={accountFilter}
-            onChange={(e) => setAccountFilter(e.target.value)}
-            sx={{ minWidth: { sm: 150 } }}
-          >
-            <MenuItem value="all">All accounts</MenuItem>
-            {accounts.map((a) => (
-              <MenuItem key={a.id} value={a.id}>
-                {a.name}
-              </MenuItem>
-            ))}
-          </TextField>
-          <TextField
-            select
-            size="small"
-            label="Period"
-            value={periodFilter}
-            onChange={(e) => setPeriodFilter(e.target.value)}
-            sx={{ minWidth: { sm: 135 } }}
-          >
-            <MenuItem value="all">All periods</MenuItem>
-            {(["weekly", "monthly", "yearly", "custom"] as Period[]).map(
-              (p) => (
-                <MenuItem key={p} value={p}>
-                  {periodLabel(p)}
-                </MenuItem>
-              ),
-            )}
-          </TextField>
-          <Tooltip title="Refresh">
-            <span>
-              <IconButton onClick={() => void loadData()} disabled={loading}>
-                <RefreshRounded />
-              </IconButton>
-            </span>
-          </Tooltip>
-        </Stack>
-      </Stack>
-      {loading ? (
-        <Paper
-          sx={{
-            minHeight: 220,
-            display: "grid",
-            placeItems: "center",
-            borderRadius: 1.5,
-          }}
-        >
-          <CircularProgress size={28} />
-        </Paper>
-      ) : filtered.length === 0 ? (
-        <Paper
-          variant="outlined"
-          sx={{
-            p: { xs: 3, md: 5 },
-            minHeight: 250,
-            display: "grid",
-            placeItems: "center",
-            textAlign: "center",
-            borderRadius: 1.5,
-          }}
-        >
-          <Stack alignItems="center" spacing={1.2} sx={{ maxWidth: 400 }}>
-            <Avatar
-              variant="rounded"
-              sx={{
-                width: 58,
-                height: 58,
-                bgcolor: "action.hover",
-                color: "text.secondary",
-              }}
-            >
-              <SavingsRounded fontSize="large" />
-            </Avatar>
-            <Typography variant="h6">
-              {budgets.length
-                ? "No matching budgets"
-                : "Start with a spending plan"}
-            </Typography>
-            <Typography color="text.secondary" variant="body2">
-              {budgets.length
-                ? "Try adjusting your filters."
-                : "Create a budget for a category, choose an account, and MoneyManner will track matching expenses automatically."}
-            </Typography>
-            {budgets.length === 0 && !accounts.every((a) => a.is_archived) && (
-              <Button
-                variant="contained"
-                startIcon={<AddRounded />}
-                onClick={openCreate}
-                sx={{ mt: 1 }}
-              >
-                Create your first budget
-              </Button>
-            )}
-          </Stack>
-        </Paper>
-      ) : (
-        <Box
-          sx={{
-            display: "grid",
-            gridTemplateColumns: { xs: "1fr", lg: "repeat(2,minmax(0,1fr))" },
-            gap: 2,
-          }}
-        >
-          {filtered.map(
-            ({ budget, window, spent, account, remaining, progress }) => (
-              <Paper
-                key={budget.id}
-                variant="outlined"
-                sx={{ p: { xs: 2, sm: 2.4 }, borderRadius: 1.5, minWidth: 0 }}
-              >
-                <Stack direction="row" spacing={1.2} alignItems="flex-start">
-                  <Avatar
-                    variant="rounded"
-                    sx={{ bgcolor: "action.hover", color: "primary.main" }}
-                  >
-                    <SavingsRounded />
-                  </Avatar>
-                  <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography fontWeight={700}>{budget.name}</Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      {budget.category} · {account?.name ?? "Unknown account"}
-                    </Typography>
-                  </Box>
-                  <IconButton
-                    size="small"
-                    aria-label="Budget actions"
-                    onClick={(e) =>
-                      setMenu({ element: e.currentTarget, budget })
-                    }
-                  >
-                    <MoreHorizRounded />
-                  </IconButton>
-                </Stack>
-                <Stack
-                  direction="row"
-                  alignItems="center"
-                  justifyContent="space-between"
-                  sx={{ mt: 2.2, mb: 0.8 }}
-                >
-                  <Typography variant="body2" color="text.secondary">
-                    {window.state === "upcoming"
-                      ? "Starts"
-                      : window.state === "ended"
-                        ? "Ended"
-                        : "Spent this period"}
-                  </Typography>
-                  <Chip
-                    size="small"
-                    variant="outlined"
-                    label={periodLabel(budget.period)}
-                  />
-                </Stack>
-                <Typography variant="h5" fontWeight={700} letterSpacing={-0.5}>
-                  {money(spent, account?.currency ?? "PHP")}{" "}
-                  <Typography
-                    component="span"
-                    color="text.secondary"
-                    variant="body2"
-                    fontWeight={500}
-                  >
-                    of{" "}
-                    {money(Number(budget.amount), account?.currency ?? "PHP")}
-                  </Typography>
-                </Typography>
-                <LinearProgress
-                  variant="determinate"
-                  value={window.state === "upcoming" ? 0 : progress}
-                  color={
-                    spent > Number(budget.amount)
-                      ? "error"
-                      : progress >= 80
-                        ? "warning"
-                        : "primary"
-                  }
-                  sx={{
-                    height: 9,
-                    borderRadius: 99,
-                    mt: 1.6,
-                    bgcolor: "action.hover",
-                  }}
-                />
-                <Stack
-                  direction={{ xs: "column", sm: "row" }}
-                  justifyContent="space-between"
-                  alignItems={{ xs: "flex-start", sm: "center" }}
-                  spacing={0.5}
-                  sx={{ mt: 1.2 }}
-                >
-                  <Typography variant="caption" color="text.secondary">
-                    {window.state === "upcoming"
-                      ? `Begins ${dateLabel(window.start)}`
-                      : window.state === "ended"
-                        ? `Ended ${dateLabel(window.end)}`
-                        : `${dateLabel(window.start)} – ${dateLabel(window.end)}`}
-                  </Typography>
-                  <Typography
-                    variant="body2"
-                    fontWeight={600}
-                    color={remaining < 0 ? "error.main" : "text.primary"}
-                  >
-                    {window.state === "active"
-                      ? remaining >= 0
-                        ? `${money(remaining, account?.currency ?? "PHP")} left`
-                        : `${money(Math.abs(remaining), account?.currency ?? "PHP")} over`
-                      : window.state === "upcoming"
-                        ? "Not started"
-                        : "Completed period"}
-                  </Typography>
-                </Stack>
-              </Paper>
-            ),
-          )}
-        </Box>
-      )}
-      <Menu
-        anchorEl={menu?.element ?? null}
-        open={Boolean(menu)}
-        onClose={() => setMenu(null)}
-      >
-        <MenuItem onClick={() => menu && openEdit(menu.budget)}>
-          <EditOutlined fontSize="small" sx={{ mr: 1 }} /> Edit budget
-        </MenuItem>
-        <MenuItem
-          sx={{ color: "error.main" }}
-          onClick={() => {
-            setDeleteTarget(menu?.budget ?? null);
-            setMenu(null);
-          }}
-        >
-          <DeleteOutlineRounded fontSize="small" sx={{ mr: 1 }} /> Delete budget
-        </MenuItem>
-      </Menu>
-      {dialogOpen && <BudgetDialog
-        open={dialogOpen}
-        accounts={accounts.filter(
-          (a) => !a.is_archived || a.id === editing?.account_id,
-        )}
-        initial={form}
-        saving={saving}
-        onClose={() => setDialogOpen(false)}
-        onSave={saveBudget}
-      />}
-      <Dialog
-        scroll="paper"
-        open={Boolean(deleteTarget)}
-        onClose={() => !saving && setDeleteTarget(null)}
-        maxWidth="xs"
-        fullWidth
-      >
-        <DialogTitle sx={{ fontWeight: 700 }}>Delete this budget?</DialogTitle>
-        <DialogContent>
-          <Typography variant="body2" color="text.secondary">
-            This removes the budget limit. Your transactions will not be
-            affected.
-          </Typography>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2.5 }}>
-          <Button
-            color="inherit"
-            onClick={() => setDeleteTarget(null)}
-            disabled={saving}
-          >
-            Cancel
-          </Button>
-          <Button
-            color="error"
-            variant="contained"
-            onClick={() => void deleteBudget()}
-            disabled={saving}
-          >
-            {saving ? <CircularProgress size={18} color="inherit" /> : "Delete"}
-          </Button>
-        </DialogActions>
-      </Dialog>
-    </Stack>
-  );
+
+  return <div className="flex min-w-0 flex-col gap-5">
+    <PageHeader title="Budgets" description="Give every spending category a limit, and keep an eye on your progress." actions={<Button onClick={openCreate} disabled={accounts.every(a=>a.is_archived)}><Plus className="size-4"/>Create budget</Button>}/>
+    {error&&<Alert tone="error" onClose={()=>setError("")}>{error}</Alert>}<SuccessToast message={notice} onClose={()=>setNotice("")}/>
+    {accounts.every(a=>a.is_archived)&&!loading&&<Alert><div className="flex flex-wrap items-center justify-between gap-2">Add an active account before creating a budget.<Button variant="ghost" onClick={()=>router.push("/accounts")}>Go to accounts</Button></div></Alert>}
+    <div className="grid gap-3 md:grid-cols-2">{[["Active budget limits",activeRows.length],["Spent / budget limits this period",totalLabels]].map(([label,value])=><Card key={label}><p className="m-0 text-xs text-mm-muted">{label}</p><p className="mt-1 mb-0 break-words text-xl font-bold tabular-nums">{value}</p></Card>)}</div>
+    <div><h2 className="m-0 text-lg font-bold">Your budgets</h2><p className="mt-1 mb-0 text-sm text-mm-muted">{filtered.length} {filtered.length===1?"budget":"budgets"}</p></div>
+    <div className="grid items-end gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,160px)_minmax(0,150px)_auto]"><Input label="Search budgets" value={search} placeholder="Search budgets" onChange={e=>setSearch(e.target.value)}/><Select label="Account" value={accountFilter} onChange={e=>setAccountFilter(e.target.value)}><option value="all">All accounts</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</Select><Select label="Period" value={periodFilter} onChange={e=>setPeriodFilter(e.target.value)}><option value="all">All periods</option>{(["weekly","monthly","yearly","custom"] as Period[]).map(p=><option key={p} value={p}>{periodLabel(p)}</option>)}</Select><Button variant="ghost" busy={loading} aria-label="Refresh budgets" onClick={()=>void loadData()}><RefreshCw className="size-4"/></Button></div>
+    {loading?<Card><LoadingState/></Card>:filtered.length===0?<EmptyState title={budgets.length?"No matching budgets":"Start with a spending plan"} description={budgets.length?"Try adjusting your filters.":"Create a budget for a category, choose an account, and MoneyManner will track matching expenses automatically."} icon={<PiggyBank className="size-6"/>} action={!budgets.length&&!accounts.every(a=>a.is_archived)?<Button onClick={openCreate}>Create your first budget</Button>:undefined}/>:<div className="grid gap-3 lg:grid-cols-2">{filtered.map(({budget,window,spent,account,remaining,progress})=><Card key={budget.id} className="flex flex-col gap-3"><div className="flex items-start gap-3"><div className="grid size-11 shrink-0 place-items-center rounded-mm-control bg-mm-hover text-mm-primary"><PiggyBank className="size-5"/></div><div className="min-w-0 flex-1"><h3 className="m-0 break-words text-base font-bold">{budget.name}</h3><p className="mt-1 mb-0 text-sm text-mm-muted">{budget.category} · {account?.name??"Unknown account"}</p></div><ActionMenu label={"Actions for "+budget.name}>{close=><><ActionMenuItem onClick={()=>{close();openEdit(budget);}}><Pencil className="size-4"/>Edit budget</ActionMenuItem><ActionMenuItem danger onClick={()=>{close();setDeleteTarget(budget);}}><Trash2 className="size-4"/>Delete budget</ActionMenuItem></>}</ActionMenu></div>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-mm-muted"><span>{window.state==="upcoming"?"Starts":window.state==="ended"?"Ended":"Spent this period"}</span><span className="rounded-full border border-solid border-mm-border px-2 py-1">{periodLabel(budget.period)}</span></div><p className="m-0 break-words text-xl font-bold tabular-nums">{money(spent,account?.currency??"PHP")} <span className="text-sm font-normal text-mm-muted">of {money(Number(budget.amount),account?.currency??"PHP")}</span></p><Progress label={budget.name+" spending progress"} value={window.state==="upcoming"?0:progress} tone={spent>Number(budget.amount)?"error":progress>=80?"warning":"primary"}/><div className="flex flex-wrap justify-between gap-2 text-sm"><span className="text-xs text-mm-muted">{window.state==="upcoming"?"Begins "+dateLabel(window.start):window.state==="ended"?"Ended "+dateLabel(window.end):dateLabel(window.start)+" – "+dateLabel(window.end)}</span><strong className={remaining<0?"text-mm-danger-text":"text-mm-text"}>{window.state==="active"?remaining>=0?money(remaining,account?.currency??"PHP")+" left":money(Math.abs(remaining),account?.currency??"PHP")+" over":window.state==="upcoming"?"Not started":"Completed period"}</strong></div></Card>)}</div>}
+    {dialogOpen&&<BudgetDialog accounts={accounts.filter(a=>!a.is_archived||a.id===editing?.account_id)} initial={form} saving={saving} onClose={()=>setDialogOpen(false)} onSave={saveBudget}/>}
+    {deleteTarget&&<Modal titleId="mm-delete-budget-title" busy={saving} onClose={()=>setDeleteTarget(null)}><div className="flex flex-col gap-3 p-5"><h2 id="mm-delete-budget-title" className="m-0 text-xl font-bold">Delete this budget?</h2><p className="m-0 text-sm text-mm-muted">This removes the budget limit. Your transactions will not be affected.</p><div className="flex justify-end gap-2"><Button variant="secondary" disabled={saving} onClick={()=>setDeleteTarget(null)}>Cancel</Button><Button variant="danger" busy={saving} onClick={()=>void deleteBudget()}>Delete</Button></div></div></Modal>}
+  </div>;
 }
