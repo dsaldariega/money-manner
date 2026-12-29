@@ -88,14 +88,17 @@ export function RecurringManager() {
   const categoryOptions=(type:"income"|"expense")=>[...categoryRows.filter(c=>c.type===type).map(c=>({value:c.id,label:c.name})),...DEFAULT_CATEGORIES[type].filter(name=>!categoryRows.some(c=>c.type===type&&c.name.toLowerCase()===name.toLowerCase())).map(name=>({value:name,label:name}))];
   const generationPreview = useMemo(() => {
     try {
-      const entries = buildRecurringGenerationPreview(rules, throughDate).map(({ rule, dates }) => ({
+      const consumed=new Set<string>();
+      const entries = buildRecurringGenerationPreview([...rules].sort((a,b)=>a.next_occurrence_date.localeCompare(b.next_occurrence_date)), throughDate).map(({ rule, dates }) => ({
         rule,
         dates,
         manualMatchDates: dates.filter(date => {
           const sourceRule = rules.find(candidate => candidate.id === rule.id);
           if(!sourceRule)return false;
           const label=resolveCategoryChoice(categoryRows,sourceRule.category_id,sourceRule.type)?.name??sourceRule.category_id;
-          return transactions.some(t=>t.id==="recurring-"+sourceRule.id+"-"+date)||hasMatchingManualRecurringTransaction({...sourceRule,category_id:label}, date, transactions);
+          if(transactions.some(t=>t.id==="recurring-"+sourceRule.id+"-"+date||(t.recurring_rule_id===sourceRule.id&&t.recurring_occurrence_date===date)))return true;
+          const match=transactions.find(t=>!consumed.has(t.id)&&hasMatchingManualRecurringTransaction({...sourceRule,category_id:label},date,[t]));
+          if(match)consumed.add(match.id);return Boolean(match);
         }),
       }));
       return { entries, error: "" };

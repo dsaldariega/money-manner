@@ -578,14 +578,17 @@ export async function saveLocalGoalContribution(input: GoalContributionInput) {
   await recordLocalActivity("goal.contribution_recorded","goal",input.goal_id,{amount:input.amount,contribution_id:contribution.id}); return contribution;
 }
 export async function removeLocalGoalContribution(goalId:string,contributionId:string) {
-  const db=getLocalDatabase(),row=await db.goal_contributions.get(contributionId);
-  if(!row || row.deletedAt || row.goal_id!==goalId) throw new Error("Goal contribution was not found.");
-  const now=timestamp(), linkedId="goal-contribution-"+row.id;
-  await db.transaction("rw",db.goal_contributions,db.transactions,async()=>{
-    await db.goal_contributions.put({...row,updatedAt:now,deletedAt:now});
-    const linked=await db.transactions.get(linkedId); if(linked && !linked.deletedAt) await db.transactions.put({...linked,updatedAt:now,deletedAt:now});
-  });
-  await recordLocalActivity("goal.contribution_deleted","goal",goalId,{contribution_id:contributionId,amount:row.amount});
+ const db=getLocalDatabase();
+ const row=await db.transaction("rw",db.goal_contributions,db.transactions,db.goals,db.accounts,async()=>{
+  const row=await db.goal_contributions.get(contributionId),goal=await db.goals.get(goalId);
+  if(!row||row.deletedAt||row.goal_id!==goalId||!goal||goal.deletedAt)throw new Error("Goal contribution was not found.");
+  const now=timestamp();await db.goal_contributions.put({...row,updatedAt:now,deletedAt:now});
+  const linked=await db.transactions.get("goal-contribution-"+row.id);if(linked&&!linked.deletedAt)await db.transactions.put({...linked,updatedAt:now,deletedAt:now});
+  const account=await db.accounts.get(goal.account_id),amounts=(await db.goal_contributions.where("goal_id").equals(goalId).toArray()).filter(c=>!c.deletedAt).map(c=>c.amount);
+  if(goal.status==="completed"&&account&&sumCurrencyAmounts([goal.current_amount,...amounts],account.currency)<goal.target_amount)await db.goals.put({...goal,status:"active",updatedAt:now});
+  return row;
+ });
+ await recordLocalActivity("goal.contribution_deleted","goal",goalId,{contribution_id:contributionId,amount:row.amount});
 }
 
 export async function listLocalGoals(includeDeleted = false) {

@@ -1,7 +1,5 @@
-# Phase 8 stabilization, pass 1
-- Atomic CSV accepted-batch import with stable IDs, duplicate recheck under write lock, paired transfers, currency/date validation and activity inside the same transaction. UI preview still preliminary; verify locally.
-- Subscription payment requests carry the billing cycle and revision shown by the dialog. Duplicate live billing dates are rejected.
-- Ordinary transaction and transfer creation/update hold account and ledger locks together; activity failure after a committed write is logged rather than reported as a failed financial write. Other domain write races remain for follow-up.
-- Compact navigation: six core destinations, collapsible Commitments, direct Settings; Activity, About and Privacy accessible from Settings. Existing URLs retained.
-- Subscription alerts now include all overdue and upcoming seven-day cycles.
-- No financial record migration, main merge, build, test or deployment. Further restore, loan, recurring and UX work remains pending.
+# Phase 8 stabilization
+
+Implemented on dev: atomic accepted CSV imports with stable identity, transactional duplicate checks and transfer pairs; ordinary transaction/account race protection; subscription dialog revision and billing cycle checks; runtime backup domain validation, linked new-loan entry checks, consistent 50 MB limits, inline restore/import errors; recurring one-to-one manual matches and preview; new loan ledger integration (legacy tracker-only), principal/proceeds excluded from earned income/spending, interest expense, linked repayment reversal/recalculation, future-date balance cutoff; read-only generated ledger entries in Transactions; automatic savings completion and reopening on contribution reversal; compact navigation (six financial links, collapsible Commitments, direct Settings, secondary links in Settings); improved required-field messages. Existing palette, custom controls, currency semantics and storage identity retained. No existing loan movements backfilled.
+
+New and changed financial tests added, not executed. Remaining: legacy/mobile backup reconciliation, explicit unlink/reconcile recurring matches, verified external safety backup step, spreadsheet-safe CSV export, all-module concurrency and refresh, custom control callback migration and keyboard/browser testing, performance measurement/index pagination, documentation and release QA. Source changes only; no build, CI debugging, main merge or production deployment.

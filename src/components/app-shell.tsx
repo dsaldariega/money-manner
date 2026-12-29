@@ -43,12 +43,13 @@ function Brand() {
   return <div className="flex min-w-0 items-center gap-3"><Image src="/brand/moneymanner-mark.svg" alt="" width={36} height={36} className="shrink-0" /><div className="min-w-0"><div className="truncate text-lg font-bold tracking-tight">{BRAND_NAME}</div><div className="truncate text-xs text-mm-muted">Personal finance</div></div></div>;
 }
 function Navigation({pathname,onSelect}:{pathname:string;onSelect?:()=>void}) {
-  const [expanded,setExpanded]=useState(false);
   const commitmentActive=navGroups[1].items.some(item=>item.href===pathname);
+  const [override,setOverride]=useState<{path:string;open:boolean}|null>(null);
+  const expanded=override?.path===pathname?override.open:commitmentActive;
   return <nav aria-label="Main navigation" className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-4">
     {navGroups.map((group,index)=><div key={index}>
-      {group.label&&<button type="button" aria-expanded={expanded||commitmentActive} onClick={()=>setExpanded(v=>!v)} className="mm-icon-action mm-focus flex min-h-11 w-full items-center justify-between rounded-mm-control px-3 text-sm font-semibold text-mm-muted hover:bg-mm-hover">{group.label}<ChevronDown className={cx("mm-icon-state size-4 transition-transform motion-reduce:transition-none",(expanded||commitmentActive)&&"rotate-180")}/></button>}
-      <div hidden={!!group.label&&!expanded&&!commitmentActive} className={cx("flex flex-col gap-1",!!group.label&&!expanded&&!commitmentActive&&"hidden")}>{group.items.map(item=>{
+      {group.label&&<button type="button" aria-expanded={expanded} onClick={()=>setOverride({path:pathname,open:!expanded})} className="mm-icon-action mm-focus flex min-h-11 w-full items-center justify-between rounded-mm-control px-3 text-sm font-semibold text-mm-muted hover:bg-mm-hover">{group.label}<ChevronDown className={cx("mm-icon-state size-4 transition-transform motion-reduce:transition-none",(expanded)&&"rotate-180")}/></button>}
+      <div hidden={!!group.label&&!expanded} className={cx("flex flex-col gap-1",!!group.label&&!expanded&&"hidden")}>{group.items.map(item=>{
         const selected=pathname===item.href;
         return <Link key={item.href} href={item.href} aria-current={selected?"page":undefined} onClick={onSelect}
           className={cx("mm-focus flex min-h-[44px] items-center gap-3 rounded-mm-control px-3 py-2 text-sm no-underline transition-colors hover:bg-mm-hover mm-icon-action",selected?"bg-mm-selected font-semibold text-mm-primary":"text-mm-text")}>
