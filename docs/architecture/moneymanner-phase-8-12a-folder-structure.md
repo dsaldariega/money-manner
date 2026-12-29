@@ -1,0 +1,9 @@
+# Phase 8.12A — Folder and route organization
+
+Approved A01–A11. Structural migration only. The existing Next.js App Router URLs and page metadata are retained: financial screens, activity and settings now live under `src/app/(workspace)`; about, privacy and terms under `src/app/(public)`. A single root layout still owns the existing persistent AppShell, including public-page navigation, theme, welcome and analytics. The existing loading and template boundaries remain at the root for this phase; moving/splitting the shell, error boundary and navigation behavior is Phase 8.12B.
+
+Feature-specific views are in `src/features/<feature>` and their named exports use View naming. Shared layout, providers and feedback have dedicated component folders; the shared demo hook lives in `src/hooks`. Existing UI primitives stay unchanged. Settings owns its backup dialog and Drive UI. Backup implementation is grouped in `src/backup/{contract,local,google-drive,csv}`, with existing tests under `src/backup/__tests__`. Public npm test commands remain the same; test globs follow the relocated tests. Historical architecture documents may refer to the former paths.
+
+No dependency, financial algorithm, database schema/name, storage key, backup format, route URL, analytics or deployment configuration changes. Repository splitting, feature-internal extraction, data caching and unused asset removal are deferred to B–D. PondoTa was used solely as a reference; no changes there.
+
+Source-level import remapping and path existence review covered the 135 existing TypeScript/TSX files; this does not establish that the project compiles. No lint, typecheck, tests or build executed. Before release, verify route navigation/back/refresh, legal pages and shell, imports, normal and demo workspace, JSON and Drive backup/restore, CSV and production build locally. No performance benefit is claimed from directory moves alone.

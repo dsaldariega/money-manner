@@ -2,7 +2,7 @@ import { getLocalDatabase, type TransactionRecord } from "./local-database";
 import {DEMO_DATABASE_NAME} from "@/lib/workspace-mode";
 import { assertCurrencyAmount } from "@/domain/currency";
 import { isManagedLedgerEntry } from "@/domain/ledger-kind";
-import type { TransactionCsvRow } from "@/sync/transaction-csv";
+import type { TransactionCsvRow } from "@/backup/csv/transaction-csv";
 const signature=(row:TransactionCsvRow)=>JSON.stringify([row.account_id,row.transaction_type,row.amount,row.category??"",row.description??"",row.transaction_date,row.transfer_direction??""]);
 type ImportAccount={id:string;currency:string;is_archived:boolean;deletedAt?:string};
 export type CsvReviewUnit={key:string;rows:TransactionCsvRow[];potentialDuplicate:boolean};

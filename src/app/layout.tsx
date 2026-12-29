@@ -3,9 +3,9 @@ import { cookies } from "next/headers";
 import "./globals.css";
 import { BRAND_NAME, BRAND_DESCRIPTION } from "@/lib/brand";
 import { Inter } from "next/font/google";
-import { WebAnalytics } from "@/components/web-analytics";
-import { AppShell } from "@/components/app-shell";
-import { ThemeProvider, type ThemePreference } from "@/components/theme-provider";
+import { WebAnalytics } from "@/components/providers/web-analytics";
+import { AppShell } from "@/components/layout/app-shell";
+import { ThemeProvider, type ThemePreference } from "@/components/providers/theme-provider";
 
 const inter = Inter({
   subsets: ["latin"],

@@ -1,4 +1,4 @@
-import { PageContentSkeleton } from "@/components/page-content-skeleton";
+import { PageContentSkeleton } from "@/components/layout/page-content-skeleton";
 
 export default function Loading() {
   return <PageContentSkeleton />;

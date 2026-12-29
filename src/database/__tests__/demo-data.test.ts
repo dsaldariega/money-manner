@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import {closeLocalDatabase,getLocalDatabase,assertPersonalWorkspace} from "../local-database";
 import {buildDemoData,generateDemoData} from "../demo-data";
 import {DEMO_DATABASE_NAME,PERSONAL_DATABASE_NAME} from "../../lib/workspace-mode";
-import {createCompleteWebCanonicalSnapshot} from "../../sync/complete-adapters";
+import {createCompleteWebCanonicalSnapshot} from "@/backup/contract/complete-adapters";
 
 let demo=false;
 Object.defineProperty(globalThis,"window",{configurable:true,value:{sessionStorage:{getItem:()=>demo?"1":null},dispatchEvent:()=>true}});

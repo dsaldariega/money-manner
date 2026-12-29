@@ -113,13 +113,16 @@ A successful source update or CI trigger alone does not establish that the app h
 
 ```
 src/
-  app/                 Next.js routes and global styles
-  components/           Page managers and shared UI components
-  database/             IndexedDB schema and repositories
-  domain/                Framework-independent financial rules
-  sync/                  Portable data and backup adapters
+  app/                 Next.js routes and shared root layout
+  components/          Shared layout, UI, feedback and providers
+  features/            Feature-specific views and workflows
+  hooks/               Shared React hooks
+  database/            IndexedDB schema and repositories
+  domain/              Framework-independent financial rules
+  backup/              Portable backups, restore, Drive, CSV and contracts
+  lib/                 Shared application utilities
 docs/
-  architecture/          Architecture decisions, audits, and phase notes
+  architecture/        Architecture decisions, audits, and phase notes
 ```
 
 Other important files:
