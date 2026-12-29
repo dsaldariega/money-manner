@@ -106,7 +106,7 @@ function AccountDialog({
   return <Modal titleId="mm-account-title" busy={saving} onClose={onClose}>
     <form onSubmit={submit} className="flex flex-col gap-4 p-5 sm:p-6"><h2 id="mm-account-title" className="m-0 text-xl font-bold">{initialValue.name?"Edit account":"Add an account"}</h2><p className="m-0 text-sm text-mm-muted">Add a place where you keep or manage your money.</p>
       <Input label="Account name" placeholder="e.g. Main Savings, GCash, Wallet" value={form.name} onChange={event=>setForm(current=>({...current,name:event.target.value}))} required autoFocus maxLength={80} disabled={saving}/>
-      <Select label="Account type" value={form.account_type} onChange={event=>setForm(current=>({...current,account_type:event.target.value as AccountType}))} disabled={saving}>{accountTypes.map(type=><option key={type.value} value={type.value}>{type.label}</option>)}</Select>
+      <Select label="Account type" value={form.account_type} onValueChange={selectedValue=>setForm(current=>({...current,account_type:selectedValue as AccountType}))} disabled={saving}>{accountTypes.map(type=><option key={type.value} value={type.value}>{type.label}</option>)}</Select>
       <Input label="Starting balance" type="number" step="any" value={form.opening_balance} onChange={event=>setForm(current=>({...current,opening_balance:event.target.value}))} disabled={saving}/>
       {formError&&<Alert tone="error">{formError}</Alert>}
       <div className="mm-dialog-actions flex flex-wrap justify-end gap-2"><Button variant="secondary" onClick={onClose} disabled={saving}>Cancel</Button><Button type="submit" busy={saving}>Save account</Button></div>

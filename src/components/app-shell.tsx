@@ -5,6 +5,7 @@ import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowLeftRight, Bell, CalendarClock, ChartNoAxesCombined, ChartPie, ChevronDown, LayoutDashboard, Menu, Monitor, Moon, PiggyBank, RefreshCw, Settings, ShieldCheck, Sun, TrendingUp, Wallet, X } from "lucide-react";
+import { connectWorkspaceRefresh } from "@/lib/workspace-refresh";
 import { buildNotifications, type AppNotification } from "@/lib/notifications";
 import { getLocalDatabase, listLocalGoalContributions, listLocalAccounts, listLocalBudgets, listLocalGoals, listLocalSubscriptions, listLocalTransactions } from "@/database";
 import { useThemeMode } from "@/components/theme-provider";
@@ -79,6 +80,7 @@ function Welcome({onClose}:{onClose:()=>void}) {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
+  useEffect(()=>connectWorkspaceRefresh(),[]);
   const pathname=usePathname();
   const router=useRouter();
   const [navigationLoading,startNavigation]=useTransition();

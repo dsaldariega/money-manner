@@ -27,18 +27,21 @@ export type TransactionCsvParseResult = {
   errors: string[];
 };
 
+const SAFE_MARKER="moneymanner_spreadsheet_safe_v1";
+function protectCell(value:string|number|null):string|number|null {return typeof value==="string"&&(/^[\s\uFEFF]*[=+\-@\t\r\n]/.test(value)||value.startsWith("\x27"))?"\x27"+value:value;}
+function unprotectCell(value:string){return value.startsWith("\x27")?value.slice(1):value;}
 function encodeCell(value: string | number | null): string {
   const text = value === null ? "" : String(value);
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
-export function serializeTransactionsCsv(rows: TransactionCsvRow[]): string {
-  const header = TRANSACTION_CSV_HEADERS.join(",");
+export function serializeTransactionsCsv(rows: TransactionCsvRow[], spreadsheetSafe=false): string {
+  const header = [...TRANSACTION_CSV_HEADERS,...(spreadsheetSafe?[SAFE_MARKER]:[])].join(",");
   const body = rows.map(row => [
     row.id, row.account_id, row.transaction_type, row.amount,
     row.category, row.description, row.transaction_date,
     row.transfer_group_id, row.transfer_direction,
-  ].map(encodeCell).join(","));
+  ].map(value=>encodeCell(spreadsheetSafe?protectCell(value):value)).concat(spreadsheetSafe?["1"]:[]).join(","));
   return [header, ...body].join("\r\n") + "\r\n";
 }
 
@@ -89,14 +92,18 @@ function validDate(value: string): boolean {
 export function parseTransactionsCsv(source: string): TransactionCsvParseResult {
   const records = parseCsvRecords(source);
   if (!records.length) return { rows: [], errors: ["The CSV file is empty."] };
-  if (records[0].length !== TRANSACTION_CSV_HEADERS.length ||
-      records[0].some((header, index) => header.trim() !== TRANSACTION_CSV_HEADERS[index])) {
+  const safe=records[0].length===TRANSACTION_CSV_HEADERS.length+1&&records[0].at(-1)===SAFE_MARKER;
+  const header=safe?records[0].slice(0,-1):records[0];
+  if (header.length !== TRANSACTION_CSV_HEADERS.length ||
+      header.some((header, index) => header.trim() !== TRANSACTION_CSV_HEADERS[index])) {
     return { rows: [], errors: ["This is not a supported MoneyManner or BudgetNest transactions CSV file. Export transactions from MoneyManner and try again."] };
   }
 
   const rows: TransactionCsvRow[] = [];
   const errors: string[] = [];
-  records.slice(1).forEach((record, index) => {
+  records.slice(1).forEach((sourceRecord, index) => {
+    if(safe&&(sourceRecord.length!==TRANSACTION_CSV_HEADERS.length+1||sourceRecord.at(-1)!=="1")){errors.push(`Row ${index+2}: invalid spreadsheet-safe marker.`);return;}
+    const record=safe?sourceRecord.slice(0,-1).map(unprotectCell):sourceRecord;
     const line = index + 2;
     if (record.length !== TRANSACTION_CSV_HEADERS.length) {
       errors.push(`Row ${line}: expected ${TRANSACTION_CSV_HEADERS.length} columns.`);
