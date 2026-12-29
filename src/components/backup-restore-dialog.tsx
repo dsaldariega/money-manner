@@ -1,5 +1,9 @@
 "use client";
-import { useState } from "react";
+import { useRef,useState } from "react";
+import { createCompleteWebCanonicalSnapshot } from "@/sync/complete-adapters";
+import { downloadJsonBackup,MAX_BACKUP_BYTES } from "@/sync/browser-restore";
+import { validateCompleteCanonicalSnapshot,type CanonicalSnapshot } from "@/sync/contract";
+import { assertMatchingSafetyBackup } from "@/sync/safety-backup";
 import type { CanonicalBackupPreview } from "@/sync/backup-preview";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
@@ -15,19 +19,25 @@ const labels: Record<string, string> = {
 
 
 export function BackupRestoreDialog({source,preview,busy,error,onCancel,onConfirm}:{
-  source:string;preview:CanonicalBackupPreview;busy:boolean;error?:string;onCancel:()=>void;onConfirm:()=>void;
+  source:string;preview:CanonicalBackupPreview;busy:boolean;error?:string;onCancel:()=>void;onConfirm:(verified?:CanonicalSnapshot)=>void;
 }) {
   const [confirmed,setConfirmed]=useState(false);
-  return <Modal titleId="mm-backup-review-title" busy={busy} onClose={onCancel}>
+  const [verified,setVerified]=useState<CanonicalSnapshot>();
+  const [checking,setChecking]=useState(false),[safetyError,setSafetyError]=useState("");
+  const input=useRef<HTMLInputElement>(null);
+  async function downloadSafety(){setChecking(true);setSafetyError("");setVerified(undefined);setConfirmed(false);try{const snapshot=await createCompleteWebCanonicalSnapshot(crypto.randomUUID());downloadJsonBackup("moneymanner-safety-"+new Date().toISOString().replace(/[:.]/g,"-")+".json",snapshot);}catch(cause){setSafetyError(cause instanceof Error?cause.message:"Unable to export safety backup.");}finally{setChecking(false);}}
+  async function verifySafety(file:File){setChecking(true);setSafetyError("");setVerified(undefined);setConfirmed(false);try{if(file.size>MAX_BACKUP_BYTES)throw new Error("Safety backup exceeds 50 MB.");const snapshot:unknown=JSON.parse(await file.text());validateCompleteCanonicalSnapshot(snapshot);assertMatchingSafetyBackup(await createCompleteWebCanonicalSnapshot(crypto.randomUUID()),snapshot);setVerified(snapshot);}catch(cause){setSafetyError(cause instanceof Error?cause.message:"Unable to verify the saved backup.");}finally{setChecking(false);}}
+  return <Modal titleId="mm-backup-review-title" busy={busy||checking} onClose={onCancel}>
     <div className="flex flex-col gap-4 p-5 sm:p-6"><h2 id="mm-backup-review-title" className="m-0 text-xl font-semibold tracking-tight">Review backup</h2>
       <p className="m-0 break-all text-sm"><strong>Source:</strong> {source}</p>
       <p className="m-0 text-sm"><strong>Backup date:</strong> {new Date(preview.exportedAt).toLocaleString()}</p>
       <p className="m-0 text-sm"><strong>Total records:</strong> {preview.totalRecords.toLocaleString()}</p>
       {preview.collections.length?preview.collections.map(item=><div key={item.name} className="flex justify-between gap-3 text-sm"><span>{labels[item.name]??item.name}</span><strong>{item.count.toLocaleString()}</strong></div>):<div role="alert" className="rounded-mm-control bg-mm-danger-surface p-3 text-sm text-mm-danger-text">This is an empty backup.</div>}
-      <div role="alert" className="rounded-mm-control bg-mm-danger-surface p-3 text-sm leading-6 text-mm-danger-text">Restoring replaces the entire local workspace. Keep a separate verified JSON backup of any existing data before continuing. MoneyManner also requests a safety download before replacement; browsers may block it.</div>
+      <div role="alert" className="rounded-mm-control bg-mm-danger-surface p-3 text-sm leading-6 text-mm-danger-text">Restoring replaces the entire workspace. If this browser already has data, download a safety backup and select the saved file to verify it. Empty workspaces can restore without a safety copy.</div>
+      <div className="flex flex-col gap-2 rounded-mm-control border border-mm-border p-3"><strong>Protect existing data</strong><div className="flex flex-wrap gap-2"><Button variant="secondary" busy={checking} disabled={busy} onClick={()=>void downloadSafety()}>Download safety backup</Button><Button variant="secondary" disabled={busy||checking} onClick={()=>input.current?.click()}>Verify saved backup</Button><input ref={input} type="file" accept=".json,application/json" hidden onChange={event=>{const file=event.target.files?.[0];event.target.value="";if(file)void verifySafety(file);}}/></div>{verified&&<p role="status" className="text-sm text-mm-primary">Saved backup matches current data. It will be checked again before replacement.</p>}{safetyError&&<p role="alert" className="text-sm text-mm-danger-text">{safetyError}</p>}</div>
       {error&&<div role="alert" className="rounded-mm-control bg-mm-danger-surface p-3 text-sm text-mm-danger-text">{error}</div>}
-      <CheckControl checked={confirmed} disabled={busy} onChange={setConfirmed} label="I understand that restoring replaces my current workspace, and have backed up any existing data."/>
+      <CheckControl checked={confirmed} disabled={busy||checking} onChange={setConfirmed} label="I understand that restoring replaces my current workspace."/>
     </div>
-    <div className="flex justify-end gap-2 border-t border-solid border-mm-border p-4"><Button variant="secondary" disabled={busy} onClick={onCancel}>Cancel</Button><Button busy={busy} disabled={!confirmed} onClick={onConfirm}>Restore workspace</Button></div>
+    <div className="flex justify-end gap-2 border-t border-solid border-mm-border p-4"><Button variant="secondary" disabled={busy||checking} onClick={onCancel}>Cancel</Button><Button busy={busy} disabled={!confirmed||checking} onClick={()=>onConfirm(verified)}>Restore workspace</Button></div>
   </Modal>;
 }

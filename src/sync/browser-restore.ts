@@ -1,6 +1,7 @@
 import { createCanonicalBackupPreview } from "./backup-preview";
 import { validateWebRestore, restoreCompleteWebCanonicalSnapshot } from "./complete-import";
 import type { CanonicalSnapshot } from "./contract";
+import { assertMatchingSafetyBackup } from "./safety-backup";
 
 import {assertBackupSize} from "./backup-limits";
 export {MAX_BACKUP_BYTES} from "./backup-limits";
@@ -24,11 +25,11 @@ export function downloadJsonBackup(filename: string, value: unknown) {
   }
 }
 
-export async function restoreBrowserBackup(snapshot: CanonicalSnapshot) {
-  let safetyRequested = false;
-  await restoreCompleteWebCanonicalSnapshot(snapshot, safety => {
-    downloadJsonBackup("moneymanner-before-restore-" + new Date().toISOString().replace(/[:.]/g, "-") + ".json", safety);
-    safetyRequested = true;
-  });
-  return safetyRequested;
+export async function restoreBrowserBackup(snapshot:CanonicalSnapshot,verified?:CanonicalSnapshot){
+ let safetyVerified=false;
+ await restoreCompleteWebCanonicalSnapshot(snapshot,current=>{
+  assertMatchingSafetyBackup(current,verified);
+  safetyVerified=true;
+ });
+ return safetyVerified;
 }

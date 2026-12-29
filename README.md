@@ -141,3 +141,7 @@ MoneyManner is a personal finance tracking tool, not a bank or financial institu
 ## Vercel Web Analytics
 
 The production-only Analytics component is integrated using @vercel/analytics 2.0.1. Enable Web Analytics for the existing Vercel project before the approved production deployment. It requires VERCEL_ENV=production, and sends only page-view events on static app routes with query strings and fragments removed. It respects browser opt-out and privacy signals. See Settings > Privacy preferences and the privacy policy. No financial data or custom events are sent. Local and preview runs do not mount the tracker. Verify network requests and the analytics dashboard only after the approved release. See https://vercel.com/docs/analytics/quickstart and https://vercel.com/docs/analytics/privacy-policy.
+
+## Phase 8 verification
+
+Before releasing, complete the local lint, typecheck, test and production build checks. See `docs/architecture/moneymanner-phase-8-final-verification.md`. Transactions CSV exports are spreadsheet-safe and include a version marker; JSON backups remain the full-fidelity format. Populated workspace restore requires selecting a verified safety copy of the current records. Legacy loans remain tracker-only until separately reconciled.

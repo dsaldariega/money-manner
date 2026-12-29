@@ -1,4 +1,5 @@
 "use client";
+import type { CanonicalSnapshot } from "@/sync/contract";
 import { type ChangeEvent, useEffect, useRef, useState } from "react";
 import { Download, Upload, FolderOpen, Monitor, Sun, Moon, Settings, Palette } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -107,13 +108,13 @@ export function LocalSettingsManager() {
     } finally { setImportingBackup(false); }
   }
 
-  async function importFullBackup() {
+  async function importFullBackup(verified?:CanonicalSnapshot) {
     if (!pendingBackup || importingBackup) return;
     setImportingBackup(true);
     try {
-      const safety = await restoreBrowserBackup(pendingBackup.snapshot);
+      const safety = await restoreBrowserBackup(pendingBackup.snapshot,verified);
       setPendingBackup(null);
-      setToast({ severity: "success", message: safety ? "Backup restored. Check your downloads for the safety copy." : "Backup restored successfully." });
+      setToast({ severity: "success", message: safety ? "Backup restored. Your saved safety backup was verified." : "Backup restored successfully." });
     } catch (cause) {
       setToast({ severity: "error", message: cause instanceof Error ? cause.message : "Unable to restore backup." });
     } finally { setImportingBackup(false); }
@@ -138,10 +139,10 @@ export function LocalSettingsManager() {
         </Card>
         <GoogleDriveSyncManager/>
       </div>
-      <div role="note" className="rounded-mm-control bg-mm-danger-surface p-3 text-sm leading-6 text-mm-danger-text">JSON backups replace the complete workspace when restored. Before replacing existing data, MoneyManner requests a safety download of the current workspace. Verify your saved backup before restoring. Portable JSON backups are not encrypted, so store them securely.</div>
+      <div role="note" className="rounded-mm-control bg-mm-danger-surface p-3 text-sm leading-6 text-mm-danger-text">JSON backups replace the complete workspace when restored. Before replacing existing data, MoneyManner requires a verified saved safety backup of the current workspace before replacement. Portable JSON backups are not encrypted, so store them securely.</div>
       <p className="m-0 text-xs leading-5 text-mm-muted">{totalRecords.toLocaleString()} records currently stored on this device across {Object.keys(recordCounts).length} collections. Backups include supported accounts, transactions, budgets, goals, recurring schedules, subscriptions, loans, payments, activity history, and portable preferences.</p>
     </Card>
     <Card className="flex flex-col gap-3"><h2 className="text-lg font-semibold">Help &amp; history</h2><div className="grid gap-2 @lg:grid-cols-3">{[{href:"/activity",label:"Activity Log",detail:"Review past changes"},{href:"/about",label:"About & Help",detail:"Learn how MoneyManner works"},{href:"/privacy",label:"Privacy",detail:"Understand data handling"}].map(item=><a key={item.href} href={item.href} className="mm-focus rounded-mm-control border border-mm-border p-3 hover:bg-mm-hover"><p className="font-semibold text-mm-primary">{item.label}</p><p className="text-sm text-mm-muted">{item.detail}</p></a>)}</div></Card>
-    {pendingBackup&&<BackupRestoreDialog source={pendingBackup.name} preview={pendingBackup.preview} busy={importingBackup} error={toast?.severity==="error"?toast.message:undefined} onCancel={()=>setPendingBackup(null)} onConfirm={()=>void importFullBackup()}/>}
+    {pendingBackup&&<BackupRestoreDialog source={pendingBackup.name} preview={pendingBackup.preview} busy={importingBackup} error={toast?.severity==="error"?toast.message:undefined} onCancel={()=>setPendingBackup(null)} onConfirm={verified=>void importFullBackup(verified)}/>}
   </div>;
 }

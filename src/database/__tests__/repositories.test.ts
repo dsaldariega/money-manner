@@ -8,6 +8,7 @@ import {
 } from "../local-database";
 import {
   listLocalActivity,
+  queryLocalActivityPage,
   listLocalRecurringRules,
   saveLocalRecurringRule,
   generateLocalRecurringEntries,
@@ -354,4 +355,11 @@ test("currency precision and edited budget date ranges are enforced",async()=>{
  await assert.rejects(saveLocalTransaction({account_id:account.id,transaction_type:"expense",amount:1.001,category:"Food",description:null,transaction_date:"2026-01-01",transfer_group_id:null,transfer_direction:null},false),/decimal places/);
  const budget=await saveLocalBudget({user_id:"local",account_id:account.id,name:"Food",category:"Food",amount:100,period:"monthly",start_date:"2026-01-01",end_date:null});
  await assert.rejects(updateLocalBudget(budget.id,{start_date:"2026-02-30"}),/valid budget start date/);
+});
+
+test("activity paging can reach older matching records",async()=>{
+ const db=getLocalDatabase(),now="2026-12-01T00:00:00.000Z";
+ await db.activity.bulkAdd(Array.from({length:5101},(_,i)=>({id:"activity-"+i,action:"transaction.created",entity_type:"transaction",entity_id:"entry-"+i,details:{},created_at:new Date(Date.parse(now)+i*1000).toISOString(),createdAt:now,updatedAt:now})));
+ const result=await queryLocalActivityPage({page:51,pageSize:100,entityType:"transaction"});
+ assert.equal(result.count,5101);assert.equal(result.rows.length,1);assert.equal(result.rows[0].id,"activity-0");
 });
