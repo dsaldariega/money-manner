@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import {DemoSpaceCard,useDemoMode} from "@/components/demo-space-card";
 import type { CanonicalSnapshot } from "@/sync/contract";
 import { type ChangeEvent, useEffect, useRef, useState } from "react";
 import { Download, Upload, FolderOpen, Monitor, Sun, Moon, Settings, Palette } from "lucide-react";
@@ -27,6 +28,7 @@ const currencies = [
 ];
 
 export function LocalSettingsManager() {
+  const demo=useDemoMode();
   const fileInput = useRef<HTMLInputElement>(null);
   const { preference, setPreference } = useThemeMode();
   const [currency, setCurrency] = useState("PHP");
@@ -131,7 +133,8 @@ export function LocalSettingsManager() {
       <Card className="flex flex-col gap-4"><h2 className="m-0 flex items-center gap-2 text-lg font-semibold"><Settings className="size-5 text-mm-primary"/>General preferences</h2><Select label="Default currency" value={currency} disabled={loading||saving} onValueChange={selectedValue=>void saveCurrency(selectedValue)}>{currencies.map(item=><option key={item.code} value={item.code}>{item.code} — {item.name}</option>)}</Select><p className="m-0 text-xs leading-5 text-mm-muted">Used as the default currency when creating new accounts. Existing account currencies are not changed.</p></Card>
       <Card className="flex flex-col gap-4"><h2 className="m-0 flex items-center gap-2 text-lg font-semibold"><Palette className="size-5 text-mm-primary"/>Appearance</h2><p className="m-0 text-sm text-mm-muted">Choose how MoneyManner looks on this device.</p><div className="flex flex-wrap gap-2" aria-label="Appearance preference">{([{value:"system",label:"System",icon:Monitor},{value:"light",label:"Light",icon:Sun},{value:"dark",label:"Dark",icon:Moon}] as const).map(item=><Button key={item.value} variant={preference===item.value?"primary":"secondary"} aria-pressed={preference===item.value} onClick={()=>setPreference(item.value)}><item.icon className="size-4"/>{item.label}</Button>)}</div></Card>
     </div>
-    <Card className="flex flex-col gap-4"><div><h2 className="m-0 flex items-center gap-2 text-lg font-semibold"><Download className="size-5 text-mm-primary"/>Backup &amp; Restore</h2><p className="mt-2 mb-0 text-sm leading-6 text-mm-muted">Save a complete copy of your MoneyManner data or restore it on another device. Choose your device or Google Drive as the backup location.</p></div>
+    <DemoSpaceCard/>
+    {demo?<Card><h2 className="m-0 text-lg font-semibold">Backup &amp; Restore</h2><p className="mt-2 mb-0 text-sm text-mm-muted">Personal backups and Google Drive are unavailable in Demo Space. Return to your personal finances to manage backups.</p></Card>:<Card className="flex flex-col gap-4"><div><h2 className="m-0 flex items-center gap-2 text-lg font-semibold"><Download className="size-5 text-mm-primary"/>Backup &amp; Restore</h2><p className="mt-2 mb-0 text-sm leading-6 text-mm-muted">Save a complete copy of your MoneyManner data or restore it on another device. Choose your device or Google Drive as the backup location.</p></div>
       <div className="grid min-w-0 gap-5 @4xl:grid-cols-2">
         <Card className="flex flex-col gap-4"><h3 className="m-0 flex items-center gap-2 text-base font-semibold"><FolderOpen className="size-5 text-mm-primary"/>On this device</h3><p className="m-0 text-sm leading-6 text-mm-muted">Export or restore a complete JSON backup. Restoring replaces the current workspace; transaction CSV imports remain additive from the Transactions page.</p>
           <div className="flex flex-wrap gap-2"><Button className="flex-1" busy={exportingBackup} disabled={importingBackup} onClick={()=>void exportFullBackup()}><Download className="size-4"/>Export JSON backup</Button><Button className="flex-1" variant="secondary" busy={importingBackup} disabled={exportingBackup} onClick={()=>fileInput.current?.click()}><Upload className="size-4"/>Restore JSON backup</Button><input ref={fileInput} type="file" hidden accept=".json,application/json" onChange={event=>void chooseFullBackup(event)}/></div>
@@ -141,9 +144,9 @@ export function LocalSettingsManager() {
       </div>
       <div role="note" className="rounded-mm-control bg-mm-danger-surface p-3 text-sm leading-6 text-mm-danger-text">JSON backups replace the complete workspace when restored. Before replacing existing data, MoneyManner requires a verified saved safety backup of the current workspace before replacement. Portable JSON backups are not encrypted, so store them securely.</div>
       <p className="m-0 text-xs leading-5 text-mm-muted">{totalRecords.toLocaleString()} records currently stored on this device across {Object.keys(recordCounts).length} collections. Backups include supported accounts, transactions, budgets, goals, recurring schedules, subscriptions, loans, payments, activity history, and portable preferences.</p>
-    </Card>
+    </Card>}
     <Card className="flex flex-col gap-3"><h2 className="m-0 text-lg font-semibold">Help &amp; history</h2><div className="grid gap-3 @lg:grid-cols-2">{[{href:"/activity",label:"Activity Log",detail:"Review past changes"},{href:"/about",label:"About & Help",detail:"Learn how MoneyManner works"}].map(item=><Link key={item.href} href={item.href} className="mm-focus rounded-mm-control border border-mm-border p-4 no-underline transition-colors hover:bg-mm-hover"><p className="m-0 font-semibold text-mm-primary">{item.label}</p><p className="mt-1 mb-0 text-sm text-mm-muted">{item.detail}</p></Link>)}</div></Card>
     <Card className="flex flex-col gap-3"><h2 className="m-0 text-lg font-semibold">Privacy & analytics</h2><AnalyticsPreference/><Link href="/privacy" className="mm-focus self-start text-sm font-semibold text-mm-primary">Read the privacy policy</Link></Card>
-    {pendingBackup&&<BackupRestoreDialog source={pendingBackup.name} preview={pendingBackup.preview} busy={importingBackup} error={toast?.severity==="error"?toast.message:undefined} onCancel={()=>setPendingBackup(null)} onConfirm={verified=>void importFullBackup(verified)}/>}
+    {!demo&&pendingBackup&&<BackupRestoreDialog source={pendingBackup.name} preview={pendingBackup.preview} busy={importingBackup} error={toast?.severity==="error"?toast.message:undefined} onCancel={()=>setPendingBackup(null)} onConfirm={verified=>void importFullBackup(verified)}/>}
   </div>;
 }

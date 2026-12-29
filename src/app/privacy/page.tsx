@@ -12,6 +12,7 @@ const sections = [
     title: "Local storage",
     paragraphs: [
       "MoneyManner stores financial records in IndexedDB in the browser profile where you use the app. Normal use does not require a MoneyManner account, Express API, Supabase database, or hosted financial-data service.",
+      "Demo Space uses a separate local database for fictional records. It is not included in personal JSON or Google Drive backups. Do not enter sensitive real financial information into the demo.",
       "People with access to your unlocked device and browser profile may be able to access the local app data. Use your device's security controls and avoid using MoneyManner on a shared or public browser profile.",
       "Clearing browser site data, removing the browser profile, or losing the device may permanently remove local records. Export backups regularly and keep them somewhere private."
     ],

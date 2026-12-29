@@ -1,5 +1,6 @@
+import {workspaceDatabaseName} from "./workspace-mode";
 export function connectWorkspaceRefresh(){
- const event="budgetnest:data-changed",key="moneymanner:workspace-revision";
+ const event="budgetnest:data-changed",key="moneymanner:workspace-revision:"+workspaceDatabaseName();
  let remote=false,timer:number|undefined;
  const refresh=()=>{remote=true;try{window.dispatchEvent(new Event(event));}finally{remote=false;}};
  const publish=()=>{if(remote)return;try{window.localStorage.setItem(key,Date.now()+":"+Math.random());}catch{/* storage may be unavailable */}};

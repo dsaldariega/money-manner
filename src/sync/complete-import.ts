@@ -1,5 +1,5 @@
 import {portableFinancialDate} from "./financial-date";
-import { getLocalDatabase, type TransactionRecord, type LoanPaymentRecord, type TransferDirection, type LoanAllocationMethod } from "../database/local-database";
+import { assertPersonalWorkspace, getLocalDatabase, type TransactionRecord, type LoanPaymentRecord, type TransferDirection, type LoanAllocationMethod } from "../database/local-database";
 import { fromMinorUnits, validateCompleteCanonicalSnapshot, type CanonicalRecord, type CanonicalSnapshot } from "./contract";
 import { currencyExponent } from "./adapters";
 import { createCompleteWebCanonicalSnapshot } from "./complete-adapters";
@@ -79,7 +79,8 @@ export function validateWebRestore(value: unknown): asserts value is CanonicalSn
 /** An optional synchronous safety-copy callback is run before clearing any records. */
 export async function restoreCompleteWebCanonicalSnapshot(snapshot: CanonicalSnapshot, onSafetyCopy?: (snapshot: CanonicalSnapshot) => void): Promise<void> {
   const {localAccounts,localCategories,localRecurring,localTransactions,localBudgets,localGoals,localContributions,localLoans,localLoanPayments,localSubscriptions,localSubscriptionPayments,localActivity,localSettings} = prepareRestore(snapshot);
-  const db = getLocalDatabase();
+  assertPersonalWorkspace();
+ const db = getLocalDatabase();
   await db.transaction("rw",RESTORE_TABLES.map(name=>db.table(name)),async()=>{
     if (onSafetyCopy) {
       const counts = await Promise.all(DATA_TABLES.filter(name=>name!=="guestState").map(name=>db.table(name).count()));

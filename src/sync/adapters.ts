@@ -1,4 +1,4 @@
-import { getLocalDatabase, type AccountRecord, type CategoryRecord, type TransactionRecord, type BudgetRecord, type GoalRecord, type GoalContributionRecord } from "../database/local-database";
+import { assertPersonalWorkspace, getLocalDatabase, type AccountRecord, type CategoryRecord, type TransactionRecord, type BudgetRecord, type GoalRecord, type GoalContributionRecord } from "../database/local-database";
 import {
   SYNC_PROTOCOL_VERSION, SYNC_SCHEMA_VERSION, toMinorUnits, validateCanonicalSnapshot,
   type CanonicalRecord, type CanonicalSnapshot,
@@ -79,6 +79,7 @@ export async function createWebCanonicalSnapshot(deviceId:string,collections:("a
  const needsCategories=collections.some(x=>["transactions","budgets"].includes(x));
  if(needsAccounts&&!collections.includes("accounts"))throw new Error("Financial snapshots must include accounts.");
  if(needsCategories&&!collections.includes("categories"))throw new Error("Transaction and budget snapshots must include categories.");
+ assertPersonalWorkspace();
  const db=getLocalDatabase();const snapshot:CanonicalSnapshot={format:"budgetnest.sync-snapshot",protocolVersion:SYNC_PROTOCOL_VERSION,schemaVersion:SYNC_SCHEMA_VERSION,exportedAt,deviceId,collections:{}};
  const accounts=collections.includes("accounts")?await db.accounts.toArray():[];
  const categories=collections.includes("categories")?await db.categories.toArray():[];

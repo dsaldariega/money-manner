@@ -5,6 +5,8 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowLeftRight, Bell, CalendarClock, ChartNoAxesCombined, ChartPie, LayoutDashboard, Menu, Monitor, Moon, PiggyBank, RefreshCw, Settings, ShieldCheck, Sun, TrendingUp, Wallet, X } from "lucide-react";
+import {useDemoMode} from "@/components/demo-space-card";
+import {navigateWorkspace,workspaceDatabaseName} from "@/lib/workspace-mode";
 import { connectWorkspaceRefresh } from "@/lib/workspace-refresh";
 import { buildNotifications, type AppNotification } from "@/lib/notifications";
 import { getLocalDatabase, listLocalGoalContributions, listLocalAccounts, listLocalBudgets, listLocalGoals, listLocalSubscriptions, listLocalTransactions } from "@/database";
@@ -80,6 +82,8 @@ function Welcome({onClose}:{onClose:()=>void}) {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const demo=useDemoMode();
+  useEffect(()=>{const restore=(event:PageTransitionEvent)=>{if(event.persisted&&getLocalDatabase().name!==workspaceDatabaseName())window.location.reload();};window.addEventListener("pageshow",restore);return()=>window.removeEventListener("pageshow",restore);},[]);
   useEffect(()=>connectWorkspaceRefresh(),[]);
   const pathname=usePathname();
   const [notifications,setNotifications]=useState<AppNotification[]>([]);
@@ -89,6 +93,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(()=>{
     let active=true;
     const inspect=async()=>{
+      if(getLocalDatabase().name!== "BudgetNest"){if(active)setWelcomeOpen(false);return;}
       if(welcomeWasDismissed()){persistWelcomeDismissal();if(active)setWelcomeOpen(false);return;}
       try{
         const db=getLocalDatabase();
@@ -219,6 +224,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </section>}
           </div>
         </header>
+        {demo&&<div role="status" className="flex flex-wrap items-center justify-between gap-2 border-b border-mm-border bg-mm-selected px-4 py-2 text-sm text-mm-primary sm:px-6"><div><strong>Demo Space</strong><span className="ml-2">Sample data only</span></div><Button variant="secondary" onClick={()=>navigateWorkspace(false)}>Exit demo</Button></div>}
         <main id="main-content" tabIndex={-1} className="@container mx-auto w-full max-w-[1680px] min-w-0 flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">{children}</main>
         <footer className="border-t border-solid border-mm-border px-4 py-3 text-sm text-mm-muted sm:px-6">
           <div className="mx-auto flex w-full max-w-[1680px] flex-wrap items-center justify-between gap-x-6 gap-y-1">

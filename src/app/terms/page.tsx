@@ -25,6 +25,7 @@ const sections = [
     paragraphs: [
       "MoneyManner stores financial records in your browser's local IndexedDB storage. Clearing site data, changing browser profiles or domains, or losing access to a device may make those records unavailable.",
       "You are responsible for regularly exporting and securely retaining your backups, especially before replacing records, moving to another device or changing the application address. Exported files can contain sensitive financial information and are not encrypted by MoneyManner.",
+      "Demo Space is intended for practice with fictional records. Sample data and changes in the demo are separate from personal records; resetting the demo replaces only sample records.",
       "Review the contents and source of any backup before restoring it. A full JSON restore replaces the existing local workspace."
     ],
   },

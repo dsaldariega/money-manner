@@ -1,5 +1,5 @@
 import { defaultCategoryName } from "@/domain/categories";
-import { getLocalDatabase, type AccountRecord, type CategoryRecord } from "../database/local-database";
+import { assertPersonalWorkspace, getLocalDatabase, type AccountRecord, type CategoryRecord } from "../database/local-database";
 import { createWebCanonicalSnapshot, currencyExponent } from "./adapters";
 import { validateCompleteCanonicalSnapshot, type CanonicalRecord, type CanonicalSnapshot } from "./contract";
 const stamp=(createdAt:string,updatedAt:string,deletedAt?:string)=>({createdAt,updatedAt,...(deletedAt?{deletedAt}:{})});
@@ -10,6 +10,7 @@ export function webMonthlyRateToBps(rate:number):number{const n=rate*100;if(!Num
 function details(value:unknown):Record<string,unknown>{return value!==null&&typeof value==="object"&&!Array.isArray(value)?value as Record<string,unknown>:{value};}
 /** Complete read-only export wrapper for all 13 canonical collections. */
 export async function createCompleteWebCanonicalSnapshot(deviceId:string,exportedAt=new Date().toISOString()):Promise<CanonicalSnapshot>{
+ assertPersonalWorkspace();
  const db=getLocalDatabase();
  const existingDevice=await db.settings.get("syncDeviceId");
  const stableDeviceId=typeof existingDevice?.value==="string"&&existingDevice.value.trim()

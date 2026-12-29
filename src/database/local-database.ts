@@ -1,4 +1,5 @@
 import Dexie, { type Table } from "dexie";
+import {DEMO_DATABASE_NAME,PERSONAL_DATABASE_NAME,workspaceDatabaseName} from "@/lib/workspace-mode";
 
 export interface LocalRecord {
   id: string;
@@ -172,8 +173,8 @@ class BudgetNestDatabase extends Dexie {
   syncChanges!: Table<SyncChange, string>;
   syncConflicts!: Table<SyncConflict, string>;
 
-  constructor() {
-    super("BudgetNest");
+  constructor(name=PERSONAL_DATABASE_NAME) {
+    super(name);
     this.version(3).stores({
       accounts: "&id, updatedAt, deletedAt",
       transactions: "&id, updatedAt, deletedAt, transaction_date, account_id, transfer_group_id",
@@ -235,7 +236,7 @@ export function getLocalDatabase(): BudgetNestDatabase {
   if (typeof window === "undefined") {
     throw new Error("BudgetNest local storage is only available in the browser.");
   }
-  database ??= new BudgetNestDatabase();
+  database ??= new BudgetNestDatabase(workspaceDatabaseName());
   return database;
 }
 
@@ -244,3 +245,7 @@ export async function closeLocalDatabase(): Promise<void> {
   database.close();
   database = undefined;
 }
+
+/** Only the dedicated sample database can be opened for seeding/reset. */
+export function createDemoDatabase(){return new BudgetNestDatabase(DEMO_DATABASE_NAME);}
+export function assertPersonalWorkspace(){if(getLocalDatabase().name!==PERSONAL_DATABASE_NAME)throw new Error("Personal backups are unavailable in Demo Space. Return to your personal workspace first.");}
