@@ -1,17 +1,20 @@
 "use client";
-
-import { useCallback, useEffect, useMemo, useState, useRef } from "react";
+import { useCallback,useEffect,useMemo,useState,useRef } from "react";
 import { useRouter } from "next/navigation";
-import {
-  AddRounded, DeleteOutlineRounded, EditOutlined, MoreHorizRounded,
-  PaymentsRounded, RefreshRounded, SearchRounded, TrendingDownRounded,
-} from "@mui/icons-material";
-import {
-  Alert, Avatar, Box, Button, Chip, CircularProgress, Dialog, DialogActions,
-  DialogContent, DialogTitle, Divider, IconButton, LinearProgress, Menu,
-  MenuItem, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow,
-  TextField, Tooltip, Typography,
-} from "@mui/material";
+import { Plus,RefreshCw,Pencil,Trash2,Banknote } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { Modal } from "@/components/ui/modal";
+import { Alert } from "@/components/ui/alert";
+import { ActionMenu,ActionMenuItem } from "@/components/ui/action-menu";
+import { LoadingState } from "@/components/ui/loading-state";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
+import { Progress } from "@/components/ui/progress";
+import { DataTable } from "@/components/ui/data-table";
 import { listLocalAccounts, listLocalLoans, listLocalLoanPayments, saveLocalLoan, updateLocalLoan, removeLocalLoan, saveLocalLoanPayment, removeLocalLoanPayment, isLoanCategory, type LoanCategory } from "@/database";
 import { SuccessToast } from "@/components/success-toast";
 import { calculateLoanDueDate, calculateLoanPaymentPreview, calculateLoanPaymentState, calculateMonthlyLoanEstimate, roundLoanMoney } from "@/domain/loan";
@@ -87,8 +90,9 @@ function paymentSnapshot(loan: Loan, payments: Payment[]) {
   };
 }
 
-function LoanDialog({ open, accounts, initial, saving, onClose, onSave }: {
-  open: boolean; accounts: Account[]; initial: LoanForm; saving: boolean;
+
+function LoanDialog({ accounts, initial, saving, onClose, onSave }: {
+  accounts: Account[]; initial: LoanForm; saving: boolean;
   onClose: () => void; onSave: (value: LoanForm) => void;
 }) {
   const [form, setForm] = useState(initial);
@@ -107,39 +111,22 @@ function LoanDialog({ open, accounts, initial, saving, onClose, onSave }: {
   const currency = accounts.find(a => a.id === form.account_id)?.currency ?? "PHP";
   const estimate = calculateMonthlyLoanEstimate(Number(form.principal_amount) || 0, Number(form.monthly_interest_rate) || 0, Number(form.term_months) || 0, form.interest_type);
   const calculatedDueDate = calculateLoanDueDate(form.start_date, Number(form.term_months));
-  return <Dialog scroll="paper" open={open} onClose={saving ? undefined : onClose} fullWidth maxWidth="sm">
-    <Box component="form" onSubmit={submit} sx={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
-      <DialogTitle sx={{ fontWeight: 700 }}>{initial.name ? "Edit loan" : "Add a loan"}</DialogTitle>
-      <DialogContent><Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>Record the original loan details. Repayments are recorded separately.</Typography>
-        <Stack spacing={2}>
-          <TextField select label="Loan category" value={form.category} onChange={e => setForm(v => ({ ...v, category: e.target.value as LoanCategory }))} fullWidth>{loanCategoryOptions.map(option => <MenuItem key={option.value} value={option.value}>{option.label} · {option.createsCashInflow ? "adds principal to account" : "no cash inflow"}</MenuItem>)}</TextField>
-          <TextField label="Loan name" placeholder="e.g. Personal loan, Car loan" value={form.name} onChange={e => setForm(v => ({ ...v, name: e.target.value }))} fullWidth required inputProps={{ maxLength: 100 }} />
-          <TextField select label="Linked account" value={form.account_id} onChange={e => setForm(v => ({ ...v, account_id: e.target.value }))} fullWidth>{accounts.map(a => <MenuItem key={a.id} value={a.id}>{a.name} · {a.currency}</MenuItem>)}</TextField>
-          <TextField label="Principal amount" type="number" value={form.principal_amount} onChange={e => setForm(v => ({ ...v, principal_amount: e.target.value }))} fullWidth required inputProps={{ min: "0.01", step: "any" }} />
-          <TextField select label="Interest calculation method" value={form.interest_type} onChange={e => setForm(v => ({ ...v, interest_type: e.target.value as InterestType }))} fullWidth>
-            <MenuItem value="flat_rate">Flat Rate — fixed interest for the full term</MenuItem>
-            <MenuItem value="reducing_balance">Reducing Balance — interest decreases as principal is repaid</MenuItem>
-          </TextField>
-          <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-            <TextField label="Monthly interest rate (%)" type="number" value={form.monthly_interest_rate} onChange={e => setForm(v => ({ ...v, monthly_interest_rate: e.target.value }))} fullWidth required inputProps={{ min: "0", max: "100", step: "any" }} />
-            <TextField label="Term (months)" type="number" value={form.term_months} onChange={e => setForm(v => ({ ...v, term_months: e.target.value }))} fullWidth required inputProps={{ min: "1", max: "600", step: "1" }} />
-          </Stack>
-          <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-            <TextField label="Start date" type="date" value={form.start_date} onChange={e => setForm(v => ({ ...v, start_date: e.target.value }))} fullWidth InputLabelProps={{ shrink: true }} />
-            <TextField label="Final due date (calculated)" type="date" value={calculatedDueDate} fullWidth disabled InputLabelProps={{ shrink: true }} />
-          </Stack>
-          <TextField label="Notes (optional)" value={form.notes} onChange={e => setForm(v => ({ ...v, notes: e.target.value }))} fullWidth multiline minRows={2} inputProps={{ maxLength: 500 }} />
-          <Paper variant="outlined" sx={{ p: 1.7, borderRadius: 1.25 }}><Typography variant="caption" color="text.secondary">Estimated monthly installment</Typography><Typography variant="h6" fontWeight={700}>{money(estimate, currency)}</Typography><Typography variant="caption" color="text.secondary">{form.interest_type === "flat_rate" ? "Flat interest is calculated on the original principal for the full term." : "Reducing-balance interest is estimated against the remaining principal."} Actual lender terms may differ.</Typography></Paper>
-          {formError && <Alert severity="error">{formError}</Alert>}
-        </Stack>
-      </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2.5 }}><Button color="inherit" onClick={onClose} disabled={saving}>Cancel</Button><Button type="submit" variant="contained" disabled={saving}>{saving ? <CircularProgress size={18} color="inherit" /> : "Save loan"}</Button></DialogActions>
-    </Box>
-  </Dialog>;
-}
 
-function PaymentDialog({ open, loan, currency, remainingPrincipal, accruedInterest, flatInterestAccrued, totalInterestPaid, lastPaymentDate, hasPayments, saving, onClose, onSave }:  {
-  open: boolean; loan: Loan | null; currency: string; remainingPrincipal: number;
+  return <Modal titleId="mm-loan-title" busy={saving} onClose={onClose}><form onSubmit={submit} className="flex flex-col gap-3 p-5"><h2 id="mm-loan-title" className="m-0 text-xl font-bold">{initial.name?"Edit loan":"Add a loan"}</h2><p className="m-0 text-sm text-mm-muted">Record the original loan details. Repayments are recorded separately.</p>
+    <Select label="Loan category" value={form.category} onChange={e=>setForm(v=>({...v,category:e.target.value as LoanCategory}))}>{loanCategoryOptions.map(option=><option key={option.value} value={option.value}>{option.label} · {option.createsCashInflow?"adds principal to account":"no cash inflow"}</option>)}</Select>
+    <Input label="Loan name" placeholder="e.g. Personal loan, Car loan" required maxLength={100} value={form.name} onChange={e=>setForm(v=>({...v,name:e.target.value}))}/>
+    <Select label="Linked account" required value={form.account_id} onChange={e=>setForm(v=>({...v,account_id:e.target.value}))}><option value="">Choose account</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name} · {a.currency}</option>)}</Select>
+    <Input label="Principal amount" type="number" min="0.01" step="any" required value={form.principal_amount} onChange={e=>setForm(v=>({...v,principal_amount:e.target.value}))}/>
+    <Select label="Interest calculation method" value={form.interest_type} onChange={e=>setForm(v=>({...v,interest_type:e.target.value as InterestType}))}><option value="flat_rate">Flat Rate — fixed interest for the full term</option><option value="reducing_balance">Reducing Balance — interest decreases as principal is repaid</option></Select>
+    <div className="grid gap-3 sm:grid-cols-2"><Input label="Monthly interest rate (%)" type="number" min="0" max="100" step="any" required value={form.monthly_interest_rate} onChange={e=>setForm(v=>({...v,monthly_interest_rate:e.target.value}))}/><Input label="Term (months)" type="number" min="1" max="600" step="1" required value={form.term_months} onChange={e=>setForm(v=>({...v,term_months:e.target.value}))}/></div>
+    <div className="grid gap-3 sm:grid-cols-2"><Input label="Start date" type="date" required value={form.start_date} onChange={e=>setForm(v=>({...v,start_date:e.target.value}))}/><Input label="Final due date (calculated)" type="date" value={calculatedDueDate} disabled/></div>
+    <Textarea label="Notes (optional)" rows={2} maxLength={500} value={form.notes} onChange={e=>setForm(v=>({...v,notes:e.target.value}))}/>
+    <Card><p className="m-0 text-xs text-mm-muted">Estimated monthly installment</p><p className="mt-1 mb-2 text-xl font-bold">{money(estimate,currency)}</p><p className="m-0 text-xs text-mm-muted">{form.interest_type==="flat_rate"?"Flat interest is calculated on the original principal for the full term.":"Reducing-balance interest is estimated against the remaining principal."} Actual lender terms may differ.</p></Card>
+    {formError&&<Alert tone="error">{formError}</Alert>}<div className="flex justify-end gap-2 border-t border-solid border-mm-border pt-3"><Button variant="secondary" disabled={saving} onClick={onClose}>Cancel</Button><Button type="submit" busy={saving}>Save loan</Button></div>
+  </form></Modal>;
+}
+function PaymentDialog({ loan, currency, remainingPrincipal, accruedInterest, flatInterestAccrued, totalInterestPaid, lastPaymentDate, hasPayments, saving, onClose, onSave }:  {
+  loan: Loan | null; currency: string; remainingPrincipal: number;
   accruedInterest: number; flatInterestAccrued: number; totalInterestPaid: number; lastPaymentDate: string;
   hasPayments: boolean; saving: boolean; onClose: () => void; onSave: (value: PaymentForm) => void;
 }) {
@@ -170,31 +157,15 @@ function PaymentDialog({ open, loan, currency, remainingPrincipal, accruedIntere
     if (amount > maxPayable + 0.009) return setFormError("Payment cannot exceed the remaining loan obligation.");
     onSave(form);
   }
-  return <Dialog scroll="paper" open={open} onClose={saving ? undefined : onClose} fullWidth maxWidth="sm">
-    <Box component="form" onSubmit={submit} sx={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
-      <DialogTitle sx={{ fontWeight: 700 }}>Record a loan payment</DialogTitle>
-      <DialogContent><Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{loan?.name} · Outstanding principal {money(remainingPrincipal, currency)}</Typography>
-        <Stack spacing={2}>
-          <TextField label="Total amount paid" type="number" value={form.amount} onChange={e => setForm(v => ({ ...v, amount: e.target.value }))} fullWidth required inputProps={{ min: "0.01", step: "any" }} />
-          <Paper variant="outlined" sx={{ p: 1.7, borderRadius: 1.25 }}>
-            <Typography variant="caption" color="text.secondary">Estimated payment allocation</Typography>
-            <Stack direction="row" justifyContent="space-between" sx={{ mt: 1 }}><Typography variant="body2" color="text.secondary">Interest portion</Typography><Typography fontWeight={600}>{money(interestPaid, currency)}</Typography></Stack>
-            <Stack direction="row" justifyContent="space-between"><Typography variant="body2" color="text.secondary">Principal portion</Typography><Typography fontWeight={600}>{money(principalPaid, currency)}</Typography></Stack>
-            <Divider sx={{ my: 1 }} />
-            <Stack direction="row" justifyContent="space-between"><Typography variant="body2" color="text.secondary">Principal remaining</Typography><Typography fontWeight={700}>{money(remainingAfterPayment, currency)}</Typography></Stack>
-            {amount > 0 && amount < accruedInterestDue && <Typography variant="caption" color="warning.main" display="block" sx={{ mt: 1 }}>The payment is below accrued interest; the unpaid interest will carry forward.</Typography>}{futureInterestPaid > 0 && <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1 }}>This payment also settles part of the remaining fixed-term interest.</Typography>}
-          </Paper>
-          <Alert severity="info">{loan?.interest_type === "flat_rate" ? "Flat Rate accrues agreed interest against the original principal over the loan term." : "Reducing Balance calculates interest against the remaining principal."} Enter only the total amount paid; MoneyManner allocates it automatically.</Alert>
-          <TextField label="Payment date" type="date" value={form.payment_date} onChange={e => setForm(v => ({ ...v, payment_date: e.target.value }))} fullWidth InputLabelProps={{ shrink: true }} inputProps={{ min: lastPaymentDate }} />
-          <TextField label="Notes (optional)" value={form.notes} onChange={e => setForm(v => ({ ...v, notes: e.target.value }))} fullWidth inputProps={{ maxLength: 300 }} />
-          {formError && <Alert severity="error">{formError}</Alert>}
-        </Stack>
-      </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2.5 }}><Button color="inherit" onClick={onClose} disabled={saving}>Cancel</Button><Button type="submit" variant="contained" disabled={saving}>{saving ? <CircularProgress size={18} color="inherit" /> : "Record payment"}</Button></DialogActions>
-    </Box>
-  </Dialog>;
-}
 
+  return <Modal titleId="mm-loan-payment-title" busy={saving} onClose={onClose}><form onSubmit={submit} className="flex flex-col gap-3 p-5"><h2 id="mm-loan-payment-title" className="m-0 text-xl font-bold">Record a loan payment</h2><p className="m-0 text-sm text-mm-muted">{loan?.name} · Outstanding principal {money(remainingPrincipal,currency)}</p>
+    <Input label="Total amount paid" type="number" min="0.01" step="any" required value={form.amount} onChange={e=>setForm(v=>({...v,amount:e.target.value}))}/>
+    <Card><p className="m-0 text-xs text-mm-muted">Estimated payment allocation</p><div className="mt-2 flex flex-col gap-2 text-sm">{[["Interest portion",interestPaid],["Principal portion",principalPaid],["Principal remaining",remainingAfterPayment]].map(([label,value])=><div key={label} className="flex justify-between gap-2"><span className="text-mm-muted">{label}</span><strong>{money(Number(value),currency)}</strong></div>)}</div>{amount>0&&amount<accruedInterestDue&&<p className="mb-0 text-xs text-mm-danger-text">The payment is below accrued interest; the unpaid interest will carry forward.</p>}{futureInterestPaid>0&&<p className="mb-0 text-xs text-mm-muted">This payment also settles part of the remaining fixed-term interest.</p>}</Card>
+    <Alert>{loan?.interest_type==="flat_rate"?"Flat Rate accrues agreed interest against the original principal over the loan term.":"Reducing Balance calculates interest against the remaining principal."} Enter only the total amount paid; MoneyManner allocates it automatically.</Alert>
+    <Input label="Payment date" type="date" min={lastPaymentDate} required value={form.payment_date} onChange={e=>setForm(v=>({...v,payment_date:e.target.value}))}/><Input label="Notes (optional)" maxLength={300} value={form.notes} onChange={e=>setForm(v=>({...v,notes:e.target.value}))}/>
+    {formError&&<Alert tone="error">{formError}</Alert>}<div className="flex justify-end gap-2 border-t border-solid border-mm-border pt-3"><Button variant="secondary" disabled={saving} onClick={onClose}>Cancel</Button><Button type="submit" busy={saving}>Record payment</Button></div>
+  </form></Modal>;
+}
 export function LoansManager() {
   const router = useRouter();
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -207,7 +178,6 @@ export function LoansManager() {
   const [editing, setEditing] = useState<Loan | null>(null);
   const [paymentLoan, setPaymentLoan] = useState<Loan | null>(null);
   const [loanForm, setLoanForm] = useState<LoanForm>(emptyLoan());
-  const [menu, setMenu] = useState<{ element: HTMLElement; loan: Loan } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Loan | null>(null);
   const [paymentDeleteTarget, setPaymentDeleteTarget] = useState<Payment | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -249,7 +219,7 @@ export function LoansManager() {
 
   function openCreate() { setEditing(null); setLoanForm({ ...emptyLoan(), account_id: accounts.find(a => !a.is_archived)?.id ?? "" }); setLoanDialog(true); }
   function openEdit(loan: Loan) {
-    setEditing(loan); setLoanForm({ account_id: loan.account_id, category: loan.category ?? "personal_cash", name: loan.name, principal_amount: String(loan.principal_amount), monthly_interest_rate: String(loan.monthly_interest_rate), interest_type: loan.interest_type ?? "reducing_balance", term_months: String(loan.term_months), start_date: loan.start_date, due_date: loan.due_date ?? "", notes: loan.notes ?? "", status: loan.status }); setMenu(null); setLoanDialog(true);
+    setEditing(loan); setLoanForm({ account_id: loan.account_id, category: loan.category ?? "personal_cash", name: loan.name, principal_amount: String(loan.principal_amount), monthly_interest_rate: String(loan.monthly_interest_rate), interest_type: loan.interest_type ?? "reducing_balance", term_months: String(loan.term_months), start_date: loan.start_date, due_date: loan.due_date ?? "", notes: loan.notes ?? "", status: loan.status }); setLoanDialog(true);
   }
   async function saveLoan(value: LoanForm) {
     setSaving(true); setError(""); setNotice("");
@@ -306,7 +276,7 @@ export function LoansManager() {
     } finally { setSaving(false); }
   }
   async function setStatus(loan: Loan, status: Status) {
-    setMenu(null); setError("");
+    setError("");
     try {
       await updateLocalLoan(loan.id,{status});
       setNotice(status === "paid" ? "Loan marked as paid." : status === "paused" ? "Loan paused." : "Loan resumed.");
@@ -332,72 +302,23 @@ export function LoansManager() {
   const balanceLabel = Array.from(sumByCurrency, ([c, v]) => money(v.remaining, c)).join(" · ") || "—";
   const interestLabel = Array.from(sumByCurrency, ([c, v]) => money(v.interest, c)).join(" · ") || "—";
 
-  return <Stack spacing={3}>
-    <Stack direction={{ xs: "column", sm: "row" }} alignItems={{ xs: "stretch", sm: "center" }} justifyContent="space-between" spacing={2} className="budgetnest-page-header">
-      <Box><Typography variant="h4" fontWeight={700} letterSpacing={-0.8}>Loans</Typography><Typography color="text.secondary" sx={{ mt: 0.7 }}>Keep track of borrowed money, repayments, and what remains.</Typography></Box>
-      <Button variant="contained" startIcon={<AddRounded />} onClick={openCreate} disabled={!accounts.some(a => !a.is_archived)}>Add loan</Button>
-    </Stack>
-    {error && <Alert severity="error" onClose={() => setError("")}>{error}</Alert>}
-    <SuccessToast message={notice} onClose={() => setNotice("")} />
-    {!accounts.some(a => !a.is_archived) && !loading && <Alert severity="info" action={<Button color="inherit" size="small" onClick={() => router.push("/accounts")}>Go to accounts</Button>}>Add an active account before creating a loan.</Alert>}
-    <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "repeat(3,minmax(0,1fr))" }, gap: 2 }}>
-      <Paper variant="outlined" sx={{ p: 2.3, borderRadius: 1.5 }}><Stack direction="row" alignItems="center" spacing={1.3}><Avatar sx={{ bgcolor: "action.hover", color: "primary.main" }}><PaymentsRounded /></Avatar><Box><Typography variant="caption" color="text.secondary">Active loans</Typography><Typography variant="h6" fontWeight={700}>{activeRows.length}</Typography></Box></Stack></Paper>
-      <Paper variant="outlined" sx={{ p: 2.3, borderRadius: 1.5 }}><Stack direction="row" alignItems="center" spacing={1.3}><Avatar sx={{ bgcolor: "action.hover", color: "warning.main" }}><TrendingDownRounded /></Avatar><Box><Typography variant="caption" color="text.secondary">Outstanding balance</Typography><Typography variant="h6" fontWeight={700} sx={{ fontSize: { xs: 18, sm: 20 } }}>{balanceLabel}</Typography></Box></Stack></Paper>
-      <Paper variant="outlined" sx={{ p: 2.3, borderRadius: 1.5 }}><Stack direction="row" alignItems="center" spacing={1.3}><Avatar sx={{ bgcolor: "action.hover", color: "success.main" }}><PaymentsRounded /></Avatar><Box><Typography variant="caption" color="text.secondary">Total interest paid</Typography><Typography variant="h6" fontWeight={700} sx={{ fontSize: { xs: 18, sm: 20 } }}>{interestLabel}</Typography></Box></Stack></Paper>
-    </Box>
-    <Stack direction={{ xs: "column", xl: "row" }} alignItems={{ xs: "stretch", xl: "center" }} justifyContent="space-between" spacing={1.5}>
-      <Box><Typography variant="h6" fontWeight={700}>Your loans</Typography><Typography variant="body2" color="text.secondary">{filtered.length} {filtered.length === 1 ? "loan" : "loans"}</Typography></Box>
-      <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" alignItems="center" sx={{ width: { xs: "100%", md: "auto" }, "& > .MuiFormControl-root, & > .MuiTextField-root": { width: { xs: "100%", sm: "auto" }, minWidth: { sm: 135 } } }}>
-        <TextField size="small" placeholder="Search loans" sx={{ minWidth: { sm: 220 } }} value={search} onChange={e => setSearch(e.target.value)} InputProps={{ startAdornment: <SearchRounded fontSize="small" sx={{ mr: 1, color: "text.secondary" }} /> }} />
-        <TextField select size="small" label="Account" value={accountFilter} onChange={e => setAccountFilter(e.target.value)} sx={{ minWidth: { sm: 150 } }}><MenuItem value="all">All accounts</MenuItem>{accounts.map(a => <MenuItem key={a.id} value={a.id}>{a.name}</MenuItem>)}</TextField>
-        <TextField select size="small" label="Status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)} sx={{ minWidth: { sm: 135 } }}><MenuItem value="all">All statuses</MenuItem><MenuItem value="active">Active</MenuItem><MenuItem value="paused">Paused</MenuItem><MenuItem value="paid">Paid</MenuItem></TextField>
-        <Tooltip title="Refresh"><span><IconButton onClick={() => void loadData()} disabled={loading}><RefreshRounded /></IconButton></span></Tooltip>
-      </Stack>
-    </Stack>
-    {loading ? <Paper sx={{ minHeight: 220, display: "grid", placeItems: "center", borderRadius: 1.5 }}><CircularProgress size={28} /></Paper> : filtered.length === 0 ? <Paper variant="outlined" sx={{ p: { xs: 3, md: 5 }, minHeight: 250, display: "grid", placeItems: "center", textAlign: "center", borderRadius: 1.5 }}><Stack alignItems="center" spacing={1.2} sx={{ maxWidth: 410 }}><Avatar variant="rounded" sx={{ width: 58, height: 58, bgcolor: "action.hover", color: "text.secondary" }}><PaymentsRounded fontSize="large" /></Avatar><Typography variant="h6">{loans.length ? "No matching loans" : "Keep your loan details together"}</Typography><Typography color="text.secondary" variant="body2">{loans.length ? "Try adjusting your search or filters." : "Add a loan, record repayments, and see your outstanding principal at a glance."}</Typography>{loans.length === 0 && accounts.some(a => !a.is_archived) && <Button variant="contained" startIcon={<AddRounded />} onClick={openCreate} sx={{ mt: 1 }}>Add your first loan</Button>}</Stack></Paper> : <Stack spacing={2}>
-      {filtered.map(({ loan, loanPayments, principalPaid, interestPaid, paid, remaining, remainingInterest, account, progress }) => {
-        const currency = account?.currency ?? "PHP";
-        const estimate = calculateMonthlyLoanEstimate(Number(loan.principal_amount), Number(loan.monthly_interest_rate), Number(loan.term_months), loan.interest_type ?? "reducing_balance");
-        const expandedNow = expanded === loan.id;
-        return <Paper key={loan.id} variant="outlined" sx={{ p: 2.4, borderRadius: 1.5 }}>
-          <Stack direction="row" spacing={1.2} alignItems="flex-start">
-            <Avatar variant="rounded" sx={{ bgcolor: "action.hover", color: "primary.main" }}><PaymentsRounded /></Avatar>
-            <Box sx={{ flex: 1, minWidth: 0 }}><Typography fontWeight={700}>{loan.name}</Typography><Typography variant="body2" color="text.secondary">{account?.name ?? "Unknown account"} · {loan.interest_type === "flat_rate" ? "Flat Rate" : "Reducing Balance"} · {Number(loan.monthly_interest_rate).toFixed(2)}% monthly · {loan.term_months} months</Typography></Box>
-            <Chip size="small" variant="outlined" color={loan.status === "paid" ? "success" : loan.status === "paused" ? "default" : "primary"} label={loan.status.charAt(0).toUpperCase() + loan.status.slice(1)} />
-            <IconButton size="small" aria-label={`Actions for ${loan.name}`} onClick={e => setMenu({ element: e.currentTarget, loan })}><MoreHorizRounded /></IconButton>
-          </Stack>
-          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(2,minmax(0,1fr))", sm: "repeat(4,minmax(0,1fr))" }, gap: 2, mt: 2.2 }}>
-            <Box><Typography variant="caption" color="text.secondary">Original principal</Typography><Typography fontWeight={700}>{money(Number(loan.principal_amount), currency)}</Typography></Box>
-            <Box><Typography variant="caption" color="text.secondary">Principal paid</Typography><Typography fontWeight={700}>{money(principalPaid, currency)}</Typography></Box>
-            <Box><Typography variant="caption" color="text.secondary">Outstanding</Typography><Typography fontWeight={700} color={remaining + remainingInterest > 0 ? "warning.main" : "success.main"}>{money(remaining + remainingInterest, currency)}</Typography></Box>
-            <Box><Typography variant="caption" color="text.secondary">Est. monthly</Typography><Typography fontWeight={700}>{money(estimate, currency)}</Typography></Box>
-          </Box>
-          <LinearProgress variant="determinate" value={progress} color={loan.status === "paid" ? "success" : "primary"} sx={{ height: 8, borderRadius: 99, mt: 2, bgcolor: "action.hover" }} />
-          <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ xs: "stretch", sm: "center" }} spacing={1} sx={{ mt: 1 }}>
-            <Typography variant="caption" color="text.secondary">{progress.toFixed(0)}% principal repaid · {loan.due_date ? `Due ${dateLabel(loan.due_date)}` : `Started ${dateLabel(loan.start_date)}`}</Typography>
-            <Stack direction="row" spacing={1}>
-              <Button size="small" onClick={() => setExpanded(expandedNow ? null : loan.id)}>{expandedNow ? "Hide history" : `Payment history (${loanPayments.length})`}</Button>
-              <Button size="small" variant="contained" onClick={() => { setPaymentLoan(loan); setPaymentDialog(true); }} disabled={loan.status === "paid" || (remaining <= 0 && remainingInterest <= 0)}>Record payment</Button>
-            </Stack>
-          </Stack>
-          {expandedNow && <Box sx={{ mt: 2 }}><Divider sx={{ mb: 1.5 }} /><Stack direction="row" justifyContent="space-between" sx={{ mb: 1 }}><Typography fontWeight={600}>Repayment history</Typography><Typography variant="caption" color="text.secondary">Total paid {money(paid, currency)} · Interest {money(interestPaid, currency)}</Typography></Stack>
-            {loanPayments.length === 0 ? <Typography variant="body2" color="text.secondary">No payments recorded yet.</Typography> : <Box sx={{ maxHeight: 260, overflow: "auto", borderRadius: 1 }}><Table size="small" stickyHeader><TableHead><TableRow><TableCell>Date</TableCell><TableCell align="right">Payment</TableCell><TableCell align="right">Principal</TableCell><TableCell align="right">Interest</TableCell><TableCell align="right"> </TableCell></TableRow></TableHead><TableBody>{loanPayments.map(p => <TableRow key={p.id}><TableCell>{dateLabel(p.payment_date)}</TableCell><TableCell align="right">{money(Number(p.amount), currency)}</TableCell><TableCell align="right">{money(Number(p.principal_paid), currency)}</TableCell><TableCell align="right">{money(Number(p.interest_paid), currency)}</TableCell><TableCell align="right"><IconButton size="small" aria-label="Delete payment" onClick={() => setPaymentDeleteTarget(p)}><DeleteOutlineRounded fontSize="small" /></IconButton></TableCell></TableRow>)}</TableBody></Table></Box>}
-          </Box>}
-          {loan.notes && <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1.5 }}>{loan.notes}</Typography>}
-        </Paper>;
-      })}
-    </Stack>}
-    <Menu anchorEl={menu?.element ?? null} open={Boolean(menu)} onClose={() => setMenu(null)}>
-      <MenuItem onClick={() => menu && openEdit(menu.loan)}><EditOutlined fontSize="small" sx={{ mr: 1 }} /> Edit loan</MenuItem>
-      {menu?.loan.status !== "active" && menu?.loan.status !== "paid" && <MenuItem onClick={() => menu && void setStatus(menu.loan, "active")}>Resume loan</MenuItem>}
-      {menu?.loan.status === "active" && <MenuItem onClick={() => menu && void setStatus(menu.loan, "paused")}>Pause loan</MenuItem>}
-      {menu?.loan.status !== "paid" && <MenuItem onClick={() => menu && void setStatus(menu.loan, "paid")}>Mark as paid</MenuItem>}
-      {menu?.loan.status === "paid" && <MenuItem onClick={() => menu && void setStatus(menu.loan, "active")}>Reopen loan</MenuItem>}
-      <Divider /><MenuItem sx={{ color: "error.main" }} onClick={() => { setDeleteTarget(menu?.loan ?? null); setMenu(null); }}><DeleteOutlineRounded fontSize="small" sx={{ mr: 1 }} /> Delete loan</MenuItem>
-    </Menu>
-    {loanDialog && <LoanDialog open={loanDialog} accounts={accounts.filter(a => !a.is_archived || a.id === editing?.account_id)} initial={loanForm} saving={saving} onClose={() => setLoanDialog(false)} onSave={saveLoan} />}
-    {paymentDialog && <PaymentDialog open={paymentDialog} loan={paymentLoan} currency={accountById.get(paymentLoan?.account_id ?? "")?.currency ?? "PHP"} remainingPrincipal={paymentLoan ? paymentSnapshot(paymentLoan, payments.filter(p => p.loan_id === paymentLoan.id)).remainingPrincipal : 0} accruedInterest={paymentLoan ? paymentSnapshot(paymentLoan, payments.filter(p => p.loan_id === paymentLoan.id)).accruedInterest : 0} flatInterestAccrued={paymentLoan ? paymentSnapshot(paymentLoan, payments.filter(p => p.loan_id === paymentLoan.id)).flatInterestAccrued : 0} totalInterestPaid={paymentLoan ? paymentSnapshot(paymentLoan, payments.filter(p => p.loan_id === paymentLoan.id)).totalInterestPaid : 0} lastPaymentDate={paymentLoan ? paymentSnapshot(paymentLoan, payments.filter(p => p.loan_id === paymentLoan.id)).lastPaymentDate : today()} hasPayments={paymentLoan ? payments.some(p => p.loan_id === paymentLoan.id) : false} saving={saving} onClose={() => { setPaymentDialog(false); setPaymentLoan(null); }} onSave={recordPayment} />}
-    <Dialog scroll="paper" open={Boolean(deleteTarget)} onClose={() => !saving && setDeleteTarget(null)} maxWidth="xs" fullWidth><DialogTitle sx={{ fontWeight: 700 }}>Delete this loan?</DialogTitle><DialogContent><Typography variant="body2" color="text.secondary">This also deletes its repayment history. Your account transactions and balance will not be changed.</Typography></DialogContent><DialogActions sx={{ px: 3, pb: 2.5 }}><Button color="inherit" onClick={() => setDeleteTarget(null)} disabled={saving}>Cancel</Button><Button color="error" variant="contained" onClick={() => void deleteLoan()} disabled={saving}>{saving ? <CircularProgress size={18} color="inherit" /> : "Delete"}</Button></DialogActions></Dialog>
-    <Dialog scroll="paper" open={Boolean(paymentDeleteTarget)} onClose={() => !saving && setPaymentDeleteTarget(null)} maxWidth="xs" fullWidth><DialogTitle sx={{ fontWeight: 700 }}>Delete this payment?</DialogTitle><DialogContent><Typography variant="body2" color="text.secondary">The outstanding principal and loan status will be recalculated from the remaining payment records.</Typography></DialogContent><DialogActions sx={{ px: 3, pb: 2.5 }}><Button color="inherit" onClick={() => setPaymentDeleteTarget(null)} disabled={saving}>Cancel</Button><Button color="error" variant="contained" onClick={() => void deletePayment()} disabled={saving}>{saving ? <CircularProgress size={18} color="inherit" /> : "Delete payment"}</Button></DialogActions></Dialog>
-  </Stack>;
+
+  return <div className="flex min-w-0 flex-col gap-5">
+    <PageHeader title="Loans" description="Keep track of borrowed money, repayments, and what remains." actions={<Button onClick={openCreate} disabled={!accounts.some(a=>!a.is_archived)}><Plus className="size-4"/>Add loan</Button>}/>
+    {error&&<Alert tone="error" onClose={()=>setError("")}>{error}</Alert>}<SuccessToast message={notice} onClose={()=>setNotice("")}/>
+    {!accounts.some(a=>!a.is_archived)&&!loading&&<Alert><div className="flex flex-wrap items-center justify-between gap-2">Add an active account before creating a loan.<Button variant="ghost" onClick={()=>router.push("/accounts")}>Go to accounts</Button></div></Alert>}
+    <div className="grid gap-3 md:grid-cols-3">{[["Active loans",activeRows.length],["Outstanding balance",balanceLabel],["Total interest paid",interestLabel]].map(([label,value])=><Card key={label}><p className="m-0 text-xs text-mm-muted">{label}</p><p className="mt-1 mb-0 break-words text-xl font-bold tabular-nums">{value}</p></Card>)}</div>
+    <div><h2 className="m-0 text-lg font-bold">Your loans</h2><p className="mt-1 mb-0 text-sm text-mm-muted">{filtered.length} {filtered.length===1?"loan":"loans"}</p></div>
+    <div className="grid items-end gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,160px)_minmax(0,150px)_auto]"><Input label="Search loans" value={search} placeholder="Search loans" onChange={e=>setSearch(e.target.value)}/><Select label="Account" value={accountFilter} onChange={e=>setAccountFilter(e.target.value)}><option value="all">All accounts</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</Select><Select label="Status" value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="all">All statuses</option><option value="active">Active</option><option value="paused">Paused</option><option value="paid">Paid</option></Select><Button variant="ghost" busy={loading} aria-label="Refresh loans" onClick={()=>void loadData()}><RefreshCw className="size-4"/></Button></div>
+    {loading?<Card><LoadingState/></Card>:filtered.length===0?<EmptyState title={loans.length?"No matching loans":"Keep your loan details together"} description={loans.length?"Try adjusting your search or filters.":"Add a loan, record repayments, and see your outstanding principal at a glance."} icon={<Banknote className="size-6"/>} action={!loans.length&&accounts.some(a=>!a.is_archived)?<Button onClick={openCreate}>Add your first loan</Button>:undefined}/>:<div className="flex flex-col gap-3">{filtered.map(({loan,loanPayments,principalPaid,interestPaid,paid,remaining,remainingInterest,account,progress})=>{const currency=account?.currency??"PHP",estimate=calculateMonthlyLoanEstimate(Number(loan.principal_amount),Number(loan.monthly_interest_rate),Number(loan.term_months),loan.interest_type??"reducing_balance"),expandedNow=expanded===loan.id;return <Card key={loan.id} className="flex flex-col gap-3">
+      <div className="flex items-start gap-3"><div className="grid size-11 shrink-0 place-items-center rounded-mm-control bg-mm-hover text-mm-primary"><Banknote className="size-5"/></div><div className="min-w-0 flex-1"><h3 className="m-0 break-words text-base font-bold">{loan.name}</h3><p className="mt-1 mb-0 text-sm text-mm-muted">{account?.name??"Unknown account"} · {loan.interest_type==="flat_rate"?"Flat Rate":"Reducing Balance"} · {Number(loan.monthly_interest_rate).toFixed(2)}% monthly · {loan.term_months} months</p><span className="mt-2 inline-block rounded-full border border-solid border-mm-border px-2 py-1 text-xs capitalize">{loan.status}</span></div><ActionMenu label={"Actions for "+loan.name}>{close=><><ActionMenuItem onClick={()=>{close();openEdit(loan);}}><Pencil className="size-4"/>Edit loan</ActionMenuItem>{loan.status==="paused"&&<ActionMenuItem onClick={()=>{close();void setStatus(loan,"active");}}>Resume loan</ActionMenuItem>}{loan.status==="active"&&<ActionMenuItem onClick={()=>{close();void setStatus(loan,"paused");}}>Pause loan</ActionMenuItem>}{loan.status!=="paid"&&<ActionMenuItem onClick={()=>{close();void setStatus(loan,"paid");}}>Mark as paid</ActionMenuItem>}{loan.status==="paid"&&<ActionMenuItem onClick={()=>{close();void setStatus(loan,"active");}}>Reopen loan</ActionMenuItem>}<ActionMenuItem danger onClick={()=>{close();setDeleteTarget(loan);}}><Trash2 className="size-4"/>Delete loan</ActionMenuItem></>}</ActionMenu></div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{[["Original principal",Number(loan.principal_amount)],["Principal paid",principalPaid],["Outstanding",remaining+remainingInterest],["Est. monthly",estimate]].map(([label,value])=><div key={label} className="min-w-0"><p className="m-0 text-xs text-mm-muted">{label}</p><p className="mt-1 mb-0 break-words text-sm font-bold tabular-nums">{money(Number(value),currency)}</p></div>)}</div><Progress label={loan.name+" principal repaid"} value={progress} tone={loan.status==="paid"?"success":"primary"}/><div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs text-mm-muted">{progress.toFixed(0)}% principal repaid · {loan.due_date?"Due "+dateLabel(loan.due_date):"Started "+dateLabel(loan.start_date)}</span><div className="flex flex-wrap gap-2"><Button variant="ghost" onClick={()=>setExpanded(expandedNow?null:loan.id)}>{expandedNow?"Hide history":"Payment history ("+loanPayments.length+")"}</Button><Button onClick={()=>{setPaymentLoan(loan);setPaymentDialog(true);}} disabled={loan.status==="paid"||(remaining<=0&&remainingInterest<=0)}>Record payment</Button></div></div>
+      {expandedNow&&<div className="flex flex-col gap-2 border-t border-solid border-mm-border pt-3"><div className="flex flex-wrap justify-between gap-2"><strong className="text-sm">Repayment history</strong><span className="text-xs text-mm-muted">Total paid {money(paid,currency)} · Interest {money(interestPaid,currency)}</span></div>{loanPayments.length===0?<p className="m-0 text-sm text-mm-muted">No payments recorded yet.</p>:<DataTable headers={["Date","Payment","Principal","Interest","Actions"]} className="max-h-[260px]">{loanPayments.map(p=><tr key={p.id}><td className="whitespace-nowrap">{dateLabel(p.payment_date)}</td><td className="whitespace-nowrap">{money(Number(p.amount),currency)}</td><td className="whitespace-nowrap">{money(Number(p.principal_paid),currency)}</td><td className="whitespace-nowrap">{money(Number(p.interest_paid),currency)}</td><td><Button variant="danger" aria-label="Delete payment" disabled={saving} onClick={()=>setPaymentDeleteTarget(p)}><Trash2 className="size-4"/></Button></td></tr>)}</DataTable>}</div>}
+      {loan.notes&&<p className="m-0 break-words text-xs text-mm-muted">{loan.notes}</p>}
+    </Card>;})}</div>}
+    {loanDialog&&<LoanDialog accounts={accounts.filter(a=>!a.is_archived||a.id===editing?.account_id)} initial={loanForm} saving={saving} onClose={()=>setLoanDialog(false)} onSave={saveLoan}/>}
+    {paymentDialog && <PaymentDialog loan={paymentLoan} currency={accountById.get(paymentLoan?.account_id ?? "")?.currency ?? "PHP"} remainingPrincipal={paymentLoan ? paymentSnapshot(paymentLoan, payments.filter(p => p.loan_id === paymentLoan.id)).remainingPrincipal : 0} accruedInterest={paymentLoan ? paymentSnapshot(paymentLoan, payments.filter(p => p.loan_id === paymentLoan.id)).accruedInterest : 0} flatInterestAccrued={paymentLoan ? paymentSnapshot(paymentLoan, payments.filter(p => p.loan_id === paymentLoan.id)).flatInterestAccrued : 0} totalInterestPaid={paymentLoan ? paymentSnapshot(paymentLoan, payments.filter(p => p.loan_id === paymentLoan.id)).totalInterestPaid : 0} lastPaymentDate={paymentLoan ? paymentSnapshot(paymentLoan, payments.filter(p => p.loan_id === paymentLoan.id)).lastPaymentDate : today()} hasPayments={paymentLoan ? payments.some(p => p.loan_id === paymentLoan.id) : false} saving={saving} onClose={() => { setPaymentDialog(false); setPaymentLoan(null); }} onSave={recordPayment} />}
+    {deleteTarget&&<Modal titleId="mm-loan-delete-title" busy={saving} onClose={()=>setDeleteTarget(null)}><div className="flex flex-col gap-3 p-5"><h2 id="mm-loan-delete-title" className="m-0 text-xl font-bold">Delete this loan?</h2><p className="m-0 text-sm text-mm-muted">This also deletes its repayment history. Your account transactions and balance will not be changed.</p>{error&&<Alert tone="error">{error}</Alert>}<div className="flex justify-end gap-2"><Button variant="secondary" disabled={saving} onClick={()=>setDeleteTarget(null)}>Cancel</Button><Button variant="danger" busy={saving} onClick={()=>void deleteLoan()}>Delete</Button></div></div></Modal>}
+    {paymentDeleteTarget&&<Modal titleId="mm-loan-payment-delete-title" busy={saving} onClose={()=>setPaymentDeleteTarget(null)}><div className="flex flex-col gap-3 p-5"><h2 id="mm-loan-payment-delete-title" className="m-0 text-xl font-bold">Delete this payment?</h2><p className="m-0 text-sm text-mm-muted">The outstanding principal and loan status will be recalculated from the remaining payment records.</p>{error&&<Alert tone="error">{error}</Alert>}<div className="flex justify-end gap-2"><Button variant="secondary" disabled={saving} onClick={()=>setPaymentDeleteTarget(null)}>Cancel</Button><Button variant="danger" busy={saving} onClick={()=>void deletePayment()}>Delete payment</Button></div></div></Modal>}
+  </div>;
 }
