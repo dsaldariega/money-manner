@@ -81,7 +81,7 @@ export function buildNotifications(data: {
     if (!subscription.is_active || !subscription.next_billing_date) continue;
     const due = parseDate(subscription.next_billing_date);
     const days = dayDiff(today, due);
-    if (days < -7 || days > 3) continue;
+    if (days > 7) continue;
     const overdue = days < 0;
     notifications.push({
       id: `subscription:${subscription.id}:${subscription.next_billing_date}`,

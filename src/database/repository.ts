@@ -99,6 +99,7 @@ function assertPositiveTransactionAmount(value: number) {
 }
 export async function saveLocalTransaction(input: TransactionInput, recordActivity = true) {
   const db = getLocalDatabase();
+  const row=await db.transaction("rw",db.accounts,db.transactions,async()=>{
   assertPositiveTransactionAmount(input.amount);
   assertValidTransactionDate(input.transaction_date);
   if (input.transaction_type === "transfer" || input.transfer_group_id || input.transfer_direction) {
@@ -111,11 +112,14 @@ export async function saveLocalTransaction(input: TransactionInput, recordActivi
   if (!input.category?.trim()) throw new Error("Choose a transaction category.");
   const { id, ...rest } = input;
   const row = await new LocalRepository(db.transactions).put({ id: id || newId(), ...rest });
+  return row;
+  });
   if (recordActivity) await recordLocalActivity("transaction.created", "transaction", row.id, { amount: row.amount, transaction_type: row.transaction_type });
   return row;
 }
 export async function updateLocalTransaction(id: string, patch: Partial<Omit<TransactionRecord, "id" | "createdAt" | "updatedAt">>) {
   const db = getLocalDatabase();
+  const row=await db.transaction("rw",db.accounts,db.transactions,async()=>{
   if (id.startsWith("loan-") || id.startsWith("loan-payment-") || id.startsWith("subscription-payment-") || id.startsWith("goal-contribution-") || id.startsWith("recurring-")) {
     throw new Error("Linked financial transactions must be changed from their source record.");
   }
@@ -132,6 +136,8 @@ export async function updateLocalTransaction(id: string, patch: Partial<Omit<Tra
   if(next.transaction_type!=="income"&&next.transaction_type!=="expense")throw new Error("Choose a valid transaction type.");
   assertCurrencyAmount(next.amount,account.currency,"Transaction amount");
   const row = await new LocalRepository(db.transactions).update(id, patch);
+  return row;
+  });
   await recordLocalActivity("transaction.updated", "transaction", row.id, { amount: row.amount, transaction_type: row.transaction_type });
   return row;
 }
@@ -156,6 +162,7 @@ export async function removeLocalTransaction(id: string) {
 }
 export async function saveLocalTransfer(input: Omit<TransactionInput, "id" | "transfer_direction" | "transfer_group_id"> & { destinationAccountId: string }, recordActivity = true) {
   const db = getLocalDatabase();
+  const {source,destination,groupId}=await db.transaction("rw",db.accounts,db.transactions,async()=>{
   assertPositiveTransactionAmount(input.amount);
   assertValidTransactionDate(input.transaction_date);
   if (input.account_id === input.destinationAccountId) throw new Error("Source and destination accounts must be different.");
@@ -176,7 +183,9 @@ export async function saveLocalTransfer(input: Omit<TransactionInput, "id" | "tr
   const { destinationAccountId, ...common } = input;
   const source: TransactionRecord = { ...common, id: newId(), createdAt: now, updatedAt: now, transfer_group_id: groupId, transfer_direction: "out" };
   const destination: TransactionRecord = { ...common, id: newId(), account_id: destinationAccountId, createdAt: now, updatedAt: now, transfer_group_id: groupId, transfer_direction: "in" };
-  await db.transaction("rw", db.transactions, async () => { await db.transactions.bulkPut([source, destination]); });
+  await db.transactions.bulkAdd([source,destination]);
+  return {source,destination,groupId};
+  });
   if (recordActivity) await recordLocalActivity("transaction.transfer_created", "transaction", groupId, { amount: source.amount, transfer_group_id: groupId });
   return { source, destination };
 }
@@ -312,12 +321,13 @@ export async function removeLocalSubscription(id:string){
  await recordLocalActivity("subscription.deleted","subscription",id,{name:row.name,payments:payments.length});
 }
 export async function listLocalSubscriptionPayments(includeDeleted=false){return new LocalRepository(getLocalDatabase().subscriptionPayments).list(includeDeleted);}
-export async function saveLocalSubscriptionPayment(subscriptionId:string,input:{user_id:string;amount:number;paid_date:string;notes:string|null}){
+export async function saveLocalSubscriptionPayment(subscriptionId:string,input:{user_id:string;amount:number;paid_date:string;notes:string|null;expectedBillingDate?:string;expectedUpdatedAt?:string}){
  const db=getLocalDatabase();
  assertPositiveTransactionAmount(input.amount);assertSubscriptionDate(input.paid_date,"payment date");
  // Capture the displayed cycle before taking the lock, so a concurrent click cannot pay the next cycle unintentionally.
  const selected=await db.subscriptions.get(subscriptionId);
  if(!selected||selected.deletedAt)throw new Error("Subscription not found.");
+ if((input.expectedBillingDate!==undefined&&input.expectedBillingDate!==selected.next_billing_date)||(input.expectedUpdatedAt!==undefined&&input.expectedUpdatedAt!==selected.updatedAt))throw new Error("Subscription changed since this dialog opened. Close it and review the current billing cycle.");
  const payment=await db.transaction("rw",db.subscriptionPayments,db.subscriptions,db.transactions,db.accounts,async()=>{
   const subscription=await db.subscriptions.get(subscriptionId);
   if(!subscription||subscription.deletedAt||subscription.next_billing_date!==selected.next_billing_date||subscription.updatedAt!==selected.updatedAt)throw new Error("Subscription billing schedule changed. Please try again.");
@@ -325,6 +335,7 @@ export async function saveLocalSubscriptionPayment(subscriptionId:string,input:{
   const account=await db.accounts.get(subscription.account_id);
   if(!account||account.deletedAt||account.is_archived)throw new Error("The linked account is unavailable. Choose an active account before recording a payment.");
   assertCurrencyAmount(input.amount,account.currency,"Subscription payment");
+  if((await db.subscriptionPayments.where("subscription_id").equals(subscriptionId).toArray()).some(p=>!p.deletedAt&&p.billing_date===subscription.next_billing_date))throw new Error("This billing cycle has already been paid.");
   const billingDate=subscription.next_billing_date,anchor=subscription.billing_anchor_day??subscriptionBillingAnchor(billingDate),now=timestamp();
   const nextBillingDate=addSubscriptionBillingPeriod(billingDate,subscription.billing_frequency,anchor);
   const payment={id:newId(),user_id:input.user_id,subscription_id:subscriptionId,amount:input.amount,billing_date:billingDate,paid_date:input.paid_date,notes:input.notes,createdAt:now,updatedAt:now};
@@ -474,7 +485,8 @@ export async function recordLocalActivity(action: string, entityType: string, en
     id: newId(), action, entity_type: entityType, entity_id: entityId, details,
     created_at: now, createdAt: now, updatedAt: now,
   };
-  await getLocalDatabase().activity.add(record);
+  // Financial writes may already be committed. Do not report them as failed solely because audit logging failed.
+  try { await getLocalDatabase().activity.add(record); } catch (error) { console.error("Activity log write failed after operation",error); }
   if (typeof window !== "undefined") window.dispatchEvent(new Event("budgetnest:data-changed"));
   return record;
 }

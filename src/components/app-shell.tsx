@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition, type MouseEvent, type React
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowLeftRight, Bell, CalendarClock, ChartNoAxesCombined, CircleHelp, History, LayoutDashboard, Menu, Monitor, Moon, PiggyBank, RefreshCw, Settings, ShieldCheck, Sun, TrendingUp, Wallet, X } from "lucide-react";
+import { ArrowLeftRight, Bell, CalendarClock, ChartNoAxesCombined, ChartPie, ChevronDown, LayoutDashboard, Menu, Monitor, Moon, PiggyBank, RefreshCw, Settings, ShieldCheck, Sun, TrendingUp, Wallet, X } from "lucide-react";
 import { buildNotifications, type AppNotification } from "@/lib/notifications";
 import { getLocalDatabase, listLocalGoalContributions, listLocalAccounts, listLocalBudgets, listLocalGoals, listLocalSubscriptions, listLocalTransactions } from "@/database";
 import { useThemeMode } from "@/components/theme-provider";
@@ -25,18 +25,11 @@ function persistWelcomeDismissal() {
 }
 
 const navGroups = [
-  { label:"Overview", items:[{ label:"Dashboard",href:"/",icon:LayoutDashboard }] },
-  { label:"Money", items:[
-    {label:"Accounts",href:"/accounts",icon:Wallet},{label:"Transactions",href:"/transactions",icon:ArrowLeftRight},
-    {label:"Budgets",href:"/budgets",icon:ChartNoAxesCombined},{label:"Reports",href:"/reports",icon:ChartNoAxesCombined},{label:"Goals",href:"/goals",icon:PiggyBank},
-  ]},
-  { label:"Commitments", items:[
-    {label:"Loans",href:"/loans",icon:TrendingUp},{label:"Subscriptions",href:"/subscriptions",icon:RefreshCw},{label:"Recurring",href:"/recurring",icon:CalendarClock},
-  ]},
-  { label:"Preferences", items:[
-    {label:"Activity Log",href:"/activity",icon:History},{label:"Settings",href:"/settings",icon:Settings},{label:"About & Help",href:"/about",icon:CircleHelp},{label:"Privacy",href:"/privacy",icon:ShieldCheck},
-  ]},
+ {label:"",items:[{label:"Dashboard",href:"/",icon:LayoutDashboard},{label:"Accounts",href:"/accounts",icon:Wallet},{label:"Transactions",href:"/transactions",icon:ArrowLeftRight},{label:"Budgets",href:"/budgets",icon:ChartPie},{label:"Savings Goals",href:"/goals",icon:PiggyBank},{label:"Reports",href:"/reports",icon:ChartNoAxesCombined}]},
+ {label:"Commitments",items:[{label:"Loans",href:"/loans",icon:TrendingUp},{label:"Subscriptions",href:"/subscriptions",icon:CalendarClock},{label:"Recurring",href:"/recurring",icon:RefreshCw}]},
+ {label:"",items:[{label:"Settings",href:"/settings",icon:Settings}]},
 ];
+const secondaryTitles:Record<string,string>={"/activity":"Activity Log","/about":"About & Help","/privacy":"Privacy"};
 const appearances = [{value:"system",label:"System",icon:Monitor},{value:"light",label:"Light",icon:Sun},{value:"dark",label:"Dark",icon:Moon}] as const;
 const iconButton = "mm-icon-action mm-focus relative inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-mm-control border-0 bg-transparent p-2 text-mm-text hover:bg-mm-hover";
 const menuItem = "mm-icon-action mm-focus flex min-h-[44px] w-full cursor-pointer items-center gap-3 rounded-mm-control border-0 bg-transparent px-3 py-2 text-left text-sm text-mm-text hover:bg-mm-hover";
@@ -50,10 +43,12 @@ function Brand() {
   return <div className="flex min-w-0 items-center gap-3"><Image src="/brand/moneymanner-mark.svg" alt="" width={36} height={36} className="shrink-0" /><div className="min-w-0"><div className="truncate text-lg font-bold tracking-tight">{BRAND_NAME}</div><div className="truncate text-xs text-mm-muted">Personal finance</div></div></div>;
 }
 function Navigation({pathname,onSelect}:{pathname:string;onSelect?:()=>void}) {
+  const [expanded,setExpanded]=useState(false);
+  const commitmentActive=navGroups[1].items.some(item=>item.href===pathname);
   return <nav aria-label="Main navigation" className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-4">
-    {navGroups.map(group=><div key={group.label}>
-      <p className="mt-0 mb-2 px-3 text-xs font-semibold tracking-wide text-mm-muted uppercase">{group.label}</p>
-      <div className="flex flex-col gap-1">{group.items.map(item=>{
+    {navGroups.map((group,index)=><div key={index}>
+      {group.label&&<button type="button" aria-expanded={expanded||commitmentActive} onClick={()=>setExpanded(v=>!v)} className="mm-icon-action mm-focus flex min-h-11 w-full items-center justify-between rounded-mm-control px-3 text-sm font-semibold text-mm-muted hover:bg-mm-hover">{group.label}<ChevronDown className={cx("mm-icon-state size-4 transition-transform motion-reduce:transition-none",(expanded||commitmentActive)&&"rotate-180")}/></button>}
+      <div hidden={!!group.label&&!expanded&&!commitmentActive} className={cx("flex flex-col gap-1",!!group.label&&!expanded&&!commitmentActive&&"hidden")}>{group.items.map(item=>{
         const selected=pathname===item.href;
         return <Link key={item.href} href={item.href} aria-current={selected?"page":undefined} onClick={onSelect}
           className={cx("mm-focus flex min-h-[44px] items-center gap-3 rounded-mm-control px-3 py-2 text-sm no-underline transition-colors hover:bg-mm-hover mm-icon-action",selected?"bg-mm-selected font-semibold text-mm-primary":"text-mm-text")}>
@@ -205,7 +200,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const toggle=(value:NonNullable<typeof panel>)=>setPanel(current=>current===value?null:value);
   const panelClass="mm-popover absolute right-0 top-full z-40 mt-3 max-h-[calc(100dvh-5rem)] w-[min(380px,calc(100vw-2rem))] overflow-y-auto rounded-mm-card border border-solid border-mm-border bg-mm-surface p-2 text-mm-text shadow-xl";
   return (
-    <div onClickCapture={handleNavigationClick} className="min-h-dvh bg-mm-background font-sans text-mm-text">
+    <div onClick={handleNavigationClick} className="min-h-dvh bg-mm-background font-sans text-mm-text">
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-mm-control focus:bg-mm-surface focus:p-3 focus:text-mm-text">Skip to content</a>
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[264px] flex-col border-r border-solid border-mm-border bg-mm-surface min-[1200px]:flex">
         <div className="flex h-[68px] shrink-0 items-center border-b border-solid border-mm-border px-5"><Brand/></div>
@@ -222,7 +217,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <header className="sticky top-0 z-20 flex h-16 items-center gap-1 border-b border-solid border-mm-border bg-mm-surface/95 px-3 backdrop-blur-md sm:h-[72px] sm:px-6">
           <button type="button" className={cx(iconButton,"min-[1200px]:hidden")} aria-label="Open navigation" aria-expanded={mobileOpen} onClick={()=>{setPanel(null);setMobileOpen(true);}}><Menu className="size-6"/></button>
           <div className="mr-auto min-w-0 truncate text-sm font-semibold sm:text-base min-[1200px]:hidden">{BRAND_NAME}</div>
-          <div className="hidden min-w-0 flex-1 truncate text-sm font-semibold text-mm-muted min-[1200px]:block">{navGroups.flatMap(group=>group.items).find(item=>item.href===pathname)?.label??BRAND_NAME}</div>
+          <div className="hidden min-w-0 flex-1 truncate text-sm font-semibold text-mm-muted min-[1200px]:block">{navGroups.flatMap(group=>group.items).find(item=>item.href===pathname)?.label??secondaryTitles[pathname]??BRAND_NAME}</div>
           <div ref={panelRoot} className="relative ml-auto flex items-center gap-1">
             <button type="button" className={iconButton} aria-label={"Appearance: "+preference} aria-expanded={panel==="appearance"} onClick={()=>toggle("appearance")}><selectedAppearance.icon className="size-5"/></button>
             <button type="button" className={iconButton} aria-label={`Notifications (${visibleNotifications.length})`} aria-expanded={panel==="notifications"} onClick={()=>toggle("notifications")}><Bell className="size-5"/>{visibleNotifications.length>0&&<span className="absolute top-1 right-1 rounded-full bg-mm-danger-surface px-1 text-xs font-bold text-mm-danger-text">{Math.min(visibleNotifications.length,9)}{visibleNotifications.length>9?"+":""}</span>}</button>

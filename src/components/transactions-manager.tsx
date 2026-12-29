@@ -17,7 +17,8 @@ import { DataTable } from "@/components/ui/data-table";
 import { cx } from "@/components/ui/classes";
 import { accountBalance } from "@/domain/ledger";
 import { formatCurrency } from "@/domain/currency";
-import { listLocalAccounts, listLocalTransactions, saveLocalTransaction, saveLocalTransfer, updateLocalTransaction, removeLocalTransaction, recordLocalActivity } from "@/database";
+import { listLocalAccounts, listLocalTransactions, saveLocalTransaction, saveLocalTransfer, updateLocalTransaction, removeLocalTransaction } from "@/database";
+import { importLocalTransactionBatch } from "@/database/csv-import";
 import { parseTransactionsCsv, serializeTransactionsCsv, type TransactionCsvRow } from "@/sync/transaction-csv";
 import { SuccessToast } from "@/components/success-toast";
 
@@ -373,6 +374,7 @@ export function TransactionsManager() {
     event.target.value = "";
     if (!file) return;
     try {
+      if(file.size>20*1024*1024)throw new Error("Choose a CSV no larger than 20 MB.");
       const parsed = parseTransactionsCsv(await file.text());
       const activeAccountIds = new Set(accounts.filter(account => !account.is_archived).map(account => account.id));
       const accountErrors = parsed.rows
@@ -399,7 +401,7 @@ export function TransactionsManager() {
         if (!validPair) invalidTransferGroups.add(group);
         return validPair ? null : `Transfer group ${group}: both matching entries must be present and use active, same-currency accounts.`;
       }).filter((message): message is string => Boolean(message));
-      const existing = await listLocalTransactions();
+      const existing = await listLocalTransactions(true);
       const existingIds = new Set(existing.map(row => row.id));
       const signature = (row: TransactionCsvRow | (typeof existing)[number]) =>
         [row.account_id, row.transaction_type, row.amount, row.category ?? "", row.description ?? "", row.transaction_date, row.transfer_direction ?? ""].join("|");
@@ -427,50 +429,11 @@ export function TransactionsManager() {
     setImporting(true);
     setError("");
     try {
-      const transfers = new Map<string, TransactionCsvRow[]>();
-      const ordinary = importRows.filter(row => row.transaction_type !== "transfer");
-      importRows.filter(row => row.transaction_type === "transfer").forEach(row => {
-        const group = row.transfer_group_id!;
-        transfers.set(group, [...(transfers.get(group) ?? []), row]);
-      });
-      let imported = 0;
-      for (const row of ordinary) {
-        await saveLocalTransaction({
-          account_id: row.account_id,
-          transaction_type: row.transaction_type as "income" | "expense",
-          amount: row.amount,
-          category: row.category!,
-          description: row.description,
-          transaction_date: row.transaction_date,
-          transfer_group_id: null,
-          transfer_direction: null,
-        }, false);
-        imported += 1;
-      }
-      for (const rows of transfers.values()) {
-        const outgoing = rows.find(row => row.transfer_direction === "out")!;
-        const incoming = rows.find(row => row.transfer_direction === "in")!;
-        await saveLocalTransfer({
-          account_id: outgoing.account_id,
-          destinationAccountId: incoming.account_id,
-          transaction_type: "transfer",
-          amount: outgoing.amount,
-          category: null,
-          description: outgoing.description,
-          transaction_date: outgoing.transaction_date,
-        }, false);
-        imported += 2;
-      }
-      await recordLocalActivity("data.transactions_imported", "transaction", crypto.randomUUID(), {
-        imported_count: imported,
-        ordinary_count: ordinary.length,
-        transfer_groups: transfers.size,
-        source: "CSV",
-      });
+      const {imported,skipped}=await importLocalTransactionBatch(importRows);
       setImportOpen(false);
       setImportRows([]);
       setImportErrors([]);
-      setNotice(`Imported ${imported} transaction entries.`);
+      setNotice(`Imported ${imported} transaction entries. ${skipped} duplicate entries skipped.`);
       await loadData();
     } catch (importError) {
       setError(importError instanceof Error ? importError.message : "Unable to import transactions.");

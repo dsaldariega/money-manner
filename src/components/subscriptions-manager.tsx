@@ -23,7 +23,7 @@ type Account = { id: string; name: string; currency: string; is_archived: boolea
 type Subscription = {
   id: string; user_id: string; account_id: string; name: string; amount: number;
   billing_frequency: Frequency; next_billing_date: string; category: string | null;
-  notes: string | null; is_active: boolean; created_at: string;
+  notes: string | null; is_active: boolean; created_at: string; updatedAt: string;
 };
 type Payment = {
   id: string; subscription_id: string; amount: number; billing_date: string;
@@ -221,7 +221,7 @@ export function SubscriptionsManager() {
     }
     setSaving(true); setError("");
     try {
-      await saveLocalSubscriptionPayment(paymentTarget.id,{user_id:"local",amount,paid_date:paymentDate,notes:paymentNotes.trim()||null});
+      await saveLocalSubscriptionPayment(paymentTarget.id,{user_id:"local",amount,paid_date:paymentDate,notes:paymentNotes.trim()||null,expectedBillingDate:paymentTarget.next_billing_date,expectedUpdatedAt:paymentTarget.updatedAt});
       setPaymentTarget(null);
       setNotice("Payment recorded as an expense. Next billing date updated.");
       await loadData();
