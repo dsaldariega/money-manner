@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import {DemoSpaceCard} from "@/features/demo/demo-space-card";
-import {useDemoMode} from "@/components/use-demo-mode";
+import {useDemoMode} from "@/hooks/use-demo-mode";
 import type { CanonicalSnapshot } from "@/backup/contract/contract";
 import { type ChangeEvent, useEffect, useRef, useState } from "react";
 import { Download, Upload, FolderOpen, Monitor, Sun, Moon, Settings, Palette } from "lucide-react";

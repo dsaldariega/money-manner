@@ -1,0 +1,11 @@
+# Phase 8.12B — Navigation and layout optimization
+
+AppShell now composes shared sidebar, header, mobile drawer, footer and page content. Menu configuration, navigation transition state, notifications, onboarding dialog/state and layout styles have separate owners. The common root shell remains mounted for both workspace and informational routes; placing distinct shells in both groups would remount the sidebar on cross-group navigation. Existing URLs and public-page navigation are preserved.
+
+Navigation uses Next Link and its default prefetch behavior, intercepting only normal client navigation for sidebar/header/footer destinations to run router.push in a React transition. Pending destination gets immediate feedback, and the old content is hidden and inert while pending, with a content-area loading indicator. Browser modifier clicks retain native link semantics. No artificial delay. Existing route fallback uses the same loading primitive, and the forced zero-opacity route template is removed. Individual managers still own local data loading; cross-route data caching and further loader consolidation belong to Phase 8.12C.
+
+Root layout no longer calls server cookies(), allowing static route shells when no other dynamic dependency exists. A constant pre-paint bootstrap resolves existing budgetnest-theme cookie then localStorage then System preference. Existing cookie/key names and provider behavior remain; hydration effect reads the live theme to avoid overriding the initial appearance. Static output and first paint need browser/build verification. Workspace error boundary provides a retry without deleting data.
+
+The prior phase left use-demo-mode in components despite the proposed hook move. It is now in hooks; known consumers point to the new path, with a temporary compatibility re-export at the old location pending cleanup.
+
+No financial calculations, data repositories, database schemas, backup formats, analytics rules, dependencies, URLs or deployment configuration changed. No tests, lint, typecheck, builds or browser performance checks executed. Verify cold/warm route transitions, rapid menu clicks, back/forward, keyboard/modifier navigation, mobile drawer, notifications, light/dark/system first paint, persisted theme, and demo workspace isolation locally. Actual performance improvement is not yet measured.

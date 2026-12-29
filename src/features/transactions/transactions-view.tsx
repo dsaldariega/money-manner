@@ -1,6 +1,6 @@
 "use client";
 import { useCallback,useEffect,useMemo,useState,useRef } from "react";
-import {useDemoMode} from "@/components/use-demo-mode";
+import {useDemoMode} from "@/hooks/use-demo-mode";
 import {getLocalDatabase} from "@/database/local-database";
 import {DEMO_DATABASE_NAME} from "@/lib/workspace-mode";
 import { useRouter } from "next/navigation";

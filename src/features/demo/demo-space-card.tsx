@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useState} from "react";
-import {useDemoMode} from "@/components/use-demo-mode";
+import {useDemoMode} from "@/hooks/use-demo-mode";
 import {FlaskConical,ArrowRight,RefreshCw} from "lucide-react";
 import {Card} from "@/components/ui/card";
 import {Button} from "@/components/ui/button";

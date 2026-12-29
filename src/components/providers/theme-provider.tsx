@@ -28,7 +28,9 @@ function isThemePreference(
 
 function subscribeThemePreference(callback: () => void) {
   window.addEventListener("budgetnest:theme-change", callback);
-  return () => window.removeEventListener("budgetnest:theme-change", callback);
+  const onStorage=(event:StorageEvent)=>{if(event.key===THEME_STORAGE_KEY||event.key===null)callback();};
+  window.addEventListener("storage",onStorage);
+  return () => {window.removeEventListener("budgetnest:theme-change", callback);window.removeEventListener("storage",onStorage);};
 }
 function getThemePreferenceSnapshot(): ThemePreference {
   try {
@@ -86,8 +88,11 @@ export function ThemeProvider({
     preference === "system" ? systemMode : preference;
 
   useEffect(() => {
-    document.documentElement.dataset.theme = mode;
-    document.documentElement.style.colorScheme = mode;
+    // Read the live browser preference, not the initial server snapshot, to avoid a hydration flash.
+    const actual=getThemePreferenceSnapshot();
+    const resolved=actual==="system"?getSystemModeSnapshot():actual;
+    document.documentElement.dataset.theme = resolved;
+    document.documentElement.style.colorScheme = resolved;
   }, [mode]);
 
   const setPreference = (nextPreference: ThemePreference) => {
