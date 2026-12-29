@@ -23,6 +23,7 @@ import {
   saveLocalGoal,
   saveLocalLoan,
   saveLocalLoanPayment,
+  removeLocalLoanPayment,
   updateLocalLoan,
   saveLocalSubscription,
   saveLocalSubscriptionPayment,
@@ -370,4 +371,28 @@ test("unlinking a matched manual transaction preserves the entry and schedule cu
  await db.transactions.put({id:"manual-match",account_id:"cash",transaction_type:"expense",amount:10,category:"Food",description:null,transaction_date:"2026-12-01",transfer_group_id:null,transfer_direction:null,recurring_rule_id:"rule",recurring_occurrence_date:"2026-12-01",createdAt:now,updatedAt:now});
  await unlinkLocalRecurringMatch("manual-match","rule");
  const row=await db.transactions.get("manual-match");assert.equal(row?.amount,10);assert.equal(row?.recurring_rule_id,null);assert.equal(row?.recurring_occurrence_date,null);assert.equal(row?.deletedAt,undefined);
+});
+
+test("new loans post principal and reverse payment entries without backfilling tracker-only loans",async()=>{
+ const db=getLocalDatabase();
+ await saveLocalAccount({id:"cash",name:"Cash",account_type:"cash",currency:"PHP",opening_balance:1000,is_archived:false},false);
+ const input={user_id:"local",account_id:"cash",category:"personal_cash" as const,name:"Cash loan",principal_amount:500,monthly_interest_rate:0,interest_type:"reducing_balance" as const,term_months:12,start_date:"2026-01-01",due_date:"2027-01-01",notes:null,status:"active" as const};
+ const loan=await saveLocalLoan(input);
+ assert.equal((await db.transactions.get("loan-disbursement-"+loan.id))?.amount,500);
+ const payment=await saveLocalLoanPayment(loan.id,{user_id:"local",amount:100,payment_date:"2026-01-02",notes:null});
+ assert.equal((await db.transactions.get("loan-principal-"+payment.id))?.amount,100);
+ await removeLocalLoanPayment(loan.id,payment.id);
+ assert.ok((await db.transactions.get("loan-principal-"+payment.id))?.deletedAt);
+ const legacy=await saveLocalLoan({...input,name:"Tracker only",ledger_enabled:false});
+ assert.equal(await db.transactions.get("loan-disbursement-"+legacy.id),undefined);
+ const legacyPayment=await saveLocalLoanPayment(legacy.id,{user_id:"local",amount:100,payment_date:"2026-01-02",notes:null});
+ assert.equal(await db.transactions.get("loan-principal-"+legacyPayment.id),undefined);
+});
+test("stale subscription dialog cannot record the next billing cycle",async()=>{
+ await saveLocalAccount({id:"cash",name:"Cash",account_type:"cash",currency:"PHP",opening_balance:1000,is_archived:false},false);
+ const sub=await saveLocalSubscription({user_id:"local",account_id:"cash",name:"Service",amount:50,billing_frequency:"monthly",next_billing_date:"2026-01-31",category:null,notes:null,is_active:true});
+ const payment={user_id:"local",amount:50,paid_date:"2026-01-31",notes:null,expectedBillingDate:sub.next_billing_date,expectedUpdatedAt:sub.updatedAt};
+ await saveLocalSubscriptionPayment(sub.id,payment);
+ await assert.rejects(saveLocalSubscriptionPayment(sub.id,payment),/changed since this dialog opened/);
+ assert.equal(await getLocalDatabase().subscriptionPayments.where("subscription_id").equals(sub.id).count(),1);
 });
