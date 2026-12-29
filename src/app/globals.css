@@ -224,8 +224,33 @@ html[data-theme="dark"] {
     scrollbar-width: thin;
     scrollbar-color: rgba(120,155,130,.55) transparent;
   }
+  /* All four dashboard list cards have the same outer height at the
+     two-column breakpoint. A narrow single-column layout remains compact. */
+  @container (min-width: 48rem) {
+    .mm-dashboard-list-card { height: clamp(240px, 40dvh, 320px); }
+    .mm-dashboard-list-card .mm-card-scroll-body { max-height: none; }
+  }
+  .mm-card-scroll-body {
+    padding-inline-end: .5rem;
+    padding-block-end: .25rem;
+    scrollbar-gutter: stable;
+  }
   .mm-card-scroll-body:focus-visible { outline-offset: -2px; }
-  .mm-chart-scroll { padding-block-end: .25rem; }
+  .mm-chart-scroll { padding-block-end: .5rem; }
+  /* Native scrollbars retain their reserved width; only the thumb changes
+     visibility. A scroll region that fits its contents has no thumb. */
+  .mm-scroll-region { scrollbar-width: thin; scrollbar-color: transparent transparent; }
+  .mm-scroll-region[data-scrolling="true"] { scrollbar-color: rgba(120,155,130,.65) transparent; }
+  .mm-scroll-region::-webkit-scrollbar { width: 6px; height: 6px; }
+  .mm-scroll-region::-webkit-scrollbar-track,
+  .mm-scroll-region::-webkit-scrollbar-thumb { background: transparent; }
+  .mm-scroll-region[data-scrolling="true"]::-webkit-scrollbar-thumb {
+    background: rgba(120,155,130,.65);
+    border-radius: 999px;
+  }
+  @media (forced-colors: active) {
+    .mm-scroll-region, .mm-scroll-region[data-scrolling="true"] { scrollbar-color: auto; }
+  }
   .mm-table-scroll:focus-visible, .mm-chart-scroll:focus-visible { outline-offset: -2px; }
   .mm-data-table {
     width: 100%;

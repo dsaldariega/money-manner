@@ -3,6 +3,7 @@ import { ArrowDown,ArrowUp,ArrowUpDown } from "lucide-react";
 import { cx } from "./classes";
 import {LoadingState} from "./loading-state";
 import {Alert} from "./alert";
+import {ScrollRegion} from "./scroll-region";
 
 export type TableAlignment="start"|"center"|"end";
 export type TableDensity="comfortable"|"compact";
@@ -35,7 +36,7 @@ export function TablePanel({children,toolbar,className}: {children:ReactNode;too
 export function DataTable({headers,columns,children,label="Scrollable data table",className,density="comfortable",minWidth=560,loading=false,empty=false,emptyMessage="No matching records.",error,footer,embedded=false,bounded=false}:DataTableProps) {
  const cols:readonly DataTableColumn[]=columns??(headers??[]).map((header,i)=>({id:String(i),header}));
  const hasState=loading||Boolean(error)||empty;
- const content=<div tabIndex={0} role="region" aria-label={label} aria-busy={loading||undefined} className={cx("mm-focus mm-table-scroll w-full min-w-0 max-w-full overflow-auto",embedded||footer!=null?undefined:"mm-table-frame",bounded&&"mm-table-scroll-bounded",className)}>
+ const content=<ScrollRegion aria-label={label} aria-busy={loading||undefined} className={cx("mm-table-scroll w-full min-w-0 max-w-full overflow-auto",embedded||footer!=null?undefined:"mm-table-frame",bounded&&"mm-table-scroll-bounded",className)}>
   <table style={{minWidth}} className="mm-data-table" data-density={density}>
    {columns&&<colgroup>{cols.map(column=><col key={column.id} style={column.width!==undefined?{width:column.width}:undefined}/>)}</colgroup>}
    <thead className="mm-table-head"><tr>{cols.map(column=><th key={column.id} scope="col" aria-sort={column.sort?.direction} className={cx("whitespace-nowrap",alignClass(column.align))}>
@@ -45,6 +46,6 @@ export function DataTable({headers,columns,children,label="Scrollable data table
     {hasState?<tr><td colSpan={Math.max(1,cols.length)}>{loading?<LoadingState label="Loading records…"/>:error?<Alert tone="error">{error}</Alert>:<p role="status" className="m-0 py-8 text-center text-sm text-mm-muted">{emptyMessage}</p>}</td></tr>:children}
    </tbody>
   </table>
- </div>;
+ </ScrollRegion>;
  return footer!=null?(embedded?<>{content}{footer}</>:<TablePanel>{content}{footer}</TablePanel>):content;
 }
