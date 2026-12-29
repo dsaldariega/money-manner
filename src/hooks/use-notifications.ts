@@ -8,6 +8,8 @@ export function useNotifications(){
   const [notifications,setNotifications]=useState<AppNotification[]>([]);
   const [dismissedIds,setDismissedIds]=useState<string[]>([]);
   const [notificationsLoading,setNotificationsLoading]=useState(true);
+  const [notificationsError,setNotificationsError]=useState(false);
+  const [retryKey,setRetryKey]=useState(0);
   useEffect(() => {
     let active = true;
     let debounceTimer: ReturnType<typeof setTimeout> | undefined;
@@ -36,10 +38,12 @@ export function useNotifications(){
           goals:goals.map(goal=>({...goal,current_amount:calculateGoalSavedAmount(goal.current_amount,contributionsByGoal.get(goal.id)??[],currencyByAccount.get(goal.account_id)??"PHP")})),
           subscriptions,
         }));
+        setNotificationsError(false);
       } catch (error) {
         if (active&&request===sequence) {
           console.error("Unable to load local notifications:", error);
           setNotifications([]);
+          setNotificationsError(true);
         }
       } finally {
         if (active&&request===sequence) setNotificationsLoading(false);
@@ -62,7 +66,13 @@ export function useNotifications(){
       window.removeEventListener("budgetnest:data-changed", handleDataChanged);
       window.removeEventListener("focus",handleDataChanged);
     };
-  }, []);
+  }, [retryKey]);
+
+  const retryNotifications=()=>{
+    setNotificationsError(false);
+    setNotificationsLoading(true);
+    setRetryKey(current=>current+1);
+  };
 
   const visibleNotifications = notifications.filter(
     (item) => !dismissedIds.includes(item.id),
@@ -76,5 +86,5 @@ export function useNotifications(){
     ]);
 
 
-  return {visibleNotifications,notificationsLoading,dismissNotification,dismissAllNotifications};
+  return {visibleNotifications,notificationsLoading,notificationsError,retryNotifications,dismissNotification,dismissAllNotifications};
 }
