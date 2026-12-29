@@ -27,7 +27,7 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const cookieStore = await cookies();
   const savedTheme = cookieStore.get("budgetnest-theme")?.value;
-  const initialPreference: ThemePreference = savedTheme === "system" || savedTheme === "dark" ? savedTheme : "light";
+  const initialPreference: ThemePreference = savedTheme === "light" || savedTheme === "dark" || savedTheme === "system" ? savedTheme : "system";
 
   return (
     <html lang="en" className={inter.variable} data-theme={initialPreference === "dark" ? "dark" : "light"}>

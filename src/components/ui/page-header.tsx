@@ -4,7 +4,7 @@ export function PageHeader({ title, description, actions }: { title: string; des
   return (
     <header className="flex min-w-0 flex-col gap-4 @3xl:flex-row @3xl:items-center @3xl:justify-between">
       <div className="min-w-0">
-        <h1 className="m-0 text-mm-page font-bold tracking-tight text-mm-text">{title}</h1>
+        <h1 className="m-0 text-mm-page font-semibold tracking-tight text-mm-text">{title}</h1>
         {description && <p className="mt-2 mb-0 max-w-2xl text-base leading-relaxed text-mm-muted">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2 @3xl:max-w-[55%]">{actions}</div>}

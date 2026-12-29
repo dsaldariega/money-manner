@@ -16,6 +16,21 @@
   --color-mm-income: var(--mm-income);
   --color-mm-expense: var(--mm-expense);
   --color-mm-savings: var(--mm-savings);
+  --color-mm-income-text: var(--mm-income-text);
+  --color-mm-expense-text: var(--mm-expense-text);
+  --color-mm-transfer: var(--mm-transfer);
+  --color-mm-transfer-text: var(--mm-transfer-text);
+  --color-mm-info-surface: var(--mm-info-surface);
+  --color-mm-info-text: var(--mm-transfer-text);
+  --color-mm-progress-track: var(--mm-progress-track);
+  --color-mm-progress-warning: var(--mm-progress-warning);
+  --color-mm-progress-expense: var(--mm-progress-expense);
+  --spacing-mm-control: 44px;
+  --spacing-mm-field: 48px;
+  --spacing-mm-card: 20px;
+  --spacing-mm-card-wide: 24px;
+  --spacing-mm-section: 24px;
+  --spacing-mm-section-wide: 32px;
   --color-mm-warning: var(--mm-warning);
   --color-mm-danger-text: var(--mm-danger-text);
   --color-mm-danger-surface: var(--mm-danger-surface);
@@ -34,11 +49,11 @@
   --text-xs--line-height: 1.45;
   --text-sm: 0.9375rem;
   --text-sm--line-height: 1.5;
-  --text-mm-page: clamp(1.625rem, 1.25rem + 0.9vw, 2rem);
+  --text-mm-page: clamp(1.75rem, 1.5rem + 0.6vw, 2rem);
   --text-mm-page--line-height: 1.18;
-  --text-mm-figure: clamp(1.5rem, 1.2rem + 0.6vw, 2rem);
+  --text-mm-figure: clamp(1.5rem, 1.35rem + 0.4vw, 1.75rem);
   --text-mm-figure--line-height: 1.2;
-  --text-mm-hero: clamp(1.875rem, 1.35rem + 1.5vw, 2.75rem);
+  --text-mm-hero: clamp(2rem, 1.5rem + 1.5vw, 2.75rem);
   --text-mm-hero--line-height: 1.14;
 }
 
@@ -53,11 +68,19 @@
   --mm-text: #23342B;
   --mm-muted-text: #506258;
   --mm-border: rgba(47, 98, 75, .12);
-  --mm-control-border: rgba(47, 98, 75, .28);
+  --mm-control-border: #829287;
   --mm-hover: rgba(131, 171, 145, .12);
   --mm-income: #2F624B;
   --mm-expense: #C96E59;
-  --mm-savings: #7899BB;
+  --mm-savings: #2F624B;
+  --mm-income-text: #2F624B;
+  --mm-expense-text: #913E30;
+  --mm-transfer: #7899BB;
+  --mm-transfer-text: #365E82;
+  --mm-info-surface: #E8EFF7;
+  --mm-progress-track: #E1F0E6;
+  --mm-progress-warning: #96701F;
+  --mm-progress-expense: #A74E3D;
   --mm-warning: #D7B15B;
   --mm-danger-text: #913E30;
   --mm-danger-surface: #FCEDE8;
@@ -93,11 +116,19 @@ html[data-theme="dark"] {
   --mm-text: #F5F8F3;
   --mm-muted-text: #B8C6BA;
   --mm-border: rgba(220, 232, 220, .13);
-  --mm-control-border: rgba(220, 232, 220, .28);
+  --mm-control-border: #82978A;
   --mm-hover: rgba(168, 198, 174, .12);
   --mm-income: #ACD6B8;
   --mm-expense: #DFA08E;
-  --mm-savings: #A5BBD0;
+  --mm-savings: #ACD6B8;
+  --mm-income-text: #ACD6B8;
+  --mm-expense-text: #F5B4A2;
+  --mm-transfer: #A5BBD0;
+  --mm-transfer-text: #B8D1EB;
+  --mm-info-surface: #293D4B;
+  --mm-progress-track: #314E3D;
+  --mm-progress-warning: #E2C47A;
+  --mm-progress-expense: #F5B4A2;
   --mm-warning: #E2C47A;
   --mm-danger-text: #F5B4A2;
   --mm-danger-surface: #432D27;
@@ -139,6 +170,9 @@ html[data-theme="dark"] {
     }
   }
   .mm-popover { animation: popover-enter 160ms cubic-bezier(.2,.8,.2,1) both; }
+  .mm-financial-figure { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .mm-dialog-title { font-size: 1.25rem; line-height: 1.35; font-weight: 600; letter-spacing: -.015em; }
+  .mm-filter-bar { gap: .75rem; }
   .mm-toast { animation: toast-enter 220ms cubic-bezier(.2,.8,.2,1) both; }
   .mm-focus:focus-visible { outline: 2px solid var(--mm-primary); outline-offset: 2px; }
   .page-transition { animation: page-enter 180ms cubic-bezier(.22,1,.36,1) both; }

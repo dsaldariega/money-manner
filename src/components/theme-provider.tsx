@@ -16,7 +16,7 @@ type ThemeContextValue = {
 
 const ThemeContext = createContext<ThemeContextValue>({
   mode: "light",
-  preference: "light",
+  preference: "system",
   setPreference: () => undefined,
 });
 
@@ -36,8 +36,8 @@ function getThemePreferenceSnapshot(): ThemePreference {
     const cookieValue = cookie?.slice(THEME_COOKIE_KEY.length + 1);
     if (isThemePreference(cookieValue)) return cookieValue;
     const legacy = window.localStorage.getItem(THEME_STORAGE_KEY);
-    return isThemePreference(legacy) ? legacy : "light";
-  } catch { return "light"; }
+    return isThemePreference(legacy) ? legacy : "system";
+  } catch { return "system"; }
 }
 function subscribeSystemMode(callback: () => void) {
   const media = window.matchMedia("(prefers-color-scheme: dark)");
@@ -60,7 +60,7 @@ function persistTheme(preference: ThemePreference) {
 
 export function ThemeProvider({
   children,
-  initialPreference = "light",
+  initialPreference = "system",
 }: {
   children: React.ReactNode;
   initialPreference?: ThemePreference;
