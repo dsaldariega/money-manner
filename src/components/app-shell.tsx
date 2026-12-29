@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowLeftRight, Bell, CalendarClock, ChartNoAxesCombined, ChartPie, ChevronDown, LayoutDashboard, Menu, Monitor, Moon, PiggyBank, RefreshCw, Settings, ShieldCheck, Sun, TrendingUp, Wallet, X } from "lucide-react";
+import { ArrowLeftRight, Bell, CalendarClock, ChartNoAxesCombined, ChartPie, LayoutDashboard, Menu, Monitor, Moon, PiggyBank, RefreshCw, Settings, ShieldCheck, Sun, TrendingUp, Wallet, X } from "lucide-react";
 import { connectWorkspaceRefresh } from "@/lib/workspace-refresh";
 import { buildNotifications, type AppNotification } from "@/lib/notifications";
 import { getLocalDatabase, listLocalGoalContributions, listLocalAccounts, listLocalBudgets, listLocalGoals, listLocalSubscriptions, listLocalTransactions } from "@/database";
@@ -24,12 +24,18 @@ function persistWelcomeDismissal() {
   try { window.sessionStorage.setItem(welcomeKey,"1"); } catch { /* optional browser preference */ }
 }
 
-const navGroups = [
- {label:"",items:[{label:"Dashboard",href:"/",icon:LayoutDashboard},{label:"Accounts",href:"/accounts",icon:Wallet},{label:"Transactions",href:"/transactions",icon:ArrowLeftRight},{label:"Budgets",href:"/budgets",icon:ChartPie},{label:"Savings Goals",href:"/goals",icon:PiggyBank},{label:"Reports",href:"/reports",icon:ChartNoAxesCombined}]},
- {label:"Commitments",items:[{label:"Loans",href:"/loans",icon:TrendingUp},{label:"Subscriptions",href:"/subscriptions",icon:CalendarClock},{label:"Recurring",href:"/recurring",icon:RefreshCw}]},
- {label:"",items:[{label:"Settings",href:"/settings",icon:Settings}]},
+const navItems = [
+  {label:"Dashboard",href:"/",icon:LayoutDashboard},
+  {label:"Accounts",href:"/accounts",icon:Wallet},
+  {label:"Transactions",href:"/transactions",icon:ArrowLeftRight},
+  {label:"Budgets",href:"/budgets",icon:ChartPie},
+  {label:"Savings Goals",href:"/goals",icon:PiggyBank},
+  {label:"Loans",href:"/loans",icon:TrendingUp},
+  {label:"Subscriptions",href:"/subscriptions",icon:CalendarClock},
+  {label:"Recurring",href:"/recurring",icon:RefreshCw},
+  {label:"Reports",href:"/reports",icon:ChartNoAxesCombined},
 ];
-const secondaryTitles:Record<string,string>={"/activity":"Activity Log","/about":"About & Help","/privacy":"Privacy"};
+const secondaryTitles:Record<string,string>={"/settings":"Settings","/activity":"Activity Log","/about":"About & Help","/privacy":"Privacy"};
 const appearances = [{value:"system",label:"System",icon:Monitor},{value:"light",label:"Light",icon:Sun},{value:"dark",label:"Dark",icon:Moon}] as const;
 const iconButton = "mm-icon-action mm-focus relative inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-mm-control border-0 bg-transparent p-2 text-mm-text hover:bg-mm-hover";
 const menuItem = "mm-icon-action mm-focus flex min-h-[44px] w-full cursor-pointer items-center gap-3 rounded-mm-control border-0 bg-transparent px-3 py-2 text-left text-sm text-mm-text hover:bg-mm-hover";
@@ -43,20 +49,16 @@ function Brand() {
   return <div className="flex min-w-0 items-center gap-3"><Image src="/brand/moneymanner-mark.svg" alt="" width={36} height={36} className="shrink-0" /><div className="min-w-0"><div className="truncate text-lg font-bold tracking-tight">{BRAND_NAME}</div><div className="truncate text-xs text-mm-muted">Personal finance</div></div></div>;
 }
 function Navigation({pathname,onSelect}:{pathname:string;onSelect?:()=>void}) {
-  const commitmentActive=navGroups[1].items.some(item=>item.href===pathname);
-  const [override,setOverride]=useState<{path:string;open:boolean}|null>(null);
-  const expanded=override?.path===pathname?override.open:commitmentActive;
-  return <nav aria-label="Main navigation" className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-4">
-    {navGroups.map((group,index)=><div key={index}>
-      {group.label&&<button type="button" aria-expanded={expanded} onClick={()=>setOverride({path:pathname,open:!expanded})} className="mm-icon-action mm-focus flex min-h-11 w-full items-center justify-between rounded-mm-control px-3 text-sm font-semibold text-mm-muted hover:bg-mm-hover">{group.label}<ChevronDown className={cx("mm-icon-state size-4 transition-transform motion-reduce:transition-none",(expanded)&&"rotate-180")}/></button>}
-      <div hidden={!!group.label&&!expanded} className={cx("flex flex-col gap-1",!!group.label&&!expanded&&"hidden")}>{group.items.map(item=>{
-        const selected=pathname===item.href;
-        return <Link key={item.href} href={item.href} aria-current={selected?"page":undefined} onNavigate={onSelect}
-          className={cx("mm-focus flex min-h-[44px] items-center gap-3 rounded-mm-control px-3 py-2 text-sm no-underline transition-colors hover:bg-mm-hover mm-icon-action",selected?"bg-mm-selected font-semibold text-mm-primary":"text-mm-text")}>
-          <item.icon aria-hidden="true" className={cx("size-5 shrink-0",item.href==="/settings"&&"mm-icon-rotate")}/><span>{item.label}</span>{selected&&<span aria-hidden="true" className="ml-auto size-1.5 rounded-full bg-mm-primary"/>}
-        </Link>;
-      })}</div>
-    </div>)}
+  return <nav aria-label="Main navigation" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 py-4">
+    {navItems.map(item=>{
+      const selected=pathname===item.href;
+      return <Link key={item.href} href={item.href} aria-current={selected?"page":undefined} onNavigate={onSelect}
+        className={cx("mm-focus mm-icon-action flex min-h-11 items-center gap-3 rounded-mm-control px-3 py-2 text-sm no-underline transition-colors hover:bg-mm-hover",selected?"bg-mm-selected font-semibold text-mm-primary":"text-mm-text")}>
+        <item.icon aria-hidden="true" className="size-5 shrink-0"/>
+        <span className="min-w-0 flex-1">{item.label}</span>
+        {selected&&<span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-mm-primary"/>}
+      </Link>;
+    })}
   </nav>;
 }
 
@@ -195,7 +197,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[264px] flex-col border-r border-solid border-mm-border bg-mm-surface min-[1200px]:flex">
         <div className="flex h-[68px] shrink-0 items-center border-b border-solid border-mm-border px-5"><Brand/></div>
         <Navigation pathname={pathname}/>
-        <div className="m-3 rounded-mm-card bg-mm-hover p-3 text-xs leading-5 text-mm-muted"><strong className="text-mm-text">A little progress adds up.</strong><div>Build a clearer picture of your money, one entry at a time.</div></div>
       </aside>
       {mobileOpen&&<Modal titleId="mm-navigation-title" onClose={()=>setMobileOpen(false)} drawer>
         <div className="flex h-full min-h-0 flex-col">
@@ -207,7 +208,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <header className="sticky top-0 z-20 flex h-16 items-center gap-1 border-b border-solid border-mm-border bg-mm-surface/95 px-3 backdrop-blur-md sm:h-[72px] sm:px-6">
           <button type="button" className={cx(iconButton,"min-[1200px]:hidden")} aria-label="Open navigation" aria-expanded={mobileOpen} onClick={()=>{setPanel(null);setMobileOpen(true);}}><Menu className="size-6"/></button>
           <div className="mr-auto min-w-0 truncate text-sm font-semibold sm:text-base min-[1200px]:hidden">{BRAND_NAME}</div>
-          <div className="hidden min-w-0 flex-1 truncate text-sm font-semibold text-mm-muted min-[1200px]:block">{navGroups.flatMap(group=>group.items).find(item=>item.href===pathname)?.label??secondaryTitles[pathname]??BRAND_NAME}</div>
+          <div className="hidden min-w-0 flex-1 truncate text-sm font-semibold text-mm-muted min-[1200px]:block">{navItems.find(item=>item.href===pathname)?.label??secondaryTitles[pathname]??BRAND_NAME}</div>
           <div ref={panelRoot} className="relative ml-auto flex items-center gap-1">
             <button type="button" className={iconButton} aria-label={"Appearance: "+preference} aria-expanded={panel==="appearance"} onClick={()=>toggle("appearance")}><selectedAppearance.icon className="size-5"/></button>
             <button type="button" className={iconButton} aria-label={`Notifications (${visibleNotifications.length})`} aria-expanded={panel==="notifications"} onClick={()=>toggle("notifications")}><Bell className="size-5"/>{visibleNotifications.length>0&&<span className="absolute top-1 right-1 rounded-full bg-mm-danger-surface px-1 text-xs font-bold text-mm-danger-text">{Math.min(visibleNotifications.length,9)}{visibleNotifications.length>9?"+":""}</span>}</button>
