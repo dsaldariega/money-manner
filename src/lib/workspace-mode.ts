@@ -8,5 +8,6 @@ export function workspaceDatabaseName(){return isDemoMode()?DEMO_DATABASE_NAME:P
 /** Switch only through a full document navigation; in-flight writes keep their existing database. */
 export function navigateWorkspace(demo:boolean){
  if(demo)window.sessionStorage.setItem(MODE_KEY,"1");else window.sessionStorage.removeItem(MODE_KEY);
- window.location.assign("/");
+ // A same-origin document reload intentionally remounts the workspace and its database.
+ window.location.assign(new URL("/", window.location.origin).href);
 }
