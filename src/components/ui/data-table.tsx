@@ -22,11 +22,11 @@ export function TableCell({align="start",numeric=false,className,...props}:Omit<
  return <td {...props} className={cx(alignClass(align),numeric&&"tabular-nums whitespace-nowrap",className)}/>;
 }
 
-/** A flat toolbar above a single rectangular table frame; no card styling. */
+/** One rectangular table frame with an integrated toolbar, rows and footer. */
 export function TablePanel({children,toolbar,className}: {children:ReactNode;toolbar?:ReactNode;className?:string}){
- return <section className={cx("min-w-0",className)}>
-  {toolbar!=null&&<div className="mb-3 min-w-0">{toolbar}</div>}
-  <div className="mm-table-frame">{children}</div>
+ return <section className={cx("mm-table-frame min-w-0",className)}>
+  {toolbar!=null&&<div className="min-w-0 border-b border-mm-border p-4">{toolbar}</div>}
+  {children}
  </section>;
 }
 

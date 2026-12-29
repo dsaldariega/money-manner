@@ -5,3 +5,7 @@ Transactions, Subscriptions and Activity use one shared TablePanel with embedded
 ## Flat table refinement
 
 Follow-up: the main table toolbar is now unboxed and outside the frame. Tables use one square-edged (4px) border, no card shadow, explicit scoped native table styles, uniform compact row spacing, subtle alternating row backgrounds and continuous dividers. Pagination uses an inline size selector and ghost chevrons. The main three lists scroll with the page instead of a fixed-height vertical table viewport; horizontal overflow remains within the table. Embedded empty states have no redundant card border. History tables retain bounded scrolling. No filtering, sorting, action handlers, page sizes or financial behavior changed. Runtime and visual checks are pending.
+
+## Integrated toolbar follow-up
+
+The title, search, filters, actions and date-status controls now share the same rectangular TablePanel frame as the table rows and pagination. Only the data grid scrolls horizontally. Toolbar and footer remain outside that scroll area but within the outer frame. Embedded filters retain no separate border, background or shadow. This supersedes the external-toolbar layout; the classic row styling, page scrolling, pagination, and financial behavior are unchanged. Browser verification remains pending.
