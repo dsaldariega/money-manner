@@ -5,8 +5,8 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowLeftRight, Bell, CalendarClock, ChartNoAxesCombined, ChartPie, LayoutDashboard, Menu, Monitor, Moon, PiggyBank, RefreshCw, Settings, ShieldCheck, Sun, TrendingUp, Wallet, X } from "lucide-react";
-import {useDemoMode} from "@/components/demo-space-card";
-import {navigateWorkspace,workspaceDatabaseName} from "@/lib/workspace-mode";
+import {useDemoMode} from "@/components/use-demo-mode";
+import {navigateWorkspace,workspaceDatabaseName,PERSONAL_DATABASE_NAME} from "@/lib/workspace-mode";
 import { connectWorkspaceRefresh } from "@/lib/workspace-refresh";
 import { buildNotifications, type AppNotification } from "@/lib/notifications";
 import { getLocalDatabase, listLocalGoalContributions, listLocalAccounts, listLocalBudgets, listLocalGoals, listLocalSubscriptions, listLocalTransactions } from "@/database";
@@ -93,7 +93,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(()=>{
     let active=true;
     const inspect=async()=>{
-      if(getLocalDatabase().name!== "BudgetNest"){if(active)setWelcomeOpen(false);return;}
+      if(getLocalDatabase().name!==PERSONAL_DATABASE_NAME){if(active)setWelcomeOpen(false);return;}
       if(welcomeWasDismissed()){persistWelcomeDismissal();if(active)setWelcomeOpen(false);return;}
       try{
         const db=getLocalDatabase();
