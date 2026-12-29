@@ -215,3 +215,20 @@ test("complete web backup retains linked ledger rows and original category names
   await closeLocalDatabase();
   await Dexie.delete("BudgetNest");
 });
+
+test("backup round-trip retains billing anchor, recurring metadata and custom subscription category",async()=>{
+ Object.defineProperty(globalThis,"window",{value:{dispatchEvent(){}},configurable:true});
+ await closeLocalDatabase();await Dexie.delete("BudgetNest");
+ const db=getLocalDatabase(),now="2026-12-02T00:00:00.000Z";
+ await db.accounts.put({id:"cash",name:"Cash",account_type:"cash",currency:"PHP",opening_balance:1000,is_archived:false,createdAt:now,updatedAt:now});
+ await db.categories.put({id:"food",name:"Groceries",type:"expense",icon:null,color:null,is_system:true,createdAt:now,updatedAt:now});
+ await db.recurring_rules.put({id:"rule",name:"Groceries",type:"expense",amount:10,account_id:"cash",category_id:"food",frequency:"monthly",interval_count:1,start_date:"2026-12-01",next_occurrence_date:"2027-01-01",end_date:null,is_active:true,notes:null,createdAt:now,updatedAt:now});
+ await db.transactions.put({id:"recurring-rule-2026-12-01",account_id:"cash",transaction_type:"expense",amount:10,category:"Groceries",description:"Groceries",transaction_date:"2026-12-01",transfer_group_id:null,transfer_direction:null,recurring_rule_id:"rule",recurring_occurrence_date:"2026-12-01",createdAt:now,updatedAt:now});
+ await db.subscriptions.put({id:"sub",user_id:"local",account_id:"cash",name:"Service",amount:10,billing_frequency:"monthly",next_billing_date:"2027-02-28",billing_anchor_day:30,category:"Cloud storage",notes:null,is_active:true,createdAt:now,updatedAt:now});
+ const snapshot=await createCompleteWebCanonicalSnapshot("test-device",now);
+ await restoreCompleteWebCanonicalSnapshot(snapshot);
+ assert.equal((await db.subscriptions.get("sub"))?.billing_anchor_day,30);
+ assert.equal((await db.subscriptions.get("sub"))?.category,"Cloud storage");
+ assert.equal((await db.transactions.get("recurring-rule-2026-12-01"))?.recurring_rule_id,"rule");
+ await closeLocalDatabase();await Dexie.delete("BudgetNest");
+});

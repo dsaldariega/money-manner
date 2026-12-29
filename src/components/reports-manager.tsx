@@ -9,6 +9,7 @@ import { LoadingState } from "@/components/ui/loading-state";
 import { EmptyState } from "@/components/ui/empty-state";
 import { cx } from "@/components/ui/classes";
 
+import {formatCurrency} from "@/domain/currency";
 import { listLocalAccounts, listLocalTransactions } from "@/database";
 import {
   buildFinancialReport,
@@ -22,17 +23,7 @@ const periodOptions: { value: ReportPeriod; label: string }[] = [
   { value: "year", label: "This year" },
 ];
 
-function money(value: number, currency: string) {
-  try {
-    return new Intl.NumberFormat("en-PH", {
-      style: "currency",
-      currency,
-      maximumFractionDigits: 2,
-    }).format(value);
-  } catch {
-    return currency + " " + value.toLocaleString("en-PH", { maximumFractionDigits: 2 });
-  }
-}
+const money=formatCurrency;
 
 function monthLabel(value: string) {
   return new Date(value + "-01T12:00:00").toLocaleDateString("en-PH", {

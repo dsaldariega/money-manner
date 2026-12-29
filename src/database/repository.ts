@@ -529,14 +529,16 @@ export async function saveLocalGoalContribution(input: GoalContributionInput) {
   const db=getLocalDatabase();
   if (!Number.isFinite(input.amount) || input.amount <= 0) throw new Error("Contribution must be greater than zero.");
   assertValidTransactionDate(input.contributed_at,"contribution date");
+  const contribution=await db.transaction("rw",db.goals,db.accounts,db.goal_contributions,db.transactions,async()=>{
   const goal=await db.goals.get(input.goal_id); if(!goal || goal.deletedAt || goal.status!=="active") throw new Error("Choose an active savings goal.");
   const account=await db.accounts.get(goal.account_id); if(!account || account.deletedAt || account.is_archived) throw new Error("The goal linked account is unavailable.");
   assertCurrencyAmount(input.amount,account.currency,"Contribution amount");
   const id=newId(), now=timestamp();
   const contribution={id,goal_id:goal.id,amount:input.amount,contributed_at:input.contributed_at,note:input.note?.trim()||null,createdAt:now,updatedAt:now};
   const transaction={id:"goal-contribution-"+id,account_id:goal.account_id,transaction_type:"expense" as const,amount:input.amount,category:"Savings",description:"Savings goal: "+goal.name,transaction_date:input.contributed_at,transfer_group_id:null,transfer_direction:null,createdAt:now,updatedAt:now};
-  await db.transaction("rw",db.goal_contributions,db.transactions,async()=>{await db.goal_contributions.add(contribution);await db.transactions.add(transaction);});
-  await recordLocalActivity("goal.contribution_recorded","goal",goal.id,{amount:input.amount,contribution_id:id}); return contribution;
+  await db.goal_contributions.add(contribution);await db.transactions.add(transaction);return contribution;
+  });
+  await recordLocalActivity("goal.contribution_recorded","goal",input.goal_id,{amount:input.amount,contribution_id:contribution.id}); return contribution;
 }
 export async function removeLocalGoalContribution(goalId:string,contributionId:string) {
   const db=getLocalDatabase(),row=await db.goal_contributions.get(contributionId);

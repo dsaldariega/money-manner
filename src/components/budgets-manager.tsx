@@ -14,6 +14,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { Progress } from "@/components/ui/progress";
 
+import {budgetWindow,budgetSpent} from "@/domain/budget";
+import {formatCurrency,sumCurrencyAmounts} from "@/domain/currency";
 import { listLocalAccounts, listLocalTransactions, listLocalBudgets, saveLocalBudget, updateLocalBudget, removeLocalBudget } from "@/database";
 import { SuccessToast } from "@/components/success-toast";
 
@@ -67,6 +69,7 @@ const categories = [
   "Personal care",
   "Family",
   "Other expense",
+  "Savings",
 ];
 const today = () => {
   const d = new Date();
@@ -89,131 +92,7 @@ const parseDate = (value: string) => {
   const [y, m, d] = value.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d));
 };
-const dateString = (value: Date) =>
-  [
-    value.getUTCFullYear(),
-    String(value.getUTCMonth() + 1).padStart(2, "0"),
-    String(value.getUTCDate()).padStart(2, "0"),
-  ].join("-");
-const addDays = (value: Date, days: number) =>
-  new Date(
-    Date.UTC(
-      value.getUTCFullYear(),
-      value.getUTCMonth(),
-      value.getUTCDate() + days,
-    ),
-  );
-const monthDate = (year: number, month: number, day: number) =>
-  new Date(
-    Date.UTC(
-      year,
-      month,
-      Math.min(day, new Date(Date.UTC(year, month + 1, 0)).getUTCDate()),
-    ),
-  );
-const yearDate = (year: number, month: number, day: number) =>
-  monthDate(year, month, day);
-
-function budgetWindow(budget: Budget, todayValue = today()) {
-  const anchor = parseDate(budget.start_date);
-  const current = parseDate(todayValue);
-  if (current < anchor)
-    return {
-      start: budget.start_date,
-      end: budget.end_date ?? budget.start_date,
-      state: "upcoming" as const,
-    };
-  const expired = Boolean(
-    budget.end_date && current > parseDate(budget.end_date),
-  );
-  const reference = expired ? parseDate(budget.end_date!) : current;
-  if (budget.period === "custom")
-    return {
-      start: budget.start_date,
-      end: budget.end_date ?? budget.start_date,
-      state: expired ? ("ended" as const) : ("active" as const),
-    };
-  let start = anchor;
-  let end = anchor;
-  if (budget.period === "weekly") {
-    const elapsed = Math.floor(
-      (reference.getTime() - anchor.getTime()) / 86400000,
-    );
-    start = addDays(anchor, Math.floor(elapsed / 7) * 7);
-    end = addDays(start, 6);
-  } else if (budget.period === "monthly") {
-    const months =
-      (reference.getUTCFullYear() - anchor.getUTCFullYear()) * 12 +
-      reference.getUTCMonth() -
-      anchor.getUTCMonth();
-    const candidate = monthDate(
-      anchor.getUTCFullYear(),
-      anchor.getUTCMonth() + months,
-      anchor.getUTCDate(),
-    );
-    start =
-      candidate > reference
-        ? monthDate(
-            anchor.getUTCFullYear(),
-            anchor.getUTCMonth() + months - 1,
-            anchor.getUTCDate(),
-          )
-        : candidate;
-    end = addDays(
-      monthDate(
-        start.getUTCFullYear(),
-        start.getUTCMonth() + 1,
-        anchor.getUTCDate(),
-      ),
-      -1,
-    );
-  } else {
-    const years = reference.getUTCFullYear() - anchor.getUTCFullYear();
-    const candidate = yearDate(
-      anchor.getUTCFullYear() + years,
-      anchor.getUTCMonth(),
-      anchor.getUTCDate(),
-    );
-    start =
-      candidate > reference
-        ? yearDate(
-            anchor.getUTCFullYear() + years - 1,
-            anchor.getUTCMonth(),
-            anchor.getUTCDate(),
-          )
-        : candidate;
-    end = addDays(
-      yearDate(
-        start.getUTCFullYear() + 1,
-        anchor.getUTCMonth(),
-        anchor.getUTCDate(),
-      ),
-      -1,
-    );
-  }
-  if (budget.end_date && end > parseDate(budget.end_date))
-    end = parseDate(budget.end_date);
-  return {
-    start: dateString(start),
-    end: dateString(end),
-    state: expired ? ("ended" as const) : ("active" as const),
-  };
-}
-function money(amount: number, currency: string) {
-  try {
-    return new Intl.NumberFormat("en-PH", {
-      style: "currency",
-      currency,
-      maximumFractionDigits: 2,
-    }).format(amount);
-  } catch {
-    return (
-      currency +
-      " " +
-      amount.toLocaleString("en-PH", { maximumFractionDigits: 2 })
-    );
-  }
-}
+const money=formatCurrency;
 function dateLabel(value: string) {
   return parseDate(value).toLocaleDateString("en-PH", {
     year: "numeric",
@@ -397,23 +276,15 @@ export function BudgetsManager() {
     [accounts],
   );
   const rows = budgets.map((budget) => {
-    const window = budgetWindow(budget);
-    const spent = expenses
-      .filter(
-        (e) =>
-          e.account_id === budget.account_id &&
-          e.category === budget.category &&
-          e.transaction_date >= window.start &&
-          e.transaction_date <= window.end,
-      )
-      .reduce((sum, e) => sum + Number(e.amount), 0);
-    const account = accountById.get(budget.account_id);
+    const window=budgetWindow(budget,today());
+    const account=accountById.get(budget.account_id);
+    const spent=budgetSpent(budget,window,expenses,account?.currency??"PHP");
     return {
       budget,
       window,
       spent,
       account,
-      remaining: Number(budget.amount) - spent,
+      remaining: sumCurrencyAmounts([Number(budget.amount),-spent],account?.currency??"PHP"),
       progress: Math.min(100, (spent / Number(budget.amount)) * 100),
     };
   });
@@ -432,8 +303,8 @@ export function BudgetsManager() {
   activeRows.forEach((r) => {
     const currency = r.account?.currency ?? "PHP";
     const item = totals.get(currency) ?? { budget: 0, spent: 0 };
-    item.budget += Number(r.budget.amount);
-    item.spent += r.spent;
+    item.budget=sumCurrencyAmounts([item.budget,Number(r.budget.amount)],currency);
+    item.spent=sumCurrencyAmounts([item.spent,r.spent],currency);
     totals.set(currency, item);
   });
   const totalLabels =

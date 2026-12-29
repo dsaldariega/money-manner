@@ -10,6 +10,7 @@ import { LoadingState } from "@/components/ui/loading-state";
 import { Progress } from "@/components/ui/progress";
 import { cx } from "@/components/ui/classes";
 import { getLocalDatabase, listLocalAccounts, listLocalTransactions, listLocalBudgets, listLocalGoals, listLocalGoalContributions, listLocalSubscriptions } from "@/database";
+import {budgetWindow,budgetSpent} from "@/domain/budget";
 import { accountBalance } from "@/domain/ledger";
 import {sumCurrencyAmounts,formatCurrency} from "@/domain/currency";
 import { calculateGoalSavedAmount } from "@/domain/goal";
@@ -105,56 +106,6 @@ function shortDate(value: string) {
     year: "numeric",
   });
 }
-function shiftMonths(date: Date, amount: number) {
-  const year = date.getUTCFullYear();
-  const month = date.getUTCMonth() + amount;
-  const targetFirst = new Date(Date.UTC(year, month, 1));
-  const lastDay = new Date(
-    Date.UTC(targetFirst.getUTCFullYear(), targetFirst.getUTCMonth() + 1, 0),
-  ).getUTCDate();
-  return new Date(
-    Date.UTC(
-      targetFirst.getUTCFullYear(),
-      targetFirst.getUTCMonth(),
-      Math.min(date.getUTCDate(), lastDay),
-    ),
-  );
-}
-function budgetWindow(budget: Budget, today: Date) {
-  const start = new Date(budget.start_date + "T00:00:00Z");
-  const current = dateOnly(today);
-  const expiry = budget.end_date
-    ? new Date(budget.end_date + "T00:00:00Z")
-    : null;
-  if (current < start || (expiry && current > expiry)) return null;
-  if (budget.period === "custom")
-    return {
-      start: budget.start_date,
-      end: budget.end_date ?? isoDate(current),
-    };
-  let cycleStart: Date;
-  let cycleEnd: Date;
-  if (budget.period === "weekly") {
-    const days = Math.floor((current.getTime() - start.getTime()) / 86400000);
-    cycleStart = new Date(start);
-    cycleStart.setUTCDate(cycleStart.getUTCDate() + Math.floor(days / 7) * 7);
-    cycleEnd = new Date(cycleStart);
-    cycleEnd.setUTCDate(cycleEnd.getUTCDate() + 6);
-  } else {
-    const monthsPerCycle = budget.period === "yearly" ? 12 : 1;
-    const monthDiff =
-      (current.getUTCFullYear() - start.getUTCFullYear()) * 12 +
-      current.getUTCMonth() -
-      start.getUTCMonth();
-    const cycle = Math.floor(monthDiff / monthsPerCycle);
-    cycleStart = shiftMonths(start, cycle * monthsPerCycle);
-    cycleEnd = shiftMonths(start, (cycle + 1) * monthsPerCycle);
-    cycleEnd.setUTCDate(cycleEnd.getUTCDate() - 1);
-  }
-  if (expiry && cycleEnd > expiry) cycleEnd = expiry;
-  return { start: isoDate(cycleStart), end: isoDate(cycleEnd) };
-}
-
 const linkClass="mm-focus inline-flex min-h-[44px] items-center gap-2 rounded-mm-control px-3 py-2 text-sm font-semibold text-mm-primary hover:bg-mm-hover";
 function SectionTitle({title,href}:{title:string;href:string}) {
  return <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="m-0 text-lg font-bold">{title}</h2><Link href={href} className={linkClass}>View all</Link></div>;
@@ -381,19 +332,8 @@ export function DashboardManager() {
         accountMap.get(b.account_id)?.currency === selectedCurrency,
     )
     .map((budget) => {
-      const window = now ? budgetWindow(budget, now) : null;
-      const spent = window
-        ? transactions
-            .filter(
-              (t) =>
-                t.account_id === budget.account_id &&
-                t.transaction_type === "expense" &&
-                t.category?.toLowerCase() === budget.category.toLowerCase() &&
-                t.transaction_date >= window.start &&
-                t.transaction_date <= window.end,
-            )
-            .reduce((sum, t) => sum + Number(t.amount), 0)
-        : 0;
+      const window=now?budgetWindow(budget,isoDate(dateOnly(now))):null;
+      const spent=window?budgetSpent(budget,window,transactions,accountMap.get(budget.account_id)?.currency??"PHP"):0;
       return {
         ...budget,
         window,
@@ -401,7 +341,7 @@ export function DashboardManager() {
         currency: accountMap.get(budget.account_id)?.currency ?? "PHP",
       };
     })
-    .filter((b) => b.window)
+    .filter((b) => b.window?.state==="active")
     .sort((a, b) => b.spent / Number(b.amount) - a.spent / Number(a.amount))
     .slice(0, 4);
   const upcomingSubscriptions = subscriptions
