@@ -18,7 +18,7 @@ export type DataTableProps={
 };
 const alignClass=(align:TableAlignment="start")=>align==="end"?"text-right":align==="center"?"text-center":"text-left";
 
-export function TableCell({align="start",numeric=false,className,...props}:ComponentPropsWithRef<"td">&{align?:TableAlignment;numeric?:boolean}){
+export function TableCell({align="start",numeric=false,className,...props}:Omit<ComponentPropsWithRef<"td">,"align">&{align?:TableAlignment;numeric?:boolean}){
  return <td {...props} className={cx(alignClass(align),numeric&&"tabular-nums whitespace-nowrap",className)}/>;
 }
 
