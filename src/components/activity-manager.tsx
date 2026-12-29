@@ -1,35 +1,14 @@
 "use client";
-
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  AccountBalanceWalletOutlined,
-  AddCardOutlined,
-  AutorenewRounded,
-  HistoryRounded,
-  RefreshRounded,
-  SearchRounded,
-  SwapHorizRounded,
-  TrendingUpRounded,
-} from "@mui/icons-material";
-import {
-  Alert,
-  Avatar,
-  Box,
-  Button,
-  CircularProgress,
-  MenuItem,
-  Paper,
-  Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  TablePagination,
-  TextField,
-  Typography,
-} from "@mui/material";
+import { ArrowLeftRight, Wallet, TrendingUp, PiggyBank, RefreshCw, History } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { PageHeader } from "@/components/ui/page-header";
+import { EmptyState } from "@/components/ui/empty-state";
+import { LoadingState } from "@/components/ui/loading-state";
+
 import { listLocalActivity } from "@/database";
 
 type Activity = {
@@ -110,14 +89,14 @@ function describe(item: Activity) {
   );
 }
 function iconFor(item: Activity) {
-  if (item.action.startsWith("transaction")) return <SwapHorizRounded />;
+  if (item.action.startsWith("transaction")) return <ArrowLeftRight />;
   if (item.action.startsWith("account"))
-    return <AccountBalanceWalletOutlined />;
-  if (item.action.startsWith("budget")) return <TrendingUpRounded />;
-  if (item.action.startsWith("goal")) return <AddCardOutlined />;
-  if (item.action.startsWith("loan")) return <TrendingUpRounded />;
-  if (item.action.startsWith("subscription")) return <AutorenewRounded />;
-  return <HistoryRounded />;
+    return <Wallet />;
+  if (item.action.startsWith("budget")) return <TrendingUp />;
+  if (item.action.startsWith("goal")) return <PiggyBank />;
+  if (item.action.startsWith("loan")) return <TrendingUp />;
+  if (item.action.startsWith("subscription")) return <RefreshCw />;
+  return <History />;
 }
 
 export function ActivityManager() {
@@ -172,233 +151,27 @@ export function ActivityManager() {
     return !search || text.includes(search.toLowerCase());
   });
   const pageCount = Math.max(1, Math.ceil(filtered.length / rowsPerPage));
-  const paginatedFiltered = filtered.slice(page * rowsPerPage, (page + 1) * rowsPerPage);
+  const currentPage = Math.min(page, pageCount - 1);
+  const paginatedFiltered = filtered.slice(currentPage * rowsPerPage, (currentPage + 1) * rowsPerPage);
   const todayCount = items.filter(
     (item) =>
       new Date(item.created_at).toDateString() === new Date().toDateString(),
   ).length;
 
-  return (
-    <Stack spacing={3}>
-      <Stack
-        direction={{ xs: "column", sm: "row" }}
-        justifyContent="space-between"
-        alignItems={{ xs: "stretch", sm: "center" }}
-        spacing={2}
-       className="budgetnest-page-header">
-        <Box>
-          <Typography variant="h4" fontWeight={700} letterSpacing={-0.8}>
-            Activity Log
-          </Typography>
-          <Typography color="text.secondary" sx={{ mt: 0.7 }}>
-            A clear timeline of the changes you make across MoneyManner.
-          </Typography>
-        </Box>
-        <Button
-          variant="outlined"
-          startIcon={<RefreshRounded />}
-          onClick={() => void load()}
-          disabled={loading}
-        >
-          Refresh activity
-        </Button>
-      </Stack>
-      {error && <Alert severity="error">{error}</Alert>}
-      <Box
-        sx={{
-          display: "grid",
-          gridTemplateColumns: { xs: "1fr", sm: "repeat(2,minmax(0,1fr))" },
-          gap: 2,
-        }}
-      >
-        <Paper variant="outlined" sx={{ p: 2.3, borderRadius: 1.5 }}>
-          <Typography variant="caption" color="text.secondary">
-            Activities in selected period
-          </Typography>
-          <Typography variant="h5" fontWeight={700}>
-            {items.length}
-          </Typography>
-        </Paper>
-        <Paper variant="outlined" sx={{ p: 2.3, borderRadius: 1.5 }}>
-          <Typography variant="caption" color="text.secondary">
-            Recorded today
-          </Typography>
-          <Typography variant="h5" fontWeight={700}>
-            {todayCount}
-          </Typography>
-        </Paper>
-      </Box>
-      <Stack direction={{ xs: "column", md: "row" }} spacing={1.5} useFlexGap flexWrap="wrap" alignItems={{ xs: "stretch", md: "center" }}>
-        <TextField
-          size="small"
-          placeholder="Search activity"
-          value={search}
-          onChange={(e) => { setSearch(e.target.value); setPage(0); }}
-          fullWidth
-          InputProps={{
-            startAdornment: (
-              <SearchRounded
-                fontSize="small"
-                sx={{ mr: 1, color: "text.secondary" }}
-              />
-            ),
-          }}
-        />
-        <TextField
-          select
-          size="small"
-          label="Activity type"
-          value={entityFilter}
-          onChange={(e) => { setEntityFilter(e.target.value); setPage(0); }}
-          sx={{ minWidth: { md: 180 } }}
-        >
-          <MenuItem value="all">All activity</MenuItem>
-          {[
-            "account",
-            "transaction",
-            "budget",
-            "goal",
-            "loan",
-            "subscription",
-            "recurring",
-          ].map((value) => (
-            <MenuItem key={value} value={value}>
-              {titleCase(value)}
-            </MenuItem>
-          ))}
-        </TextField>
-        <TextField
-          select
-          size="small"
-          label="Date range"
-          value={periodFilter}
-          onChange={(e) => { setPeriodFilter(e.target.value); setPage(0); }}
-          sx={{ minWidth: { md: 160 } }}
-        >
-          <MenuItem value="7">Last 7 days</MenuItem>
-          <MenuItem value="30">Last 30 days</MenuItem>
-          <MenuItem value="90">Last 90 days</MenuItem>
-          <MenuItem value="365">Last year</MenuItem>
-          <MenuItem value="all">All available</MenuItem>
-        </TextField>
-      </Stack>
-      {loading ? (
-        <Paper
-          variant="outlined"
-          sx={{
-            minHeight: 240,
-            display: "grid",
-            placeItems: "center",
-            borderRadius: 1.5,
-          }}
-        >
-          <CircularProgress />
-        </Paper>
-      ) : filtered.length === 0 ? (
-        <Paper
-          variant="outlined"
-          sx={{
-            p: 5,
-            minHeight: 260,
-            display: "grid",
-            placeItems: "center",
-            textAlign: "center",
-            borderRadius: 1.5,
-          }}
-        >
-          <Stack alignItems="center" spacing={1}>
-            <Avatar
-              sx={{
-                width: 56,
-                height: 56,
-                bgcolor: "action.hover",
-                color: "text.secondary",
-              }}
-            >
-              <HistoryRounded />
-            </Avatar>
-            <Typography fontWeight={600}>
-              {items.length
-                ? "No matching activity"
-                : "Your activity will appear here"}
-            </Typography>
-            <Typography color="text.secondary" variant="body2">
-              {items.length
-                ? "Try changing your search or filters."
-                : "As you create accounts, record transactions, and manage your finances, important changes will show up here."}
-            </Typography>
-          </Stack>
-        </Paper>
-      ) : (
-        <TableContainer
-          component={Paper}
-          variant="outlined"
-          sx={{ borderRadius: 1.5, maxHeight: { xs: 420, md: 560 }, overflow: "auto" }}
-        >
-          <Table stickyHeader>
-            <TableHead>
-              <TableRow>
-                <TableCell>Activity</TableCell>
-                <TableCell>Details</TableCell>
-                <TableCell>Date and time</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {paginatedFiltered.map((item) => (
-                <TableRow key={item.id} hover>
-                  <TableCell>
-                    <Stack direction="row" alignItems="center" spacing={1.2}>
-                      <Avatar
-                        sx={{
-                          width: 34,
-                          height: 34,
-                          bgcolor: "action.hover",
-                          color: "primary.main",
-                        }}
-                      >
-                        {iconFor(item)}
-                      </Avatar>
-                      <Box>
-                        <Typography fontWeight={700} variant="body2">
-                          {actionLabels[item.action] ?? titleCase(item.action)}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          {titleCase(item.entity_type ?? "activity")}
-                        </Typography>
-                      </Box>
-                    </Stack>
-                  </TableCell>
-                  <TableCell>
-                    <Typography variant="body2" color="text.secondary">
-                      {describe(item)}
-                    </Typography>
-                  </TableCell>
-                  <TableCell sx={{ whiteSpace: "nowrap" }}>
-                    <Typography variant="body2">
-                      {formatDate(item.created_at)}
-                    </Typography>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
-      )}
-      {!loading && filtered.length > 0 && <TablePagination
-        component={Paper}
-        count={filtered.length}
-        page={Math.min(page, pageCount - 1)}
-        onPageChange={(_, nextPage) => setPage(nextPage)}
-        rowsPerPage={rowsPerPage}
-        onRowsPerPageChange={(event) => { setRowsPerPage(Number(event.target.value)); setPage(0); }}
-        rowsPerPageOptions={[50, 100, 250]}
-        labelRowsPerPage="Rows per page:"
-        sx={{ border: 1, borderColor: "divider", borderRadius: 1.5, ".MuiTablePagination-toolbar": { minHeight: 56, px: { xs: 1, sm: 2 }, flexWrap: "wrap" } }}
-      />}
-      <Typography variant="caption" color="text.secondary">
-        Showing up to 5,000 recent records. Activity history is private to your
-        account.
-      </Typography>
-    </Stack>
-  );
+
+  return <div className="flex min-w-0 flex-col gap-5">
+    <PageHeader title="Activity Log" description="A clear timeline of the changes you make across MoneyManner." actions={<Button variant="secondary" busy={loading} onClick={()=>void load()}><RefreshCw className="size-4"/>Refresh activity</Button>}/>
+    {error&&<div role="alert" className="rounded-mm-control bg-mm-danger-surface p-3 text-sm text-mm-danger-text">{error}</div>}
+    <div className="grid gap-3 sm:grid-cols-2">{[["Activities in selected period",items.length],["Recorded today",todayCount]].map(([label,value])=><Card key={label}><div className="text-xs text-mm-muted">{label}</div><div className="mt-1 text-2xl font-bold tabular-nums">{value}</div></Card>)}</div>
+    <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_180px_160px]">
+      <Input label="Search activity" placeholder="Search activity" value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}}/>
+      <Select label="Activity type" value={entityFilter} onChange={e=>{setEntityFilter(e.target.value);setPage(0);}}><option value="all">All activity</option>{["account","transaction","budget","goal","loan","subscription","recurring"].map(value=><option key={value} value={value}>{titleCase(value)}</option>)}</Select>
+      <Select label="Date range" value={periodFilter} onChange={e=>{setPeriodFilter(e.target.value);setPage(0);}}>{[["7","Last 7 days"],["30","Last 30 days"],["90","Last 90 days"],["365","Last year"],["all","All available"]].map(([value,label])=><option key={value} value={value}>{label}</option>)}</Select>
+    </div>
+    {loading?<Card><LoadingState/></Card>:filtered.length===0?<EmptyState icon={<History className="size-6"/>} title={items.length?"No matching activity":"Your activity will appear here"} description={items.length?"Try changing your search or filters.":"As you create accounts, record transactions, and manage your finances, important changes will show up here."}/>:<>
+      <div className="max-h-[420px] overflow-auto rounded-mm-card border border-solid border-mm-border bg-mm-surface md:max-h-[560px]"><table className="w-full min-w-[620px] border-collapse text-left text-sm"><thead className="sticky top-0 bg-mm-surface"><tr>{["Activity","Details","Date and time"].map(label=><th key={label} scope="col" className="border-b border-solid border-mm-border px-4 py-3 font-semibold">{label}</th>)}</tr></thead><tbody>{paginatedFiltered.map(item=><tr key={item.id} className="border-b border-solid border-mm-border hover:bg-mm-hover"><td className="px-4 py-3"><div className="flex items-center gap-3"><div aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-mm-hover text-mm-primary [&>svg]:size-5">{iconFor(item)}</div><div><div className="font-semibold">{actionLabels[item.action]??titleCase(item.action)}</div><div className="text-xs text-mm-muted">{titleCase(item.entity_type??"activity")}</div></div></div></td><td className="px-4 py-3 text-mm-muted">{describe(item)}</td><td className="px-4 py-3 whitespace-nowrap">{formatDate(item.created_at)}</td></tr>)}</tbody></table></div>
+      <Card className="flex flex-wrap items-end justify-between gap-3"><Select label="Rows per page" value={rowsPerPage} onChange={e=>{setRowsPerPage(Number(e.target.value));setPage(0);}}>{[50,100,250].map(n=><option key={n} value={n}>{n}</option>)}</Select><div className="flex flex-wrap items-center gap-2 text-sm"><span>{currentPage*rowsPerPage+1}–{Math.min((currentPage+1)*rowsPerPage,filtered.length)} of {filtered.length}</span><Button variant="secondary" disabled={currentPage===0} onClick={()=>setPage(currentPage-1)}>Previous</Button><Button variant="secondary" disabled={currentPage>=pageCount-1} onClick={()=>setPage(currentPage+1)}>Next</Button></div></Card>
+    </>}
+    <p className="m-0 text-xs text-mm-muted">Showing up to 5,000 recent records. Activity history is private to your browser.</p>
+  </div>;
 }

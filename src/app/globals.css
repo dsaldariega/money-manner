@@ -4,6 +4,12 @@
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
 @source "../components/ui";
 @source "../components/page-content-skeleton.tsx";
+@source "../components/app-shell.tsx";
+@source "../components/activity-manager.tsx";
+@source "../components/reports-manager.tsx";
+@source "../components/backup-restore-dialog.tsx";
+@source "./about";
+@source "./privacy";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 @theme inline {

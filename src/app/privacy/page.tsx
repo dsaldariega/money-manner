@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
-import { ArrowBackRounded, BackupOutlined, LockOutlined, StorageRounded } from "@mui/icons-material";
-import { Box, Button, Grid, Paper, Stack, Typography } from "@mui/material";
+import Link from "next/link";
+import { ArrowLeft, Database, Lock, Download } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
 
 export const metadata: Metadata = { title: "Privacy Policy" };
 
 const sections = [
   {
-    icon: <StorageRounded />,
+    icon: <Database />,
     title: "Local storage",
     paragraphs: [
       "MoneyManner stores financial records in IndexedDB in the browser profile where you use the app. Normal use does not require a MoneyManner account, Express API, Supabase database, or hosted financial-data service.",
@@ -15,7 +17,7 @@ const sections = [
     ],
   },
   {
-    icon: <LockOutlined />,
+    icon: <Lock />,
     title: "Information you enter",
     paragraphs: [
       "You may enter account names, balances, income, expenses, transfers, budgets, savings goals, loans, repayments, subscriptions, schedules, and activity history. These records are used by the app to calculate and display your financial workspace.",
@@ -24,16 +26,16 @@ const sections = [
     ],
   },
   {
-    icon: <BackupOutlined />,
+    icon: <Download />,
     title: "Backups and external services",
     paragraphs: [
-      "You can export a complete versioned JSON backup and transaction CSV files from Transactions. Exported files may contain sensitive financial information; protect them and delete copies you no longer need.",
+      "You can export a complete versioned JSON backup from Settings and transaction CSV files from Transactions. Exported files may contain sensitive financial information; protect them and delete copies you no longer need.",
       "Optional Google Drive backup is an external feature and is not needed for normal local use. If you connect it, Google handles its own account, authorization, and data policies. Review the permissions and backup status before use.",
       "A backup file stored outside this browser is governed by the security and retention controls of the location where you choose to keep it."
     ],
   },
   {
-    icon: <StorageRounded />,
+    icon: <Database />,
     title: "Retention and deletion",
     paragraphs: [
       "Your local records remain in the browser profile until you delete them through available app controls or clear the browser's site data. Browser and device backups may retain separate copies.",
@@ -42,41 +44,13 @@ const sections = [
   },
 ];
 
+
 export default function PrivacyPage() {
-  return (
-    <Stack spacing={3}>
-      <Box>
-        <Button href="/about" startIcon={<ArrowBackRounded />} color="inherit" sx={{ mb: 1 }}>Back to About & Help</Button>
-        <Typography variant="h4" fontWeight={700} letterSpacing={-0.8}>Privacy policy</Typography>
-        <Typography color="text.secondary" sx={{ mt: 0.7 }}>How MoneyManner stores local records and how you can protect your data.</Typography>
-      </Box>
-      <Paper variant="outlined" sx={{ p: { xs: 2.5, md: 3 }, borderRadius: 1.5 }}>
-        <Typography variant="body2" color="text.secondary" lineHeight={1.8}>
-          <strong>Last updated: December 29, 2026.</strong> This product notice describes the local-first behavior of MoneyManner (formerly BudgetNest). The name change does not change how your financial records are stored. It is not legal advice.
-        </Typography>
-      </Paper>
-      <Grid container spacing={2}>
-        {sections.map(section => (
-          <Grid key={section.title} size={{ xs: 12, md: 6 }}>
-            <Paper variant="outlined" sx={{ height: "100%", p: { xs: 2.5, md: 3 }, borderRadius: 2, display: "flex", flexDirection: "column" }}>
-              <Stack direction="row" spacing={1.2} alignItems="center" sx={{ mb: 1.5 }}>
-                <Box sx={{ width: 40, height: 40, borderRadius: 1.25, display: "grid", placeItems: "center", bgcolor: "action.hover", color: "primary.main", flexShrink: 0 }}>{section.icon}</Box>
-                <Typography variant="h6" fontWeight={700}>{section.title}</Typography>
-              </Stack>
-              <Stack spacing={1.4} sx={{ flexGrow: 1 }}>
-                {section.paragraphs.map(paragraph => <Typography key={paragraph} variant="body2" color="text.secondary" lineHeight={1.8}>{paragraph}</Typography>)}
-              </Stack>
-            </Paper>
-          </Grid>
-        ))}
-      </Grid>
-      <Paper sx={{ p: { xs: 2.5, md: 3 }, borderRadius: 1.5, bgcolor: "action.hover" }}>
-        <Typography fontWeight={700}>Protect your backups</Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, lineHeight: 1.8 }}>
-          Keep JSON and CSV exports in a private location. Anyone who obtains an unprotected export may be able to read the financial information it contains.
-        </Typography>
-        <Button href="/settings" variant="outlined" sx={{ mt: 1.5 }}>Open Settings</Button>
-      </Paper>
-    </Stack>
-  );
+  return <div className="flex min-w-0 flex-col gap-5">
+    <Link href="/about" className="mm-focus inline-flex min-h-[44px] items-center gap-2 self-start text-sm font-semibold text-mm-primary"><ArrowLeft className="size-4"/>Back to About &amp; Help</Link>
+    <PageHeader title="Privacy policy" description="How MoneyManner stores local records and how you can protect your data."/>
+    <Card><p className="m-0 text-sm leading-7 text-mm-muted"><strong>Last updated: December 29, 2026.</strong> This product notice describes the local-first behavior of MoneyManner (formerly BudgetNest). The name change does not change how your financial records are stored. It is not legal advice.</p></Card>
+    <div className="grid gap-4 md:grid-cols-2">{sections.map(section=><Card key={section.title}><div className="mb-4 flex items-center gap-3"><div className="grid size-10 shrink-0 place-items-center rounded-mm-control bg-mm-hover text-mm-primary">{section.icon}</div><h2 className="m-0 text-lg font-bold">{section.title}</h2></div><div className="flex flex-col gap-3">{section.paragraphs.map(paragraph=><p key={paragraph} className="m-0 text-sm leading-7 text-mm-muted">{paragraph}</p>)}</div></Card>)}</div>
+    <Card><h2 className="m-0 text-base font-semibold">Protect your backups</h2><p className="mt-2 mb-4 text-sm leading-7 text-mm-muted">Keep JSON and CSV exports in a private location. Anyone who obtains an unprotected export may be able to read the financial information it contains.</p><Link href="/settings" className="mm-focus inline-flex min-h-[44px] items-center rounded-mm-control border border-solid border-mm-control-border px-4 text-sm font-semibold text-mm-primary">Open Settings</Link></Card>
+  </div>;
 }

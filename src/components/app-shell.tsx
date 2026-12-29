@@ -1,74 +1,23 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useSyncExternalStore, useTransition, type MouseEvent, type ReactNode } from "react";
+import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { buildNotifications } from "@/lib/notifications";
-import type { AppNotification } from "@/lib/notifications";
+import Image from "next/image";
+import { ArrowLeftRight, Bell, CalendarClock, ChartNoAxesCombined, ChevronDown, CircleHelp, History, LayoutDashboard, LogOut, Menu, Monitor, Moon, PiggyBank, RefreshCw, Settings, ShieldCheck, Sun, TrendingUp, Wallet, X } from "lucide-react";
+import { buildNotifications, type AppNotification } from "@/lib/notifications";
 import { listLocalAccounts, listLocalBudgets, listLocalGoals, listLocalSubscriptions, listLocalTransactions } from "@/database";
-import {
-  AccountBalanceWalletOutlined,
-  AssessmentOutlined,
-  AutorenewOutlined,
-  DashboardOutlined,
-  DarkModeOutlined,
-  EventRepeatOutlined,
-  HistoryRounded,
-  InfoOutlined,
-  KeyboardArrowDown,
-  LightModeOutlined,
-  ComputerOutlined,
-  MenuRounded,
-  NotificationsNoneOutlined,
-  SavingsOutlined,
-  SettingsOutlined,
-  SwapHorizOutlined,
-  TrendingUpOutlined,
-  CloseRounded,
-  PolicyOutlined,
-  LogoutOutlined,
-} from "@mui/icons-material";
-import {
-  AppBar,
-  Backdrop,
-  CircularProgress,
-  Avatar,
-  Badge,
-  Box,
-  Button,
-  Divider,
-  Fade,
-  Drawer,
-  IconButton,
-  List,
-  ListItemButton,
-  ListItemIcon,
-  ListItemText,
-  Menu,
-  MenuItem,
-  Stack,
-  Toolbar,
-  Popover,
-  Tooltip,
-  Typography,
-  Dialog,
-  DialogContent,
-  useMediaQuery,
-  ToggleButton,
-  ToggleButtonGroup,
-} from "@mui/material";
-import { useTheme } from "@mui/material/styles";
 import { useThemeMode } from "@/components/theme-provider";
-import { revokeGoogleDriveSession } from "@/sync/google-drive-session";
+import { getGoogleDriveSession, GOOGLE_DRIVE_STATUS_EVENT, revokeGoogleDriveSession } from "@/sync/google-drive-session";
 import { PageContentSkeleton } from "@/components/page-content-skeleton";
-import { MoneyMannerIcon } from "@/assets/web/react/MoneyMannerIcon";
 import { BRAND_NAME, BRAND_TAGLINE } from "@/lib/brand";
+import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
+import { LoadingState } from "@/components/ui/loading-state";
+import { cx } from "@/components/ui/classes";
 
-const drawerWidth = 252;
 const WELCOME_DISMISSED_EVENT = "budgetnest:welcome-dismissed";
-const GOOGLE_DRIVE_STATUS_EVENT = "budgetnest:google-drive-status";
-const waitForDisconnectTransition = () => new Promise<void>((resolve) => window.setTimeout(resolve, 650));
+const waitForDisconnectTransition = () => new Promise<void>(resolve => window.setTimeout(resolve,650));
 function subscribeWelcomeDismissal(callback: () => void) {
   window.addEventListener(WELCOME_DISMISSED_EVENT, callback);
   return () => window.removeEventListener(WELCOME_DISMISSED_EVENT, callback);
@@ -79,65 +28,77 @@ function getWelcomeOpenSnapshot() {
 }
 
 const navGroups = [
-  {
-    label: "OVERVIEW",
-    items: [{ label: "Dashboard", href: "/", icon: <DashboardOutlined /> }],
-  },
-  {
-    label: "MONEY",
-    items: [
-      {
-        label: "Accounts",
-        href: "/accounts",
-        icon: <AccountBalanceWalletOutlined />,
-      },
-      {
-        label: "Transactions",
-        href: "/transactions",
-        icon: <SwapHorizOutlined />,
-      },
-      { label: "Budgets", href: "/budgets", icon: <AssessmentOutlined /> },
-      { label: "Reports", href: "/reports", icon: <AssessmentOutlined /> },
-      { label: "Goals", href: "/goals", icon: <SavingsOutlined /> },
-    ],
-  },
-  {
-    label: "COMMITMENTS",
-    items: [
-      { label: "Loans", href: "/loans", icon: <TrendingUpOutlined /> },
-      {
-        label: "Subscriptions",
-        href: "/subscriptions",
-        icon: <AutorenewOutlined />,
-      },
-      { label: "Recurring", href: "/recurring", icon: <EventRepeatOutlined /> },
-    ],
-  },
-  {
-    label: "PREFERENCES",
-    items: [
-      { label: "Activity Log", href: "/activity", icon: <HistoryRounded /> },
-      { label: "Settings", href: "/settings", icon: <SettingsOutlined /> },
-      { label: "About & Help", href: "/about", icon: <InfoOutlined /> },
-      { label: "Privacy", href: "/privacy", icon: <PolicyOutlined /> },
-    ],
-  },
+  { label:"Overview", items:[{ label:"Dashboard",href:"/",icon:LayoutDashboard }] },
+  { label:"Money", items:[
+    {label:"Accounts",href:"/accounts",icon:Wallet},{label:"Transactions",href:"/transactions",icon:ArrowLeftRight},
+    {label:"Budgets",href:"/budgets",icon:ChartNoAxesCombined},{label:"Reports",href:"/reports",icon:ChartNoAxesCombined},{label:"Goals",href:"/goals",icon:PiggyBank},
+  ]},
+  { label:"Commitments", items:[
+    {label:"Loans",href:"/loans",icon:TrendingUp},{label:"Subscriptions",href:"/subscriptions",icon:RefreshCw},{label:"Recurring",href:"/recurring",icon:CalendarClock},
+  ]},
+  { label:"Preferences", items:[
+    {label:"Activity Log",href:"/activity",icon:History},{label:"Settings",href:"/settings",icon:Settings},{label:"About & Help",href:"/about",icon:CircleHelp},{label:"Privacy",href:"/privacy",icon:ShieldCheck},
+  ]},
+];
+const appearances = [{value:"system",label:"System",icon:Monitor},{value:"light",label:"Light",icon:Sun},{value:"dark",label:"Dark",icon:Moon}] as const;
+const iconButton = "mm-focus relative inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-mm-control border-0 bg-transparent p-2 text-mm-text hover:bg-mm-hover";
+const menuItem = "mm-focus flex min-h-[44px] w-full cursor-pointer items-center gap-3 rounded-mm-control border-0 bg-transparent px-3 py-2 text-left text-sm text-mm-text hover:bg-mm-hover";
+const slides = [
+  { eyebrow:"Welcome to "+BRAND_NAME,title:BRAND_TAGLINE,description:"Manage your accounts, income, expenses, loans, savings, budgets, and financial commitments in one simple place.",icon:Wallet },
+  { eyebrow:"Take control of your finances",title:"See where your money is going.",description:"Track everyday money, manage repayments and commitments, and keep an eye on your progress without making finances feel complicated.",icon:ChartNoAxesCombined },
+  { eyebrow:"Your money, your device",title:"Start with your local workspace.",description:"Your financial records are stored in this browser. No account or online service is required to use MoneyManner.",icon:ShieldCheck },
 ];
 
-export function AppShell({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
-  const router = useRouter();
-  const [notificationAnchor, setNotificationAnchor] =
-    useState<HTMLElement | null>(null);
-  const [notifications, setNotifications] = useState<AppNotification[]>([]);
-  const [dismissedIds, setDismissedIds] = useState<string[]>([]);
-  const [notificationsLoading, setNotificationsLoading] = useState(true);
-  const welcomeOpen = useSyncExternalStore(subscribeWelcomeDismissal, getWelcomeOpenSnapshot, () => false);
-  const dismissWelcome = () => {
-    try { window.sessionStorage.setItem("budgetnest-welcome-dismissed", "1"); } catch { /* Session storage may be unavailable. */ }
+function Brand() {
+  return <div className="flex min-w-0 items-center gap-2"><Image src="/brand/moneymanner-mark.svg" alt="" width={36} height={36} className="shrink-0" /><span className="truncate text-lg font-bold tracking-tight">{BRAND_NAME}</span></div>;
+}
+function Navigation({pathname,onSelect}:{pathname:string;onSelect?:()=>void}) {
+  return <nav aria-label="Main navigation" className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-4">
+    {navGroups.map(group=><div key={group.label}>
+      <p className="mt-0 mb-2 px-3 text-xs font-semibold tracking-wider text-mm-muted uppercase">{group.label}</p>
+      <div className="flex flex-col gap-1">{group.items.map(item=>{
+        const selected=pathname===item.href;
+        return <Link key={item.href} href={item.href} aria-current={selected?"page":undefined} onClick={onSelect}
+          className={cx("mm-focus flex min-h-[44px] items-center gap-3 rounded-mm-control px-3 py-2 text-sm no-underline hover:bg-mm-hover",selected?"bg-mm-hover font-semibold text-mm-primary":"text-mm-muted")}>
+          <item.icon aria-hidden="true" className="size-5 shrink-0"/><span>{item.label}</span>{selected&&<span aria-hidden="true" className="ml-auto size-1.5 rounded-full bg-mm-primary"/>}
+        </Link>;
+      })}</div>
+    </div>)}
+  </nav>;
+}
+
+function Welcome({onClose}:{onClose:()=>void}) {
+  const [index,setIndex]=useState(0);
+  const slide=slides[index];
+  return <Modal titleId="mm-welcome-title" onClose={onClose}>
+    <div className="flex justify-end p-3"><button type="button" className={iconButton} aria-label="Close welcome" onClick={onClose}><X className="size-5"/></button></div>
+    <div className="flex min-h-[300px] flex-col items-center justify-center gap-4 px-6 py-8 text-center sm:px-10">
+      <div className="grid size-16 place-items-center rounded-mm-card bg-mm-hover text-mm-primary"><slide.icon aria-hidden="true" className="size-8"/></div>
+      <p className="m-0 text-xs font-semibold tracking-wide text-mm-primary uppercase">{slide.eyebrow}</p>
+      <h2 id="mm-welcome-title" className="m-0 text-2xl font-bold tracking-tight">{slide.title}</h2>
+      <p className="m-0 text-sm leading-6 text-mm-muted">{slide.description}</p>
+    </div>
+    <div className="flex flex-col gap-4 border-t border-solid border-mm-border p-5">
+      <div className="flex justify-center gap-2" aria-label={`Onboarding slide ${index+1} of ${slides.length}`}>{slides.map((_,i)=><span key={i} className={cx("h-2 rounded-full",i===index?"w-6 bg-mm-primary":"w-2 bg-mm-hover")}/>)}</div>
+      {index===slides.length-1?<Button onClick={onClose}>Continue to {BRAND_NAME}</Button>:<div className="flex justify-between"><Button variant="ghost" disabled={index===0} onClick={()=>setIndex(i=>i-1)}>Back</Button><Button onClick={()=>setIndex(i=>i+1)}>Next</Button></div>}
+    </div>
+  </Modal>;
+}
+
+export function AppShell({ children }: { children: ReactNode }) {
+  const pathname=usePathname();
+  const router=useRouter();
+  const [navigationLoading,startNavigation]=useTransition();
+  const [notifications,setNotifications]=useState<AppNotification[]>([]);
+  const [dismissedIds,setDismissedIds]=useState<string[]>([]);
+  const [notificationsLoading,setNotificationsLoading]=useState(true);
+  const welcomeOpen=useSyncExternalStore(subscribeWelcomeDismissal,getWelcomeOpenSnapshot,()=>false);
+  const [welcomeClosed,setWelcomeClosed]=useState(false);
+  const dismissWelcome=()=>{
+    setWelcomeClosed(true);
+    try { window.sessionStorage.setItem("budgetnest-welcome-dismissed","1"); } catch { /* storage unavailable */ }
     window.dispatchEvent(new Event(WELCOME_DISMISSED_EVENT));
   };
-
   useEffect(() => {
     let active = true;
     let debounceTimer: ReturnType<typeof setTimeout> | undefined;
@@ -194,1043 +155,85 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       ...visibleNotifications.map((item) => item.id),
     ]);
 
-  const theme = useTheme();
-  const isDesktop = useMediaQuery(theme.breakpoints.up("lg"));
-  const isCompact = useMediaQuery(theme.breakpoints.down("md"));
-  const { preference, setPreference } = useThemeMode();
-  const [appearanceMenuAnchor, setAppearanceMenuAnchor] =
-    useState<HTMLElement | null>(null);
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [accountMenu, setAccountMenu] = useState<HTMLElement | null>(null);
-  const [googleDriveConnected, setGoogleDriveConnected] = useState(false);
-  const [googleDriveEmail, setGoogleDriveEmail] = useState("");
-  const [googleDriveDisconnecting, setGoogleDriveDisconnecting] = useState(false);
-  const [navigationLoading, setNavigationLoading] = useState(false);
-  const navigationTimer = useRef<number | null>(null);
-  const [welcomeSlide, setWelcomeSlide] = useState(0);
 
-  const handleNavigationClick = (event: React.MouseEvent<HTMLElement>) => {
-    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    const target = event.target;
-    if (!(target instanceof Element)) return;
-    const anchor = target.closest("a");
-    if (!anchor || anchor.target === "_blank" || anchor.hasAttribute("download")) return;
-
-    const destination = new URL(anchor.href, window.location.href);
-    if (destination.origin !== window.location.origin || destination.pathname === pathname) return;
-
-    if (navigationTimer.current) window.clearTimeout(navigationTimer.current);
-    navigationTimer.current = window.setTimeout(() => setNavigationLoading(true), 120);
-  };
-
-  useEffect(() => {
-    if (navigationTimer.current) window.clearTimeout(navigationTimer.current);
-    navigationTimer.current = null;
-    setNavigationLoading(false);
-  }, [pathname]);
-
-  useEffect(() => () => {
-    if (navigationTimer.current) window.clearTimeout(navigationTimer.current);
-  }, []);
-
-  useEffect(() => {
-    const handleGoogleDriveStatus = (event: Event) => {
-      const detail = (event as CustomEvent<{ connected?: boolean; email?: string }>).detail;
-      const connected = detail?.connected === true;
-      setGoogleDriveConnected(connected);
-      setGoogleDriveEmail(connected && typeof detail?.email === "string" ? detail.email : "");
+  const {preference,setPreference}=useThemeMode();
+  const [mobileOpen,setMobileOpen]=useState(false);
+  const [panel,setPanel]=useState<"appearance"|"notifications"|"profile"|null>(null);
+  const panelRoot=useRef<HTMLDivElement>(null);
+  const [googleDriveConnected,setGoogleDriveConnected]=useState(()=>Boolean(getGoogleDriveSession().token));
+  const [googleDriveEmail,setGoogleDriveEmail]=useState(()=>getGoogleDriveSession().email);
+  const [googleDriveDisconnecting,setGoogleDriveDisconnecting]=useState(false);
+  useEffect(()=>{
+    const handle=(event:Event)=>{
+      const detail=(event as CustomEvent<{connected?:boolean;email?:string}>).detail;
+      setGoogleDriveConnected(detail?.connected===true);
+      setGoogleDriveEmail(detail?.connected===true?detail.email??"":"");
     };
-    window.addEventListener(GOOGLE_DRIVE_STATUS_EVENT, handleGoogleDriveStatus);
-    return () => window.removeEventListener(GOOGLE_DRIVE_STATUS_EVENT, handleGoogleDriveStatus);
-  }, []);
-
-  const accountFullName = googleDriveEmail || "Local workspace";
-  const accountFirstName = googleDriveEmail || "Local workspace";
-  const disconnectGoogleDrive = async () => {
-    setAccountMenu(null);
-    setGoogleDriveDisconnecting(true);
-    try {
-      await Promise.all([
-        revokeGoogleDriveSession(),
-        waitForDisconnectTransition(),
-      ]);
-    } finally {
-      setGoogleDriveConnected(false);
-      setGoogleDriveEmail("");
-      setGoogleDriveDisconnecting(false);
-    }
+    window.addEventListener(GOOGLE_DRIVE_STATUS_EVENT,handle);
+    return ()=>window.removeEventListener(GOOGLE_DRIVE_STATUS_EVENT,handle);
+  },[]);
+  useEffect(()=>{
+    if(!panel)return;
+    const close=(event:PointerEvent)=>{if(event.target instanceof Node&&!panelRoot.current?.contains(event.target))setPanel(null);};
+    const escape=(event:KeyboardEvent)=>{if(event.key==="Escape"){setPanel(null);panelRoot.current?.querySelector<HTMLButtonElement>("[aria-expanded=true]")?.focus();}};
+    document.addEventListener("pointerdown",close);
+    document.addEventListener("keydown",escape);
+    return ()=>{document.removeEventListener("pointerdown",close);document.removeEventListener("keydown",escape);};
+  },[panel]);
+  const closeMenus=()=>{setPanel(null);setMobileOpen(false);};
+  const handleNavigationClick=(event:MouseEvent<HTMLElement>)=>{
+    if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||!(event.target instanceof Element))return;
+    const anchor=event.target.closest("a");
+    if(!anchor||anchor.hasAttribute("download")||(anchor.target&&anchor.target!=="_self"))return;
+    const destination=new URL(anchor.href,window.location.href);
+    if(destination.origin!==window.location.origin||destination.pathname===pathname)return;
+    event.preventDefault();
+    closeMenus();
+    startNavigation(()=>router.push(destination.pathname+destination.search+destination.hash));
   };
-
-  const sidebar = (
-    <Box
-      sx={{
-        display: "flex",
-        flexDirection: "column",
-        height: "100%",
-        bgcolor: "background.paper",
-      }}
-    >
-      <Stack
-        direction="row"
-        alignItems="center"
-        spacing={{ xs: 1, sm: 1.5 }}
-        sx={{
-          px: { xs: 1.5, sm: 2.5 },
-          height: 68,
-          minHeight: 68,
-          maxHeight: 68,
-          flex: "0 0 68px",
-          boxSizing: "border-box",
-          minWidth: 0,
-          borderBottom: 1,
-          borderColor: "divider",
-        }}
-      >
-        <Stack direction="row" alignItems="center" spacing={1} sx={{ minWidth: 0, flexShrink: 0 }}>
-          <Box sx={{ width: 36, height: 36, borderRadius: "10px", display: "grid", placeItems: "center", bgcolor: "#355C4A", color: "#FFFFFF", flexShrink: 0 }}>
-            <MoneyMannerIcon sx={{ fontSize: 28 }} aria-hidden="true" />
-          </Box>
-          <Typography component="span" fontWeight={800} sx={{ fontSize: { xs: 18, sm: 20 }, letterSpacing: "-0.65px", color: "text.primary", whiteSpace: "nowrap" }}>
-            {BRAND_NAME}
-          </Typography>
-        </Stack>
-        {!isDesktop && <Box sx={{ flexGrow: 1, minWidth: 0 }} />}
-        {!isDesktop && (
-          <IconButton
-            size="small"
-            onClick={() => setMobileOpen(false)}
-            aria-label="Close navigation"
-            sx={{
-              flexShrink: 0,
-              width: 34,
-              height: 34,
-              "& .MuiSvgIcon-root": { fontSize: 20 },
-            }}
-          >
-            <CloseRounded />
-          </IconButton>
-        )}
-      </Stack>
-      <Box sx={{ px: 1.5, py: 2, flexGrow: 1, overflowY: "auto" }}>
-        {navGroups.map((group) => (
-          <Box key={group.label} sx={{ mb: 2.2 }}>
-            <Typography
-              sx={{
-                px: 1.5,
-                mb: 0.8,
-                fontSize: 11,
-                fontWeight: 600,
-                letterSpacing: 1.1,
-                color: "text.secondary",
-              }}
-            >
-              {group.label}
-            </Typography>
-            <List disablePadding>
-              {group.items.map((item) => {
-                const selected = pathname === item.href;
-                return (
-                  <ListItemButton
-                    key={item.href}
-                    component={Link}
-                    href={item.href}
-                    selected={selected}
-                    onClick={() => setMobileOpen(false)}
-                    sx={{
-                      minHeight: 46,
-                      px: 1.5,
-                      mb: 0.45,
-                      borderRadius: 1,
-                      position: "relative",
-                      overflow: "hidden",
-                      color: selected ? "primary.main" : "text.secondary",
-                      "&.Mui-selected": {
-                        bgcolor: "action.selected",
-                        color: "primary.main",
-                        "&::before": {
-                          content: '""',
-                          position: "absolute",
-                          left: 0,
-                          top: 8,
-                          bottom: 8,
-                          width: 3,
-                          borderRadius: 1.5,
-                          bgcolor: "primary.main",
-                        },
-                      },
-                      "&.Mui-selected:hover": { bgcolor: "action.selected" },
-                      "&:hover": { bgcolor: "action.hover" },
-                    }}
-                  >
-                    <ListItemIcon sx={{ minWidth: 36, color: "inherit" }}>
-                      {item.icon}
-                    </ListItemIcon>
-                    <ListItemText
-                      primary={item.label}
-                      primaryTypographyProps={{
-                        fontSize: 14.5,
-                        fontWeight: selected ? 650 : 450,
-                        lineHeight: 1.4,
-                      }}
-                    />
-                    {selected && (
-                      <Box
-                        sx={{
-                          width: 5,
-                          height: 5,
-                          borderRadius: "50%",
-                          bgcolor: "primary.main",
-                        }}
-                      />
-                    )}
-                  </ListItemButton>
-                );
-              })}
-            </List>
-          </Box>
-        ))}
-      </Box>
-      <Box sx={{ p: 2 }}>
-        <Box sx={{ p: 1.7, borderRadius: 1.5, bgcolor: "action.hover" }}>
-          <Typography variant="caption" fontWeight={600}>
-            A little progress adds up.
-          </Typography>
-          <Typography
-            variant="caption"
-            display="block"
-            color="text.secondary"
-            sx={{ mt: 0.5, lineHeight: 1.5 }}
-          >
-            Build a clearer picture of your money, one entry at a time.
-          </Typography>
-        </Box>
-      </Box>
-    </Box>
-  );
-
+  const disconnectGoogleDrive=async()=>{
+    setPanel(null);setGoogleDriveDisconnecting(true);
+    try { await Promise.all([revokeGoogleDriveSession(),waitForDisconnectTransition()]); }
+    finally {setGoogleDriveConnected(false);setGoogleDriveEmail("");setGoogleDriveDisconnecting(false);}
+  };
+  const selectedAppearance=appearances.find(item=>item.value===preference)??appearances[0];
+  const email=googleDriveEmail||"Local workspace";
+  const toggle=(value:NonNullable<typeof panel>)=>setPanel(current=>current===value?null:value);
+  const panelClass="absolute right-0 top-full z-40 mt-2 max-h-[calc(100dvh-5rem)] w-[min(360px,calc(100vw-2rem))] overflow-y-auto rounded-mm-card border border-solid border-mm-border bg-mm-surface p-2 text-mm-text shadow-xl";
   return (
-    <Box
-      onClickCapture={handleNavigationClick}
-      sx={{
-        minHeight: "100vh",
-        bgcolor: "background.default",
-        scrollbarGutter: "stable",
-      }}
-    >
-      <Backdrop open={googleDriveDisconnecting} sx={{ zIndex: (currentTheme) => currentTheme.zIndex.modal + 1, color: "#fff", flexDirection: "column", gap: 2 }}>
-        <CircularProgress color="inherit" />
-        <Typography fontWeight={600}>Disconnecting Google Drive…</Typography>
-      </Backdrop>
-      <Box
-        component="nav"
-        sx={{ width: { lg: drawerWidth }, flexShrink: { lg: 0 } }}
-      >
-        <Drawer
-          variant="temporary"
-          open={mobileOpen}
-          onClose={() => setMobileOpen(false)}
-          ModalProps={{ keepMounted: true }}
-          sx={{
-            display: { xs: "block", lg: "none" },
-            "& .MuiDrawer-paper": {
-              width: `min(${drawerWidth}px, calc(100vw - 40px))`,
-              border: 0,
-            },
-          }}
-        >
-          {sidebar}
-        </Drawer>
-        <Drawer
-          variant="permanent"
-          open
-          sx={{
-            display: { xs: "none", lg: "block" },
-            "& .MuiDrawer-paper": {
-              width: drawerWidth,
-              boxSizing: "border-box",
-              borderRight: 1,
-              borderColor: "divider",
-            },
-          }}
-        >
-          {sidebar}
-        </Drawer>
-      </Box>
-
-      <Box
-        sx={{
-          ml: { lg: `${drawerWidth}px` },
-          minHeight: "100vh",
-          display: "flex",
-          flexDirection: "column",
-        }}
-      >
-        <AppBar
-          position="sticky"
-          color="inherit"
-          elevation={0}
-          sx={{
-            borderBottom: 1,
-            borderColor: "divider",
-            bgcolor: "background.default",
-            backdropFilter: "blur(16px)",
-          }}
-        >
-          <Toolbar
-            sx={{
-              height: { xs: "60px", sm: "68px" },
-              minHeight: { xs: "60px !important", sm: "68px !important" },
-              px: { xs: 1.25, sm: 2, md: 3 },
-              gap: { xs: 0.25, sm: 0.75 },
-            }}
-          >
-            <IconButton
-              onClick={() => setMobileOpen(true)}
-              sx={{ display: { lg: "none" }, mr: 1 }}
-              aria-label="Open navigation"
-            >
-              <MenuRounded />
-            </IconButton>
-            <Box sx={{ flexGrow: 1 }} />
-            {isCompact ? (
-              <>
-                <Tooltip title={`Appearance: ${preference}`}>
-                  <IconButton
-                    onClick={(event) =>
-                      setAppearanceMenuAnchor(event.currentTarget)
-                    }
-                    aria-label={`Appearance: ${preference}. Change appearance`}
-                    aria-haspopup="menu"
-                    aria-expanded={Boolean(appearanceMenuAnchor)}
-                    sx={{
-                      mr: { xs: 0.25, sm: 0.75 },
-                      border: 1,
-                      borderColor: "divider",
-                      bgcolor: "action.hover",
-                      width: 38,
-                      height: 38,
-                    }}
-                  >
-                    {preference === "system" ? (
-                      <ComputerOutlined />
-                    ) : preference === "light" ? (
-                      <LightModeOutlined />
-                    ) : (
-                      <DarkModeOutlined />
-                    )}
-                  </IconButton>
-                </Tooltip>
-                <Menu
-                  anchorEl={appearanceMenuAnchor}
-                  open={Boolean(appearanceMenuAnchor)}
-                  onClose={() => setAppearanceMenuAnchor(null)}
-                  anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-                  transformOrigin={{ vertical: "top", horizontal: "right" }}
-                  slotProps={{ paper: { sx: { minWidth: 172, mt: 0.75 } } }}
-                >
-                  <MenuItem
-                    selected={preference === "system"}
-                    onClick={() => {
-                      setPreference("system");
-                      setAppearanceMenuAnchor(null);
-                    }}
-                  >
-                    <ListItemIcon>
-                      <ComputerOutlined fontSize="small" />
-                    </ListItemIcon>
-                    System
-                  </MenuItem>
-                  <MenuItem
-                    selected={preference === "light"}
-                    onClick={() => {
-                      setPreference("light");
-                      setAppearanceMenuAnchor(null);
-                    }}
-                  >
-                    <ListItemIcon>
-                      <LightModeOutlined fontSize="small" />
-                    </ListItemIcon>
-                    Light
-                  </MenuItem>
-                  <MenuItem
-                    selected={preference === "dark"}
-                    onClick={() => {
-                      setPreference("dark");
-                      setAppearanceMenuAnchor(null);
-                    }}
-                  >
-                    <ListItemIcon>
-                      <DarkModeOutlined fontSize="small" />
-                    </ListItemIcon>
-                    Dark
-                  </MenuItem>
-                </Menu>
-              </>
-            ) : (
-              <ToggleButtonGroup
-                exclusive
-                size="small"
-                value={preference}
-                onChange={(_, value: "system" | "light" | "dark" | null) => {
-                  if (value) setPreference(value);
-                }}
-                aria-label="Appearance preference"
-                sx={{
-                  mr: { xs: 0.25, sm: 0.75 },
-                  p: 0.35,
-                  gap: 0.25,
-                  border: 1,
-                  borderColor: "divider",
-                  borderRadius: 1,
-                  bgcolor: "action.hover",
-                  "& .MuiToggleButtonGroup-grouped": {
-                    border: 0,
-                    borderRadius: "8px !important",
-                    mx: 0,
-                    px: { xs: 0.65, sm: 0.9 },
-                    py: 0.55,
-                    color: "text.secondary",
-                  },
-                  "& .Mui-selected": {
-                    bgcolor: "background.paper !important",
-                    color: "primary.main",
-                    boxShadow: 1,
-                  },
-                }}
-              >
-                <ToggleButton
-                  value="system"
-                  aria-label="Use system appearance"
-                  title="System"
-                >
-                  <ComputerOutlined sx={{ fontSize: 18 }} />
-                </ToggleButton>
-                <ToggleButton
-                  value="light"
-                  aria-label="Use light appearance"
-                  title="Light"
-                >
-                  <LightModeOutlined sx={{ fontSize: 18 }} />
-                </ToggleButton>
-                <ToggleButton
-                  value="dark"
-                  aria-label="Use dark appearance"
-                  title="Dark"
-                >
-                  <DarkModeOutlined sx={{ fontSize: 18 }} />
-                </ToggleButton>
-              </ToggleButtonGroup>
-            )}
-            <Tooltip title="Notifications">
-              <IconButton
-                onClick={(event) => setNotificationAnchor(event.currentTarget)}
-                aria-label="Notifications"
-                sx={{ mr: { xs: 0.25, sm: 0.75 } }}
-              >
-                <Badge
-                  badgeContent={visibleNotifications.length}
-                  color="error"
-                  max={9}
-                >
-                  <NotificationsNoneOutlined />
-                </Badge>
-              </IconButton>
-            </Tooltip>
-            <Button
-              onClick={(event) => setAccountMenu(event.currentTarget)}
-              color="inherit"
-              aria-label="Open profile menu"
-              sx={{
-                minWidth: 0,
-                px: { xs: 0.75, sm: 1 },
-                py: 0.5,
-                textTransform: "none",
-                borderRadius: 1,
-                "&:hover": { bgcolor: "action.hover" },
-              }}
-            >
-              <Avatar
-                sx={{
-                  width: 32,
-                  height: 32,
-                  bgcolor: "primary.main",
-                  fontSize: 13,
-                  mr: 1,
-                }}
-              >
-                {accountFullName[0]?.toUpperCase() ?? "L"}
-              </Avatar>
-              <Typography
-                variant="body2"
-                fontWeight={700}
-                sx={{
-                  maxWidth: { xs: 72, sm: 120 },
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                  mr: 0.5,
-                }}
-              >
-                {accountFirstName}
-              </Typography>
-              <KeyboardArrowDown fontSize="small" />
-            </Button>
-            <Menu
-              anchorEl={accountMenu}
-              open={Boolean(accountMenu)}
-              onClose={() => setAccountMenu(null)}
-              slotProps={{
-                paper: {
-                  sx: {
-                    mt: 0.75,
-                    minWidth: 210,
-                    borderRadius: 1,
-                    border: 1,
-                    borderColor: "divider",
-                    boxShadow: 3,
-                    p: 0.25,
-                  },
-                },
-              }}
-            >
-              <Box sx={{ px: 1.75, py: 1.25, maxWidth: 280 }}>
-                <Typography variant="body2" fontWeight={700} sx={{ overflowWrap: "anywhere" }}>{googleDriveEmail || "Local workspace"}</Typography>
-                <Typography variant="caption" color="text.secondary">
-                  {googleDriveConnected ? "Google Drive account connected" : "Your financial data stays in this browser on this device."}
-                </Typography>
-              </Box>
-              <Divider sx={{ my: 0.5 }} />
-              <MenuItem component={Link} href="/settings" onClick={() => setAccountMenu(null)}>
-                <SettingsOutlined fontSize="small" sx={{ mr: 1, color: "text.secondary" }} />
-                Local settings
-              </MenuItem>
-              {googleDriveConnected ? [
-                <Divider key="google-drive-divider" sx={{ my: 0.5 }} />,
-                <MenuItem key="google-drive-disconnect" onClick={() => {
-                  void disconnectGoogleDrive();
-                }}>
-                  <LogoutOutlined fontSize="small" sx={{ mr: 1, color: "text.secondary" }} />
-                  Disconnect Google Drive
-                </MenuItem>,
-              ] : null}
-            </Menu>
-          </Toolbar>
-        </AppBar>
-        <Dialog
-          scroll="paper"
-          open={welcomeOpen}
-          onClose={() => {
-            dismissWelcome();
-          }}
-          fullWidth
-          maxWidth="sm"
-          slotProps={{
-            backdrop: {
-              sx: { bgcolor: "rgba(0, 0, 0, 0.68)" },
-            },
-            paper: {
-              sx: {
-                borderRadius: { xs: 1.5, sm: 2 },
-                overflow: "hidden",
-                maxHeight: "min(680px, calc(100vh - 32px))",
-              },
-            },
-          }}
-        >
-          <DialogContent
-            sx={{
-              p: 0,
-              "&:last-child": { pb: 0 },
-              scrollbarWidth: "none",
-              "&::-webkit-scrollbar": {
-                width: 0,
-                height: 0,
-              },
-            }}
-          >
-            {(() => {
-              const slides = [
-                {
-                  eyebrow: `Welcome to ${BRAND_NAME}`,
-                  title: BRAND_TAGLINE,
-                  description: "Manage your accounts, income, expenses, loans, savings, budgets, and financial commitments in one simple place.",
-                  icon: <MoneyMannerIcon sx={{ fontSize: 28 }} />,
-                },
-                {
-                  eyebrow: "Take control of your finances",
-                  title: "See where your money is going.",
-                  description: "Track everyday money, manage repayments and commitments, and keep an eye on your progress without making finances feel complicated.",
-                  icon: <AssessmentOutlined />,
-                },
-                {
-                  eyebrow: "Your money, your device",
-                  title: "Start with your local workspace.",
-                  description: "Your financial records are stored in this browser. No account or online service is required to use MoneyManner.",
-                  icon: <TrendingUpOutlined />,
-                },
-              ];
-
-              const slide = slides[Math.min(welcomeSlide, slides.length - 1)];
-              const isFinalSlide = welcomeSlide === slides.length - 1;
-
-              return (
-                <Stack sx={{ minHeight: { xs: 500, sm: 540 } }}>
-                  <Box
-                    sx={{
-                      px: { xs: 3, sm: 3 },
-                      pt: { xs: 2, sm: 3 },
-                      pb: { xs: 1, sm: 2 },
-                    }}
-                  >
-                    <Stack direction="row" justifyContent="flex-end">
-                      <IconButton
-                        size="small"
-                        onClick={() => {
-                          dismissWelcome();
-                        }}
-                        aria-label="Close welcome"
-                        sx={{ color: "text.secondary" }}
-                      >
-                        <CloseRounded />
-                      </IconButton>
-                    </Stack>
-                  </Box>
-
-                  <Box
-                    sx={{
-                      px: { xs: 3, sm: 3 },
-                      flex: 1,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <Fade key={welcomeSlide} in timeout={260}>
-                      <Box sx={{ width: "100%" }}>
-                        <Stack
-                          alignItems="center"
-                          textAlign="center"
-                          spacing={2.2}
-                        >
-                          <Box
-                            sx={{
-                              width: { xs: 68, sm: 78 },
-                              height: { xs: 68, sm: 78 },
-                              borderRadius: "22px",
-                              display: "grid",
-                              placeItems: "center",
-                              bgcolor: "action.selected",
-                              color: "primary.main",
-                              "& .MuiSvgIcon-root": {
-                                fontSize: { xs: 34, sm: 38 },
-                              },
-                            }}
-                          >
-                            {slide.icon}
-                          </Box>
-
-                          <Box sx={{ maxWidth: 470 }}>
-                            <Typography
-                              sx={{
-                                color: "primary.main",
-                                fontSize: 11,
-                                fontWeight: 700,
-                                letterSpacing: 1.5,
-                                textTransform: "uppercase",
-                              }}
-                            >
-                              {slide.eyebrow}
-                            </Typography>
-                            <Typography
-                              variant="h4"
-                              fontWeight={700}
-                              letterSpacing={-0.8}
-                              sx={{
-                                mt: 0.8,
-                                fontSize: {
-                                  xs: "1.75rem",
-                                  sm: "2.125rem",
-                                },
-                              }}
-                            >
-                              {slide.title}
-                            </Typography>
-                            <Typography
-                              color="text.secondary"
-                              sx={{
-                                mt: 1.2,
-                                lineHeight: 1.75,
-                                fontSize: { xs: 14, sm: 15 },
-                              }}
-                            >
-                              {slide.description}
-                            </Typography>
-                          </Box>
-
-                          {welcomeSlide === 1 && (
-                            <Stack
-                              direction={{ xs: "column", sm: "row" }}
-                              spacing={1}
-                              sx={{ width: "100%", maxWidth: 460, pt: 0.5 }}
-                            >
-                              {[
-                                {
-                                  icon: <SwapHorizOutlined />,
-                                  label: "Track spending",
-                                },
-                                {
-                                  icon: <AssessmentOutlined />,
-                                  label: "Set budgets",
-                                },
-                                {
-                                  icon: <SavingsOutlined />,
-                                  label: "Build goals",
-                                },
-                              ].map((item) => (
-                                <Box
-                                  key={item.label}
-                                  sx={{
-                                    flex: 1,
-                                    display: "flex",
-                                    alignItems: "center",
-                                    gap: 0.8,
-                                    px: 1.25,
-                                    py: 1,
-                                    border: 1,
-                                    borderColor: "divider",
-                                    borderRadius: 1.25,
-                                    bgcolor: "background.paper",
-                                  }}
-                                >
-                                  <Box
-                                    sx={{
-                                      display: "grid",
-                                      placeItems: "center",
-                                      color: "primary.main",
-                                      "& .MuiSvgIcon-root": { fontSize: 19 },
-                                    }}
-                                  >
-                                    {item.icon}
-                                  </Box>
-                                  <Typography
-                                    variant="caption"
-                                    fontWeight={650}
-                                    sx={{ textAlign: "left" }}
-                                  >
-                                    {item.label}
-                                  </Typography>
-                                </Box>
-                              ))}
-                            </Stack>
-                          )}
-                        </Stack>
-                      </Box>
-                    </Fade>
-                  </Box>
-
-                  <Box
-                    sx={{
-                      px: { xs: 3, sm: 3 },
-                      pt: 3,
-                      pb: { xs: 3, sm: 4 },
-                    }}
-                  >
-                    <Stack spacing={2}>
-                      <Stack
-                        direction="row"
-                        justifyContent="center"
-                        spacing={0.8}
-                        aria-label={`Onboarding slide ${welcomeSlide + 1} of ${slides.length}`}
-                      >
-                          {slides.map((_, index) => (
-                            <Box
-                              key={index}
-                              sx={{
-                                width: index === welcomeSlide ? 22 : 7,
-                                height: 7,
-                                borderRadius: 999,
-                                bgcolor:
-                                  index === welcomeSlide
-                                    ? "primary.main"
-                                    : "action.disabledBackground",
-                                transition: "all 180ms ease",
-                              }}
-                            />
-                          ))}
-                      </Stack>
-
-                      {isFinalSlide ? (
-                        <Button
-                          variant="contained"
-                          fullWidth
-                          onClick={() => {
-                            dismissWelcome();
-                          }}
-                          sx={{
-                            borderRadius: 1.25,
-                            py: 1.15,
-                            textTransform: "none",
-                            fontWeight: 650,
-                          }}
-                        >
-                          Continue to {BRAND_NAME}
-                        </Button>
-                      ) : (
-                        <Stack
-                          direction="row"
-                          justifyContent="space-between"
-                          alignItems="center"
-                          spacing={1}
-                        >
-                          <Button
-                            variant="text"
-                            disabled={welcomeSlide === 0}
-                            onClick={() =>
-                              setWelcomeSlide((current) =>
-                                Math.max(0, current - 1),
-                              )
-                            }
-                            sx={{
-                              minWidth: 88,
-                              borderRadius: 1.25,
-                              textTransform: "none",
-                              fontWeight: 650,
-                            }}
-                          >
-                            Back
-                          </Button>
-                          <Button
-                            variant="contained"
-                            onClick={() =>
-                              setWelcomeSlide((current) =>
-                                Math.min(slides.length - 1, current + 1),
-                              )
-                            }
-                            sx={{
-                              minWidth: 100,
-                              borderRadius: 1.25,
-                              py: 1,
-                              textTransform: "none",
-                              fontWeight: 650,
-                            }}
-                          >
-                            Next
-                          </Button>
-                        </Stack>
-                      )}
-                    </Stack>
-                  </Box>
-                </Stack>
-              );
-            })()}
-          </DialogContent>
-        </Dialog>
-        <Popover
-          open={Boolean(notificationAnchor)}
-          anchorEl={notificationAnchor}
-          onClose={() => setNotificationAnchor(null)}
-          anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-          transformOrigin={{ vertical: "top", horizontal: "right" }}
-          slotProps={{
-            paper: {
-              sx: {
-                mt: 1,
-                width: { xs: "calc(100vw - 32px)", sm: 390 },
-                maxWidth: 390,
-                borderRadius: 1.5,
-                overflow: "hidden",
-              },
-            },
-          }}
-        >
-          <Box
-            sx={{
-              px: 2,
-              py: 1.7,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-            }}
-          >
-            <Box>
-              <Typography fontWeight={700}>Notifications</Typography>
-              <Typography variant="caption" color="text.secondary">
-                {visibleNotifications.length
-                  ? `${visibleNotifications.length} active alert${visibleNotifications.length === 1 ? "" : "s"}`
-                  : "You&apos;re all caught up"}
-              </Typography>
-            </Box>
-            {visibleNotifications.length > 0 && (
-              <Button
-                size="small"
-                color="inherit"
-                onClick={dismissAllNotifications}
-              >
-                Clear all
-              </Button>
-            )}
-          </Box>
-          <Divider />
-          <Box sx={{ maxHeight: 440,
-              overflowY: "auto",
-              scrollbarWidth: "thin",
-              "&::-webkit-scrollbar": { width: 7 },
-              "&::-webkit-scrollbar-thumb": {
-                bgcolor: "divider",
-                borderRadius: 999,
-              } }}>
-            {notificationsLoading ? (
-              <Box sx={{ p: 3, textAlign: "center" }}>
-                <Typography variant="body2" color="text.secondary">
-                  Checking your budgets and goals…
-                </Typography>
-              </Box>
-            ) : visibleNotifications.length === 0 ? (
-              <Box sx={{ px: 3, py: 4, textAlign: "center" }}>
-                <Box
-                  sx={{
-                    width: 42,
-                    height: 42,
-                    borderRadius: "50%",
-                    bgcolor: "action.hover",
-                    display: "grid",
-                    placeItems: "center",
-                    mx: "auto",
-                    mb: 1.2,
-                  }}
-                >
-                  <NotificationsNoneOutlined color="action" />
-                </Box>
-                <Typography fontWeight={700} variant="body2">
-                  You&apos;re all caught up!
-                </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  We&apos;ll let you know when something needs your attention.
-                </Typography>
-              </Box>
-            ) : (
-              visibleNotifications.map((item) => (
-                <Box
-                  key={item.id}
-                  sx={{
-                    display: "flex",
-                    alignItems: "flex-start",
-                    gap: 1,
-                    px: 1.5,
-                    py: 1.4,
-                    borderBottom: 1,
-                    borderColor: "divider",
-                    "&:hover": { bgcolor: "action.hover" },
-                  }}
-                >
-                  <Box
-                    component="button"
-                    onClick={() => {
-                      dismissNotification(item.id);
-                      setNotificationAnchor(null);
-                      router.push(item.href);
-                    }}
-                    sx={{
-                      flex: 1,
-                      minWidth: 0,
-                      border: 0,
-                      p: 0,
-                      bgcolor: "transparent",
-                      color: "inherit",
-                      textAlign: "left",
-                      cursor: "pointer",
-                    }}
-                  >
-                    <Stack
-                      direction="row"
-                      alignItems="center"
-                      spacing={0.8}
-                      sx={{ mb: 0.45 }}
-                    >
-                      <Box
-                        sx={{
-                          width: 7,
-                          height: 7,
-                          flexShrink: 0,
-                          borderRadius: "50%",
-                          bgcolor:
-                            item.severity === "error"
-                              ? "error.main"
-                              : item.severity === "warning"
-                                ? "warning.main"
-                                : item.severity === "success"
-                                  ? "success.main"
-                                  : "info.main",
-                        }}
-                      />
-                      <Typography variant="body2" fontWeight={600}>
-                        {item.title}
-                      </Typography>
-                    </Stack>
-                    <Typography
-                      variant="caption"
-                      color="text.secondary"
-                      sx={{ display: "block", lineHeight: 1.5, pl: 1.7 }}
-                    >
-                      {item.message}
-                    </Typography>
-                    <Typography
-                      variant="caption"
-                      color="primary.main"
-                      fontWeight={700}
-                      sx={{ display: "block", pl: 1.7, mt: 0.7 }}
-                    >
-                      View details
-                    </Typography>
-                  </Box>
-                  <Tooltip title="Dismiss for now">
-                    <IconButton
-                      size="small"
-                      aria-label={`Dismiss ${item.title}`}
-                      onClick={() => dismissNotification(item.id)}
-                      sx={{ mt: -0.5 }}
-                    >
-                      <CloseRounded fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                </Box>
-              ))
-            )}
-          </Box>
-          <Box sx={{ px: 2, py: 1, bgcolor: "action.hover" }}>
-            <Typography variant="caption" color="text.secondary">
-              Dismissed alerts may appear again when they become relevant.
-            </Typography>
-          </Box>
-        </Popover>
-        <Box
-          component="main"
-          sx={{
-            width: "100%",
-            maxWidth: 1840,
-            mx: "auto",
-            px: { xs: 2, sm: 3, md: 3.5, lg: 4, xl: 5 },
-            py: { xs: 2.5, sm: 3.5, md: 4.5 },
-            flexGrow: 1,
-            minWidth: 0,
-          }}
-        >
-          {navigationLoading ? <PageContentSkeleton /> : children}
-        </Box>
-        <Box
-          component="footer"
-          sx={{
-            px: { xs: 2, sm: 3 },
-            py: 1.5,
-            borderTop: 1,
-            borderColor: "divider",
-          }}
-        >
-          <Typography variant="caption" color="text.disabled">
-            {BRAND_NAME} · {BRAND_TAGLINE}
-          </Typography>
-        </Box>
-      </Box>
-    </Box>
+    <div onClickCapture={handleNavigationClick} className="min-h-dvh bg-mm-background font-sans text-mm-text">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[252px] flex-col border-r border-solid border-mm-border bg-mm-surface min-[1200px]:flex">
+        <div className="flex h-[68px] shrink-0 items-center border-b border-solid border-mm-border px-5"><Brand/></div>
+        <Navigation pathname={pathname}/>
+        <div className="m-3 rounded-mm-card bg-mm-hover p-3 text-xs leading-5 text-mm-muted"><strong className="text-mm-text">A little progress adds up.</strong><div>Build a clearer picture of your money, one entry at a time.</div></div>
+      </aside>
+      {mobileOpen&&<Modal titleId="mm-navigation-title" onClose={()=>setMobileOpen(false)} className="inset-y-0 right-auto left-0 m-0 h-dvh max-h-dvh w-[min(280px,calc(100vw-40px))] max-w-none rounded-none">
+        <div className="flex h-full min-h-0 flex-col">
+          <div id="mm-navigation-title" className="flex h-[68px] shrink-0 items-center justify-between gap-2 border-b border-solid border-mm-border px-3"><Brand/><button type="button" className={iconButton} aria-label="Close navigation" onClick={()=>setMobileOpen(false)}><X className="size-5"/></button></div>
+          <Navigation pathname={pathname} onSelect={()=>setMobileOpen(false)}/>
+        </div>
+      </Modal>}
+      <div className="flex min-h-dvh min-w-0 flex-col min-[1200px]:ml-[252px]">
+        <header className="sticky top-0 z-20 flex h-[60px] items-center gap-1 border-b border-solid border-mm-border bg-mm-background px-3 sm:h-[68px] sm:px-5">
+          <button type="button" className={cx(iconButton,"min-[1200px]:hidden")} aria-label="Open navigation" onClick={()=>{setPanel(null);setMobileOpen(true);}}><Menu className="size-6"/></button>
+          <div className="mr-auto min-w-0 truncate text-sm font-semibold sm:text-base min-[1200px]:hidden">{BRAND_NAME}</div>
+          <div ref={panelRoot} className="relative ml-auto flex items-center gap-1">
+            <button type="button" className={iconButton} aria-label={"Appearance: "+preference} aria-expanded={panel==="appearance"} onClick={()=>toggle("appearance")}><selectedAppearance.icon className="size-5"/></button>
+            <button type="button" className={iconButton} aria-label={`Notifications (${visibleNotifications.length})`} aria-expanded={panel==="notifications"} onClick={()=>toggle("notifications")}><Bell className="size-5"/>{visibleNotifications.length>0&&<span className="absolute top-1 right-1 rounded-full bg-mm-danger-surface px-1 text-xs font-bold text-mm-danger-text">{Math.min(visibleNotifications.length,9)}{visibleNotifications.length>9?"+":""}</span>}</button>
+            <button type="button" className={cx(iconButton,"gap-2")} aria-label="Open profile menu" aria-expanded={panel==="profile"} onClick={()=>toggle("profile")}><span className="grid size-8 shrink-0 place-items-center rounded-full bg-mm-primary text-xs font-bold text-mm-on-primary">{email[0]?.toUpperCase()??"L"}</span><span className="hidden max-w-[120px] truncate text-sm font-semibold sm:block">{email}</span><ChevronDown className="size-4"/></button>
+            {panel==="appearance"&&<div className={cx(panelClass,"w-44")} aria-label="Appearance preferences">{appearances.map(item=><button key={item.value} type="button" aria-pressed={preference===item.value} className={cx(menuItem,preference===item.value&&"bg-mm-hover font-semibold text-mm-primary")} onClick={()=>{setPreference(item.value);setPanel(null);}}><item.icon className="size-4"/>{item.label}</button>)}</div>}
+            {panel==="profile"&&<div className={panelClass} aria-label="Profile"><div className="border-b border-solid border-mm-border px-3 py-3"><div className="break-all text-sm font-bold">{email}</div><p className="mt-1 mb-0 text-xs leading-5 text-mm-muted">{googleDriveConnected?"Google Drive account connected":"Your financial data stays in this browser on this device."}</p></div><Link href="/settings" className={menuItem} onClick={closeMenus}><Settings className="size-4"/>Local settings</Link>{googleDriveConnected&&<button type="button" className={menuItem} onClick={()=>void disconnectGoogleDrive()}><LogOut className="size-4"/>Disconnect Google Drive</button>}</div>}
+            {panel==="notifications"&&<section className={panelClass} aria-label="Notifications"><div className="flex items-center justify-between gap-2 px-3 py-2"><div><strong>Notifications</strong><p className="mt-1 mb-0 text-xs text-mm-muted">{visibleNotifications.length} active alerts</p></div>{visibleNotifications.length>0&&<Button variant="ghost" onClick={dismissAllNotifications}>Clear all</Button>}</div>
+              {notificationsLoading?<p className="p-4 text-sm text-mm-muted">Checking your budgets and goals…</p>:visibleNotifications.length===0?<p className="p-4 text-center text-sm text-mm-muted">You&apos;re all caught up!</p>:visibleNotifications.map(item=><div key={item.id} className="flex items-start gap-1 border-t border-solid border-mm-border p-2"><Link href={item.href} onClick={()=>{dismissNotification(item.id);closeMenus();}} className="mm-focus min-w-0 flex-1 rounded-mm-control p-2 hover:bg-mm-hover"><div className="flex items-center gap-2"><span aria-hidden="true" className={cx("size-2 shrink-0 rounded-full",item.severity==="error"?"bg-mm-expense":item.severity==="warning"?"bg-mm-warning":item.severity==="success"?"bg-mm-income":"bg-mm-savings")}/><strong className="text-sm">{item.title}</strong></div><p className="mt-1 mb-0 text-xs leading-5 text-mm-muted">{item.message}</p><span className="text-xs font-semibold text-mm-primary">View details</span></Link><button type="button" className={iconButton} aria-label={"Dismiss "+item.title} onClick={()=>dismissNotification(item.id)}><X className="size-4"/></button></div>)}
+              <p className="m-0 px-3 py-2 text-xs text-mm-muted">Dismissed alerts may appear again when relevant.</p>
+            </section>}
+          </div>
+        </header>
+        <main className="mx-auto w-full max-w-[1840px] min-w-0 flex-1 px-4 py-5 sm:px-6 sm:py-7 lg:px-8 xl:px-10">{navigationLoading?<PageContentSkeleton/>:children}</main>
+        <footer className="border-t border-solid border-mm-border px-4 py-3 text-xs text-mm-muted sm:px-6">{BRAND_NAME} · {BRAND_TAGLINE}</footer>
+      </div>
+      {welcomeOpen&&!welcomeClosed&&<Welcome onClose={dismissWelcome}/>}
+      {googleDriveDisconnecting&&<Modal titleId="mm-disconnect-title" busy onClose={()=>{}}><div id="mm-disconnect-title"><LoadingState label="Disconnecting Google Drive…"/></div></Modal>}
+    </div>
   );
 }

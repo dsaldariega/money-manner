@@ -1,7 +1,8 @@
 "use client";
-import { Alert, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Stack, Typography } from "@mui/material";
 import { useState } from "react";
 import type { CanonicalBackupPreview } from "@/sync/backup-preview";
+import { Modal } from "@/components/ui/modal";
+import { Button } from "@/components/ui/button";
 
 const labels: Record<string, string> = {
   accounts: "Accounts", categories: "Categories", recurring_rules: "Recurring schedules",
@@ -11,32 +12,20 @@ const labels: Record<string, string> = {
   activity_logs: "Activity history", app_settings: "Portable settings",
 };
 
-export function BackupRestoreDialog({ source, preview, busy, onCancel, onConfirm }: {
-  source: string; preview: CanonicalBackupPreview; busy: boolean; onCancel: () => void; onConfirm: () => void;
+
+export function BackupRestoreDialog({source,preview,busy,onCancel,onConfirm}:{
+  source:string;preview:CanonicalBackupPreview;busy:boolean;onCancel:()=>void;onConfirm:()=>void;
 }) {
-  const [confirmed, setConfirmed] = useState(false);
-  return (
-    <Dialog open onClose={() => { if (!busy) onCancel(); }} fullWidth maxWidth="sm">
-      <DialogTitle>Review backup</DialogTitle>
-      <DialogContent dividers>
-        <Stack spacing={1.5}>
-          <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}><strong>Source:</strong> {source}</Typography>
-          <Typography variant="body2"><strong>Backup date:</strong> {new Date(preview.exportedAt).toLocaleString()}</Typography>
-          <Typography variant="body2"><strong>Total records:</strong> {preview.totalRecords.toLocaleString()}</Typography>
-          {preview.collections.length ? preview.collections.map(item => (
-            <Stack key={item.name} direction="row" justifyContent="space-between">
-              <Typography variant="body2">{labels[item.name] ?? item.name}</Typography>
-              <Typography variant="body2" fontWeight={600}>{item.count.toLocaleString()}</Typography>
-            </Stack>
-          )) : <Alert severity="warning">This is an empty backup.</Alert>}
-          <Alert severity="warning">Restoring replaces the entire local workspace. Keep a separate verified JSON backup of any existing data before continuing. MoneyManner also requests a safety download before replacement; browsers may block it.</Alert>
-          <FormControlLabel control={<Checkbox checked={confirmed} disabled={busy} onChange={(_, checked) => setConfirmed(checked)} />} label="I understand that restoring replaces my current workspace, and have backed up any existing data." />
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button disabled={busy} onClick={onCancel}>Cancel</Button>
-        <Button variant="contained" disabled={busy || !confirmed} onClick={onConfirm}>{busy ? "Restoring…" : "Restore workspace"}</Button>
-      </DialogActions>
-    </Dialog>
-  );
+  const [confirmed,setConfirmed]=useState(false);
+  return <Modal titleId="mm-backup-review-title" busy={busy} onClose={onCancel}>
+    <div className="flex flex-col gap-3 p-5"><h2 id="mm-backup-review-title" className="m-0 text-xl font-bold">Review backup</h2>
+      <p className="m-0 break-all text-sm"><strong>Source:</strong> {source}</p>
+      <p className="m-0 text-sm"><strong>Backup date:</strong> {new Date(preview.exportedAt).toLocaleString()}</p>
+      <p className="m-0 text-sm"><strong>Total records:</strong> {preview.totalRecords.toLocaleString()}</p>
+      {preview.collections.length?preview.collections.map(item=><div key={item.name} className="flex justify-between gap-3 text-sm"><span>{labels[item.name]??item.name}</span><strong>{item.count.toLocaleString()}</strong></div>):<div role="alert" className="rounded-mm-control bg-mm-danger-surface p-3 text-sm text-mm-danger-text">This is an empty backup.</div>}
+      <div role="alert" className="rounded-mm-control bg-mm-danger-surface p-3 text-sm leading-6 text-mm-danger-text">Restoring replaces the entire local workspace. Keep a separate verified JSON backup of any existing data before continuing. MoneyManner also requests a safety download before replacement; browsers may block it.</div>
+      <label className="flex cursor-pointer items-start gap-3 text-sm leading-6"><input type="checkbox" className="mm-focus mt-1 size-5 shrink-0 accent-mm-primary" checked={confirmed} disabled={busy} onChange={e=>setConfirmed(e.target.checked)}/>I understand that restoring replaces my current workspace, and have backed up any existing data.</label>
+    </div>
+    <div className="flex justify-end gap-2 border-t border-solid border-mm-border p-4"><Button variant="secondary" disabled={busy} onClick={onCancel}>Cancel</Button><Button busy={busy} disabled={!confirmed} onClick={onConfirm}>Restore workspace</Button></div>
+  </Modal>;
 }
