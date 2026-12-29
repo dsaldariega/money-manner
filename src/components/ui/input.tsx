@@ -1,0 +1,22 @@
+"use client";
+
+import { useId, type ComponentPropsWithRef } from "react";
+import { cx } from "./classes";
+
+type FieldProps = ComponentPropsWithRef<"input"> & { label: string; hint?: string; error?: string };
+
+export function Input({ label, hint, error, id, className, ...props }: FieldProps) {
+  const generatedId = useId();
+  const fieldId = id ?? generatedId;
+  const message = error || hint;
+  const descriptionId = message ? fieldId + "-description" : undefined;
+  const describedBy = [props["aria-describedby"], descriptionId].filter(Boolean).join(" ") || undefined;
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <label htmlFor={fieldId} className="text-sm font-medium text-mm-text">{label}</label>
+      <input {...props} id={fieldId} aria-invalid={error ? true : props["aria-invalid"]} aria-describedby={describedBy}
+        className={cx("mm-focus min-h-[44px] w-full min-w-0 rounded-mm-control border border-solid bg-mm-surface px-3 py-2 font-sans text-sm text-mm-text placeholder:text-mm-muted disabled:cursor-not-allowed disabled:opacity-60", error ? "border-mm-danger-text" : "border-mm-control-border", className)} />
+      {message && <span id={descriptionId} className={cx("text-xs leading-5", error ? "text-mm-danger-text" : "text-mm-muted")}>{message}</span>}
+    </div>
+  );
+}

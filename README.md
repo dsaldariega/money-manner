@@ -47,13 +47,14 @@ Important limitations:
 
 The public brand and repository name changed to MoneyManner. Existing database identifiers, backup formats (`budgetnest.sync-snapshot`), browser preference keys, and Google Drive folder and filename conventions remain unchanged for compatibility. A new browser origin has separate IndexedDB storage: export a backup from the old origin and restore it on the new origin only after the migration workflow has been validated. Do not delete or redirect the old origin before users can access their existing data.
 
-The Tailwind CSS migration, analytics, and production domain cutover are separate planned phases. The current development branch still uses Material UI.
+The Tailwind CSS migration, analytics, and production domain cutover are separate planned phases. The development branch uses Tailwind CSS v4 and Lucide alongside existing Material UI components while migration is in progress.
 
 ## Tech stack
 
 - Next.js 16 and React 19
 - TypeScript
-- Material UI (MUI) and Emotion
+- Tailwind CSS v4 and Lucide React (incremental migration)
+- Material UI (MUI) and Emotion (temporary legacy UI)
 - Dexie / IndexedDB for browser persistence
 - Node.js test runner with `tsx` and `fake-indexeddb` for local/domain/database tests
 

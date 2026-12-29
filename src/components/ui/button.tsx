@@ -1,0 +1,25 @@
+import type { ComponentPropsWithRef } from "react";
+import { LoaderCircle } from "lucide-react";
+import { cx } from "./classes";
+
+const variants = {
+  primary: "border-transparent bg-mm-primary text-mm-on-primary hover:opacity-90",
+  secondary: "border-mm-control-border bg-mm-surface text-mm-text hover:bg-mm-hover",
+  ghost: "border-transparent bg-transparent text-mm-text hover:bg-mm-hover",
+  danger: "border-transparent bg-mm-danger-surface text-mm-danger-text hover:opacity-90",
+};
+
+export type ButtonProps = ComponentPropsWithRef<"button"> & {
+  variant?: keyof typeof variants;
+  busy?: boolean;
+};
+
+export function Button({ variant = "primary", type = "button", busy = false, disabled, className, children, ...props }: ButtonProps) {
+  return (
+    <button {...props} type={type} disabled={disabled || busy} aria-busy={busy || undefined}
+      className={cx("mm-focus inline-flex min-h-[44px] max-w-full cursor-pointer items-center justify-center gap-2 rounded-mm-control border border-solid px-4 py-2 font-sans text-sm font-semibold leading-5 transition-colors disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none", variants[variant], className)}>
+      {busy && <LoaderCircle aria-hidden="true" className="size-4 shrink-0 animate-spin motion-reduce:animate-none" />}
+      {children}
+    </button>
+  );
+}

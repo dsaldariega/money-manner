@@ -1,3 +1,40 @@
+/* Keep MUI styles layered and omit Tailwind Preflight until MUI is retired. */
+@layer theme, base, mui, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@source "../components/ui";
+@source "../components/page-content-skeleton.tsx";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+@theme inline {
+  --color-mm-primary: var(--mm-primary);
+  --color-mm-on-primary: var(--mm-on-primary);
+  --color-mm-accent: var(--mm-accent);
+  --color-mm-background: var(--mm-background);
+  --color-mm-surface: var(--mm-surface);
+  --color-mm-text: var(--mm-text);
+  --color-mm-muted: var(--mm-muted-text);
+  --color-mm-border: var(--mm-border);
+  --color-mm-control-border: var(--bn-control-border);
+  --color-mm-hover: var(--bn-hover-surface);
+  --color-mm-income: var(--mm-income);
+  --color-mm-expense: var(--mm-expense);
+  --color-mm-savings: var(--mm-savings);
+  --color-mm-warning: var(--mm-warning);
+  --color-mm-danger-text: var(--mm-danger-text);
+  --color-mm-danger-surface: var(--mm-danger-surface);
+  --radius-mm-control: var(--mm-radius-control);
+  --radius-mm-card: var(--mm-radius-card);
+  --radius-mm-dialog: var(--mm-radius-dialog);
+  --font-sans: var(--mm-font-family);
+}
+@layer components {
+  .mm-focus:focus-visible {
+    outline: 2px solid var(--mm-primary);
+    outline-offset: 2px;
+  }
+}
+
 * { box-sizing: border-box; }
 html, body { min-height: 100%; }
 html {
@@ -490,4 +527,13 @@ html[data-theme="dark"] {
   --mm-surface: #202F27;
   --mm-text: #F5F8F3;
   --mm-muted-text: #B8C6BA;
+}
+
+:root {
+  --mm-danger-text: #8B3D2B;
+  --mm-danger-surface: #FBEDE7;
+}
+html[data-theme="dark"] {
+  --mm-danger-text: #F5B4A2;
+  --mm-danger-surface: #432D27;
 }
