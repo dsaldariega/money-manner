@@ -124,6 +124,7 @@ export interface SubscriptionRecord extends LocalRecord {
   amount: number;
   billing_frequency: SubscriptionFrequency;
   next_billing_date: string;
+  billing_anchor_day?: number;
   category: string | null;
   notes: string | null;
   is_active: boolean;

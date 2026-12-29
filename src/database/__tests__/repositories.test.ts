@@ -20,6 +20,7 @@ import {
   saveLocalGoal,
   saveLocalLoan,
   saveLocalLoanPayment,
+  updateLocalLoan,
   saveLocalSubscription,
   saveLocalSubscriptionPayment,
   removeLocalSubscriptionPayment,
@@ -312,4 +313,24 @@ test("recurring rules can pause, resume, and be deleted without deleting generat
   await removeLocalRecurringRule(rule.id);
   assert.ok((await getLocalDatabase().recurring_rules.get(rule.id))?.deletedAt);
   assert.ok(await getLocalDatabase().transactions.get(generatedId));
+});
+
+test("concurrent loan payments cannot overpay, and paused loans reject payment",async()=>{
+ const loan=await saveLocalLoan({user_id:"local",account_id:"account-1",category:"personal_cash",name:"Test",principal_amount:100,monthly_interest_rate:0,interest_type:"reducing_balance",term_months:12,start_date:"2026-01-01",due_date:"2027-01-01",notes:null,status:"active"});
+ const input={user_id:"local",amount:60,payment_date:"2026-01-01",notes:null};
+ const outcomes=await Promise.allSettled([saveLocalLoanPayment(loan.id,input),saveLocalLoanPayment(loan.id,input)]);
+ assert.equal(outcomes.filter(x=>x.status==="fulfilled").length,1);
+ assert.equal((await getLocalDatabase().loanPayments.where("loan_id").equals(loan.id).toArray()).length,1);
+ await updateLocalLoan(loan.id,{status:"paused"});
+ await assert.rejects(saveLocalLoanPayment(loan.id,{...input,amount:10}),/Resume or reopen/);
+});
+test("subscription billing anchor survives February and latest payment removal",async()=>{
+ await saveLocalAccount({id:"account-1",name:"Cash",account_type:"cash",currency:"PHP",opening_balance:1000,is_archived:false},false);
+ const sub=await saveLocalSubscription({user_id:"local",account_id:"account-1",name:"Service",amount:10,billing_frequency:"monthly",next_billing_date:"2026-01-30",category:null,notes:null,is_active:true});
+ await saveLocalSubscriptionPayment(sub.id,{user_id:"local",amount:10,paid_date:"2026-01-30",notes:null});
+ const second=await saveLocalSubscriptionPayment(sub.id,{user_id:"local",amount:10,paid_date:"2026-03-01",notes:null});
+ assert.equal((await getLocalDatabase().subscriptions.get(sub.id))?.next_billing_date,"2026-03-30");
+ await removeLocalSubscriptionPayment(sub.id,second.id);
+ assert.equal((await getLocalDatabase().subscriptions.get(sub.id))?.next_billing_date,"2026-02-28");
+ assert.equal((await getLocalDatabase().subscriptions.get(sub.id))?.billing_anchor_day,30);
 });
