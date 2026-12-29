@@ -12,7 +12,7 @@ const features = [
   { icon: <Shapes />, title: "Practical budgets", detail: "Set category limits for an account and follow spending through weekly, monthly, yearly, or custom budget periods." },
   { icon: <PiggyBank />, title: "Savings goals", detail: "Give your savings a target, track your progress, and keep an eye on the amount still to save." },
   { icon: <TrendingUp />, title: "Loan tracking", detail: "Keep loan details, estimated installments, outstanding principal, and repayment history together." },
-  { icon: <RefreshCw />, title: "Recurring commitments", detail: "Track subscriptions, billing dates, payment history, and upcoming or overdue renewals." },
+  { icon: <RefreshCw />, title: "Subscriptions and recurring entries", detail: "Track service billing and payment history, or review and generate repeating income and expenses such as salary and rent." },
   { icon: <ChartNoAxesCombined />, title: "A useful overview", detail: "See balances, cash flow, category spending, budget progress, savings, and recent activity from your dashboard." },
   { icon: <Download />, title: "Your data, your copy", detail: "Export filtered income and expense transactions to CSV, or import supported transaction CSV files." },
 ];
@@ -48,7 +48,7 @@ const faqs = [
   },
   {
     question: "Where is my financial data stored?",
-    answer: "MoneyManner stores your records in this browser using IndexedDB. There is no MoneyManner account, Express API, or Supabase service required for normal use. Your browser profile and device are important: clearing site data or losing the device can remove local records, so export backups regularly.",
+    answer: "MoneyManner stores your records in this browser using IndexedDB. You do not need to sign in or connect to a hosted financial database for normal use. Your browser profile and device are important: clearing site data or losing the device can remove local records, so export backups regularly.",
   },
   {
     question: "How do I make a backup?",
@@ -62,7 +62,7 @@ const faqs = [
 
 
 export default function AboutPage() {
-  return <div className="flex min-w-0 flex-col gap-6 @3xl:gap-8">
+  return <div className="mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-6 @3xl:gap-8">
     <section className="rounded-mm-card bg-mm-brand p-6 text-mm-hero-text @lg:p-10">
       <div className="flex items-center gap-2 text-sm font-semibold"><Sparkles className="size-4"/>A little more clarity, every day</div>
       <h1 className="mt-4 mb-2 text-mm-hero font-bold tracking-tight">Manage money your way.</h1>
@@ -76,7 +76,7 @@ export default function AboutPage() {
       ["03","Set your plans","Create budgets for spending categories and savings goals for what matters to you."],
       ["04","Review and adjust","Check your dashboard and upcoming commitments, then refine your plans as life changes."],
     ].map(([number,title,detail])=><div key={number} className="flex items-start gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-mm-control bg-mm-hover text-sm font-bold text-mm-primary">{number}</span><div><h3 className="m-0 text-base font-semibold">{title}</h3><p className="mt-1 mb-0 text-sm leading-6 text-mm-muted">{detail}</p></div></div>)}</div></Card>
-    <section><h2 className="mt-0 mb-3 text-xl font-bold">Frequently asked questions</h2><div className="flex flex-col gap-2">{faqs.map(faq=><Accordion key={faq.question} title={faq.question}><p>{faq.answer}</p></Accordion>)}</div></section>
+    <section id="faq" className="scroll-mt-24"><h2 className="mt-0 mb-3 text-xl font-bold">Frequently asked questions</h2><div className="flex flex-col gap-2">{faqs.map(faq=><Accordion key={faq.question} title={faq.question}><p>{faq.answer}</p></Accordion>)}</div></section>
     <Card className="flex flex-wrap items-center justify-between gap-4"><div><h2 className="m-0 text-base font-semibold">Want to know how your information is handled?</h2><p className="mt-1 mb-0 text-sm text-mm-muted">Read the full MoneyManner privacy policy, including the data we store and the controls available to you.</p></div><Link href="/privacy" className="mm-focus inline-flex min-h-[44px] items-center rounded-mm-control border border-solid border-mm-control-border px-4 text-sm font-semibold text-mm-primary">Read privacy policy</Link></Card>
   </div>;
 }

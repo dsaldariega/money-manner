@@ -53,10 +53,10 @@ const sections = [
 
 export default function TermsPage() {
   return (
-    <div className="flex min-w-0 flex-col gap-6 @3xl:gap-8">
+    <div className="mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-6 @3xl:gap-8">
       <PageHeader title="Terms of Use" description="Understand the intended use, responsibilities and limitations of MoneyManner."/>
-      <Card><p className="m-0 text-base leading-relaxed text-mm-muted"><strong>Last updated: December 29, 2026.</strong> These terms describe the conditions for using MoneyManner as a local-first personal finance application.</p></Card>
-      <div className="grid gap-4 @3xl:grid-cols-2">
+      <Card><p className="m-0 text-base leading-7 text-mm-muted"><strong>Last updated: December 29, 2026.</strong> These terms describe the conditions for using MoneyManner as a local-first personal finance application.</p></Card>
+      <div className="grid gap-4">
         {sections.map(section=>(
           <Card key={section.title}>
             <h2 className="mt-0 mb-4 text-xl font-semibold tracking-tight">{section.title}</h2>

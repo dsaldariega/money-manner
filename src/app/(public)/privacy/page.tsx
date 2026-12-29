@@ -11,7 +11,7 @@ const sections = [
     icon: <Database />,
     title: "Local storage",
     paragraphs: [
-      "MoneyManner stores financial records in IndexedDB in the browser profile where you use the app. Normal use does not require a MoneyManner account, Express API, Supabase database, or hosted financial-data service.",
+      "MoneyManner stores financial records in IndexedDB in the browser profile where you use the app. Normal use does not require a MoneyManner account or a hosted financial-data service (including an Express API or Supabase database).",
       "Demo Space uses a separate local database for fictional records. It is not included in personal JSON or Google Drive backups. Do not enter sensitive real financial information into the demo.",
       "People with access to your unlocked device and browser profile may be able to access the local app data. Use your device's security controls and avoid using MoneyManner on a shared or public browser profile.",
       "Clearing browser site data, removing the browser profile, or losing the device may permanently remove local records. Export backups regularly and keep them somewhere private."
@@ -56,10 +56,10 @@ const sections = [
 
 
 export default function PrivacyPage() {
-  return <div className="flex min-w-0 flex-col gap-6 @3xl:gap-8">
+  return <div className="mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-6 @3xl:gap-8">
     <PageHeader title="Privacy policy" description="How MoneyManner stores local records and how you can protect your data."/>
-    <Card><p className="m-0 text-base leading-relaxed text-mm-muted"><strong>Last updated: December 29, 2026.</strong> This product notice describes the local-first behavior of MoneyManner (formerly BudgetNest). The name change does not change how your financial records are stored. It is not legal advice.</p></Card>
-    <div className="grid gap-4 @3xl:grid-cols-2">{sections.map(section=><Card key={section.title}><div className="mb-4 flex items-center gap-3"><div className="grid size-10 shrink-0 place-items-center rounded-mm-control bg-mm-hover text-mm-primary">{section.icon}</div><h2 className="m-0 text-xl font-semibold tracking-tight">{section.title}</h2></div><div className="flex flex-col gap-3">{section.paragraphs.map(paragraph=><p key={paragraph} className="m-0 text-base leading-relaxed text-mm-muted">{paragraph}</p>)}</div></Card>)}</div>
+    <Card><p className="m-0 text-base leading-7 text-mm-muted"><strong>Last updated: December 29, 2026.</strong> This product notice describes the local-first behavior of MoneyManner (formerly BudgetNest). The name change does not change how your financial records are stored. It is not legal advice.</p></Card>
+    <div className="grid gap-4">{sections.map(section=><Card key={section.title}><div className="mb-4 flex items-center gap-3"><div className="grid size-10 shrink-0 place-items-center rounded-mm-control bg-mm-hover text-mm-primary">{section.icon}</div><h2 className="m-0 text-xl font-semibold tracking-tight">{section.title}</h2></div><div className="flex flex-col gap-3">{section.paragraphs.map(paragraph=><p key={paragraph} className="m-0 text-base leading-relaxed text-mm-muted">{paragraph}</p>)}</div></Card>)}</div>
     <Card><h2 className="m-0 text-base font-semibold">Protect your backups</h2><p className="mt-2 mb-4 text-base leading-relaxed text-mm-muted">Keep JSON and CSV exports in a private location. Anyone who obtains an unprotected export may be able to read the financial information it contains.</p><Link href="/settings" className="mm-focus inline-flex min-h-[44px] items-center rounded-mm-control border border-solid border-mm-control-border px-4 text-sm font-semibold text-mm-primary">Open Settings</Link></Card>
   </div>;
 }
