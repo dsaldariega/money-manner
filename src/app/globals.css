@@ -27,10 +27,12 @@
   --color-mm-progress-expense: var(--mm-progress-expense);
   --spacing-mm-control: 44px;
   --spacing-mm-field: 48px;
-  --spacing-mm-card: 20px;
-  --spacing-mm-card-wide: 24px;
-  --spacing-mm-section: 24px;
-  --spacing-mm-section-wide: 32px;
+  --spacing-mm-card: 16px;
+  --spacing-mm-card-wide: 16px;
+  --spacing-mm-section: 16px;
+  --spacing-mm-section-wide: 20px;
+  --spacing-mm-grid: 12px;
+  --spacing-mm-card-content: 12px;
   --color-mm-warning: var(--mm-warning);
   --color-mm-danger-text: var(--mm-danger-text);
   --color-mm-danger-surface: var(--mm-danger-surface);
@@ -180,16 +182,33 @@ html[data-theme="dark"] {
   .mm-accordion-content { animation: accordion-enter 180ms ease-out both; }
   dialog[open]::backdrop { animation: backdrop-enter 180ms ease-out both; }
   .mm-dialog-actions { position: sticky; bottom: 0; background: var(--mm-surface); padding-block: 1rem .25rem; border-top: 1px solid var(--mm-border); z-index: 1; }
-  .mm-filter-bar { border: 1px solid var(--mm-border); border-radius: var(--mm-radius-card); background: var(--mm-surface); padding: 1rem; }
+  .mm-filter-bar { border: 1px solid var(--mm-border); border-radius: var(--mm-radius-card); background: var(--mm-surface); padding: .75rem; }
   /* Native financial tables: a single flat frame and continuous, square-edged rows.
      Keep selectors scoped so other cards and form controls retain their visual identity. */
   .mm-table-frame {
+    box-sizing: border-box;
+    width: 100%;
     min-width: 0;
+    max-width: 100%;
     border: 1px solid var(--mm-border);
     border-radius: 4px;
     background: var(--mm-surface);
   }
+  /* Only intrinsically wide grids and chart plots receive a scroll viewport. */
+  .mm-table-scroll, .mm-chart-scroll {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    contain: inline-size;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(120,155,130,.55) transparent;
+  }
   .mm-table-scroll { background: var(--mm-surface); }
+  .mm-chart-scroll { padding-block-end: .25rem; }
+  .mm-table-scroll:focus-visible, .mm-chart-scroll:focus-visible { outline-offset: -2px; }
   .mm-data-table {
     width: 100%;
     border-collapse: separate;
@@ -228,7 +247,7 @@ html[data-theme="dark"] {
   .mm-data-table > .mm-table-body > tr > td > strong { font-weight: 600; }
   .mm-data-table .mm-table-action-danger { background: transparent; }
   .mm-data-table .mm-table-action-danger:hover { background: var(--mm-danger-surface); }
-  .mm-table-pagination { background: transparent; border-top: 1px solid var(--mm-border); }
+  .mm-table-pagination { width: 100%; min-width: 0; max-width: 100%; background: transparent; border-top: 1px solid var(--mm-border); }
   .mm-table-pagination select { color: var(--mm-text); background: var(--mm-surface); }
 }
 @keyframes popover-enter { from { opacity:0; translate:0 -5px; } to { opacity:1; translate:0 0; } }

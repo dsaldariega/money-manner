@@ -155,11 +155,11 @@ export function ActivityView() {
   const currentPage=summary.page,paginatedFiltered=items,todayCount=summary.todayCount;
 
 
-  return <div className="flex min-w-0 flex-col gap-6 @3xl:gap-8">
+  return <div className="flex w-full min-w-0 max-w-full flex-col gap-mm-section @3xl:gap-mm-section-wide">
     <PageHeader title="Activity Log" description="A clear timeline of the changes you make across MoneyManner." actions={<Button variant="secondary" busy={loading} onClick={()=>void load()}><RefreshCw className="size-4"/>Refresh activity</Button>}/>
     {error&&<div role="alert" className="rounded-mm-control bg-mm-danger-surface p-3 text-sm text-mm-danger-text">{error}</div>}
     <SummaryGrid><MetricCard title="Activities in selected period" values={[summary.total]} layout="inline" icon={<History className="size-5"/>}/><MetricCard title="Recorded today" values={[todayCount]} layout="inline"/></SummaryGrid>
-    <TablePanel toolbar={<div className="flex min-w-0 flex-col gap-3">
+    <TablePanel toolbar={<div className="flex min-w-0 flex-col gap-2.5">
     <SectionHeader title="Activity history" description="Review changes to your financial records."/>
     <FilterToolbar embedded label="Filter activity" fieldsClassName="@lg:grid-cols-[minmax(0,1fr)_180px_160px]">
       <Input label="Search activity" placeholder="Search activity" value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}}/>

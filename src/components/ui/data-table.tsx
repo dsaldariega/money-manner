@@ -24,8 +24,8 @@ export function TableCell({align="start",numeric=false,className,...props}:Omit<
 
 /** One rectangular table frame with an integrated toolbar, rows and footer. */
 export function TablePanel({children,toolbar,className}: {children:ReactNode;toolbar?:ReactNode;className?:string}){
- return <section className={cx("mm-table-frame min-w-0",className)}>
-  {toolbar!=null&&<div className="min-w-0 border-b border-mm-border p-4">{toolbar}</div>}
+ return <section className={cx("mm-table-frame w-full min-w-0 max-w-full",className)}>
+  {toolbar!=null&&<div className="w-full min-w-0 border-b border-mm-border p-3 @lg:p-4">{toolbar}</div>}
   {children}
  </section>;
 }
@@ -33,7 +33,7 @@ export function TablePanel({children,toolbar,className}: {children:ReactNode;too
 export function DataTable({headers,columns,children,label="Scrollable data table",className,density="comfortable",minWidth=560,loading=false,empty=false,emptyMessage="No matching records.",error,footer,embedded=false}:DataTableProps) {
  const cols:readonly DataTableColumn[]=columns??(headers??[]).map((header,i)=>({id:String(i),header}));
  const hasState=loading||Boolean(error)||empty;
- const content=<div tabIndex={0} role="region" aria-label={label} aria-busy={loading||undefined} className={cx("mm-focus mm-table-scroll min-w-0 overflow-auto",embedded||footer!=null?undefined:"mm-table-frame",className)}>
+ const content=<div tabIndex={0} role="region" aria-label={label} aria-busy={loading||undefined} className={cx("mm-focus mm-table-scroll w-full min-w-0 max-w-full overflow-auto",embedded||footer!=null?undefined:"mm-table-frame",className)}>
   <table style={{minWidth}} className="mm-data-table" data-density={density}>
    {columns&&<colgroup>{cols.map(column=><col key={column.id} style={column.width!==undefined?{width:column.width}:undefined}/>)}</colgroup>}
    <thead className="mm-table-head"><tr>{cols.map(column=><th key={column.id} scope="col" aria-sort={column.sort?.direction} className={cx("whitespace-nowrap",alignClass(column.align))}>
