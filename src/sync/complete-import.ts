@@ -1,6 +1,7 @@
 import { getLocalDatabase, type TransactionRecord, type LoanPaymentRecord, type TransferDirection, type LoanAllocationMethod } from "../database/local-database";
-import { fromMinorUnits, validateCanonicalSnapshot, type CanonicalRecord, type CanonicalSnapshot } from "./contract";
+import { fromMinorUnits, validateCompleteCanonicalSnapshot, type CanonicalRecord, type CanonicalSnapshot } from "./contract";
 import { currencyExponent } from "./adapters";
+import { createCompleteWebCanonicalSnapshot } from "./complete-adapters";
 
 const DATA_TABLES = ["accounts","categories","recurring_rules","transactions","budgets","goals","goal_contributions","subscriptions","subscriptionPayments","loans","loanPayments","activity","guestState"] as const;
 const RESTORE_TABLES = [...DATA_TABLES,"settings","syncChanges","syncConflicts"] as const;
@@ -19,7 +20,7 @@ const str = (r: CanonicalRecord, key: string, label: string) => {
 };
 const money = (r: CanonicalRecord, key: string, currency: string, label: string) => {
   const v = r[key];
-  if (!Number.isSafeInteger(v) || (v as number) < 0) throw new Error("Canonical " + label + " has invalid " + key + ".");
+  if (!Number.isSafeInteger(v) || (key !== "openingBalanceMinor" && (v as number) < 0)) throw new Error("Canonical " + label + " has invalid " + key + ".");
   return fromMinorUnits(v as number, currencyExponent(currency));
 };
 function categoryName(categories: Map<string, CanonicalRecord>, id: unknown, label: string) {
@@ -30,9 +31,8 @@ function categoryName(categories: Map<string, CanonicalRecord>, id: unknown, lab
   return str(category, "name", "category " + id);
 }
 
-export async function restoreCompleteWebCanonicalSnapshot(snapshot: CanonicalSnapshot): Promise<void> {
-  validateCanonicalSnapshot(snapshot);
-  const db = getLocalDatabase();
+function prepareRestore(snapshot: unknown) {
+  validateCompleteCanonicalSnapshot(snapshot);
   const c = snapshot.collections;
   const accounts = new Map((c.accounts ?? []).map(r => [r.id, r]));
   const categories = new Map((c.categories ?? []).map(r => [r.id, r]));
@@ -48,12 +48,12 @@ export async function restoreCompleteWebCanonicalSnapshot(snapshot: CanonicalSna
   const localRecurring = (c.recurring_rules ?? []).map(r => {
     const a=accounts.get(String(r.accountId)); if(!a) throw new Error("Recurring rule "+r.id+" references missing account.");
     const currency=str(a,"currencyCode","account "+a.id);
-    return { id:r.id,name:str(r,"name","recurring rule "+r.id),type:str(r,"type","recurring rule "+r.id) as "income"|"expense",amount:money(r,"amountMinor",currency,"recurring rule "+r.id),account_id:String(r.accountId),category_id:categoryName(categories,r.categoryId,"recurring rule "+r.id) ?? "",frequency:str(r,"frequency","recurring rule "+r.id) as "daily"|"weekly"|"monthly"|"yearly",interval_count:Number(r.intervalCount),start_date:str(r,"startDate","recurring rule "+r.id),next_occurrence_date:str(r,"nextOccurrenceDate","recurring rule "+r.id),end_date:typeof r.endDate==="string"?r.endDate:null,is_active:r.isActive===true,notes:typeof r.notes==="string"?r.notes:null,createdAt:r.createdAt,updatedAt:r.updatedAt,...deleted(r) };
+    return { id:r.id,name:str(r,"name","recurring rule "+r.id),type:str(r,"type","recurring rule "+r.id) as "income"|"expense",amount:money(r,"amountMinor",currency,"recurring rule "+r.id),account_id:String(r.accountId),category_id:str(r,"categoryId","recurring rule "+r.id),frequency:str(r,"frequency","recurring rule "+r.id) as "daily"|"weekly"|"monthly"|"yearly",interval_count:Number(r.intervalCount),start_date:str(r,"startDate","recurring rule "+r.id),next_occurrence_date:str(r,"nextOccurrenceDate","recurring rule "+r.id),end_date:typeof r.endDate==="string"?r.endDate:null,is_active:r.isActive===true,notes:typeof r.notes==="string"?r.notes:null,createdAt:r.createdAt,updatedAt:r.updatedAt,...deleted(r) };
   });
   const localTransactions: TransactionRecord[] = (c.transactions ?? []).map(r => {
     const a=accounts.get(String(r.accountId)); if(!a) throw new Error("Transaction "+r.id+" references missing account.");
     const currency=str(a,"currencyCode","account "+a.id); if(currencyExponent(currency)!==2) throw new Error("Transaction "+r.id+" uses "+currency+"; web transactions require two decimal places.");
-    return { id:r.id,account_id:String(r.accountId),transaction_type:str(r,"type","transaction "+r.id) as "income"|"expense"|"transfer",amount:money(r,"amountMinor",currency,"transaction "+r.id),category:categoryName(categories,r.categoryId,"transaction "+r.id),description:typeof r.description==="string"?r.description:null,transaction_date:str(r,"occurredAt","transaction "+r.id),transfer_group_id:typeof r.transferGroupId==="string"?r.transferGroupId:null,transfer_direction:transferDirection(r.transferDirection),createdAt:r.createdAt,updatedAt:r.updatedAt,...deleted(r) };
+    return { id:r.id,account_id:String(r.accountId),transaction_type:str(r,"type","transaction "+r.id) as "income"|"expense"|"transfer",amount:money(r,"amountMinor",currency,"transaction "+r.id),category:typeof r.webCategory==="string"||r.webCategory===null?r.webCategory:categoryName(categories,r.categoryId,"transaction "+r.id),description:typeof r.description==="string"?r.description:null,transaction_date:str(r,"occurredAt","transaction "+r.id),transfer_group_id:typeof r.transferGroupId==="string"?r.transferGroupId:null,transfer_direction:transferDirection(r.transferDirection),createdAt:r.createdAt,updatedAt:r.updatedAt,...deleted(r) };
   });
   const localBudgets=(c.budgets??[]).map(r=>{const a=accounts.get(String(r.accountId));if(!a)throw new Error("Budget "+r.id+" references missing account.");const currency=str(a,"currencyCode","account "+a.id);return{id:r.id,user_id:"local",account_id:String(r.accountId),name:str(r,"name","budget "+r.id),category:categoryName(categories,r.categoryId,"budget "+r.id)??"",amount:money(r,"amountMinor",currency,"budget "+r.id),period:str(r,"period","budget "+r.id) as "weekly"|"monthly"|"yearly"|"custom",start_date:str(r,"startDate","budget "+r.id),end_date:typeof r.endDate==="string"?r.endDate:null,createdAt:r.createdAt,updatedAt:r.updatedAt,...deleted(r)};});
   const localGoals=(c.savings_goals??[]).map(r=>{const a=accounts.get(String(r.accountId));if(!a)throw new Error("Goal "+r.id+" references missing account.");const currency=str(a,"currencyCode","account "+a.id);return{id:r.id,user_id:"local",account_id:String(r.accountId),name:str(r,"name","goal "+r.id),target_amount:money(r,"targetAmountMinor",currency,"goal "+r.id),current_amount:money(r,"currentAmountMinor",currency,"goal "+r.id),target_date:typeof r.targetDate==="string"?r.targetDate:null,status:str(r,"status","goal "+r.id) as "active"|"completed"|"paused",createdAt:r.createdAt,updatedAt:r.updatedAt,...deleted(r)};});
@@ -65,7 +65,27 @@ export async function restoreCompleteWebCanonicalSnapshot(snapshot: CanonicalSna
   const localActivity=(c.activity_logs??[]).map(r=>({id:r.id,action:str(r,"action","activity "+r.id),entity_type:typeof r.entityType==="string"?r.entityType:null,entity_id:typeof r.entityId==="string"?r.entityId:null,details:typeof r.details==="object"&&r.details!==null?r.details as Record<string,unknown>:{},created_at:typeof r.occurredAt==="string"?r.occurredAt:r.createdAt,createdAt:r.createdAt,updatedAt:r.updatedAt,...deleted(r)}));
   const localSettings=(c.app_settings??[]).map(r=>({id:str(r,"key","setting "+r.id),key:str(r,"key","setting "+r.id),value:r.value,createdAt:r.createdAt,updatedAt:r.updatedAt,...deleted(r)}));
 
+  return {localAccounts,localCategories,localRecurring,localTransactions,localBudgets,localGoals,localContributions,localLoans,localLoanPayments,localSubscriptions,localSubscriptionPayments,localActivity,localSettings};
+}
+
+/** Validate the complete web mapping before showing a restore confirmation. */
+export function validateWebRestore(value: unknown): asserts value is CanonicalSnapshot {
+  prepareRestore(value);
+}
+
+/** An optional synchronous safety-copy callback is run before clearing any records. */
+export async function restoreCompleteWebCanonicalSnapshot(snapshot: CanonicalSnapshot, onSafetyCopy?: (snapshot: CanonicalSnapshot) => void): Promise<void> {
+  const {localAccounts,localCategories,localRecurring,localTransactions,localBudgets,localGoals,localContributions,localLoans,localLoanPayments,localSubscriptions,localSubscriptionPayments,localActivity,localSettings} = prepareRestore(snapshot);
+  const db = getLocalDatabase();
   await db.transaction("rw",RESTORE_TABLES.map(name=>db.table(name)),async()=>{
+    if (onSafetyCopy) {
+      const counts = await Promise.all(DATA_TABLES.filter(name=>name!=="guestState").map(name=>db.table(name).count()));
+      const portableSettings = await db.settings.filter(row=>!["syncDeviceId","syncBaseline"].includes(row.key)).count();
+      if (counts.some(count=>count>0) || portableSettings>0) {
+        const safety = await createCompleteWebCanonicalSnapshot("web-"+crypto.randomUUID());
+        onSafetyCopy(safety);
+      }
+    }
     // JSON is a complete workspace restore, not an additive import. Clear every
     // supported local collection inside the same transaction so a failed restore
     // rolls back to the previous workspace instead of leaving partial data.

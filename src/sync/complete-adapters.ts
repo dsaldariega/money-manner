@@ -1,6 +1,6 @@
 import { getLocalDatabase, type AccountRecord, type CategoryRecord } from "../database/local-database";
 import { createWebCanonicalSnapshot, currencyExponent } from "./adapters";
-import { validateCanonicalSnapshot, type CanonicalRecord, type CanonicalSnapshot } from "./contract";
+import { validateCompleteCanonicalSnapshot, type CanonicalRecord, type CanonicalSnapshot } from "./contract";
 const stamp=(createdAt:string,updatedAt:string,deletedAt?:string)=>({createdAt,updatedAt,...(deletedAt?{deletedAt}:{})});
 function accountFor(rows:AccountRecord[],id:string,entity:string):AccountRecord{const a=rows.find(x=>x.id===id);if(!a)throw new Error(`${entity} references missing account ${id}.`);return a;}
 function minor(v:number,c:string,label:string):number{const e=currencyExponent(c),n=Math.round((v+Number.EPSILON)*10**e);if(!Number.isFinite(v)||!Number.isSafeInteger(n)||Math.abs(v*10**e-n)>1e-7)throw new Error(`${label} cannot be represented in ${c} minor units.`);return n;}
@@ -17,7 +17,7 @@ export async function createCompleteWebCanonicalSnapshot(deviceId:string,exporte
   await db.settings.put({id:"syncDeviceId",key:"syncDeviceId",value:stableDeviceId,createdAt:exportedAt,updatedAt:exportedAt});
  }
  return db.transaction("r", [db.accounts,db.categories,db.recurring_rules,db.transactions,db.budgets,db.goals,db.goal_contributions,db.loans,db.loanPayments,db.subscriptions,db.subscriptionPayments,db.activity,db.settings], async () => {
- const core=await createWebCanonicalSnapshot(stableDeviceId,["accounts","categories","transactions","budgets","savings_goals","goal_contributions"],exportedAt);
+ const core=await createWebCanonicalSnapshot(stableDeviceId,["accounts","categories","transactions","budgets","savings_goals","goal_contributions"],exportedAt,true);
  const accounts=await db.accounts.toArray(),categories=await db.categories.toArray();
  const recurringRules=await db.recurring_rules.toArray();
  const categoryIds=new Set(categories.map(category=>category.id));
@@ -41,6 +41,6 @@ export async function createCompleteWebCanonicalSnapshot(deviceId:string,exporte
  core.collections.subscription_payments=(await db.subscriptionPayments.toArray()).map(r=>{const sub=subMap.get(r.subscription_id);if(!sub)throw new Error(`Subscription payment ${r.id} references missing subscription.`);const a=accountFor(accounts,sub.account_id,`Subscription payment ${r.id}`);return{id:r.id,...stamp(r.createdAt,r.updatedAt,r.deletedAt),subscriptionId:r.subscription_id,amountMinor:minor(r.amount,a.currency,`Subscription payment ${r.id}`),billingDate:r.billing_date,paidAt:r.paid_date,notes:r.notes,currencyCode:a.currency.toUpperCase()};});
  core.collections.activity_logs=(await db.activity.toArray()).map(r=>({id:r.id,...stamp(r.createdAt,r.updatedAt,r.deletedAt),action:r.action,entityType:r.entity_type,entityId:r.entity_id,details:details(r.details),occurredAt:r.created_at}));
  core.collections.app_settings=(await db.settings.toArray()).filter(r=>!["syncDeviceId","syncBaseline"].includes(r.key)).map(r=>({id:r.key,...stamp(r.createdAt,r.updatedAt,r.deletedAt),key:r.key,value:r.value}));
- validateCanonicalSnapshot(core);return core
+ validateCompleteCanonicalSnapshot(core);return core
  });
 }

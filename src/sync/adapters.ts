@@ -75,7 +75,7 @@ export function webGoalContributionToCanonical(row:GoalContributionRecord,goals:
  return{...base(row),goalId:row.goal_id,amountMinor:money(row.amount,a.currency,`Contribution ${row.id}`),contributedAt:row.contributed_at,note:row.note};
 }
 /** Exports only normalized collections. Transaction/budget/goal references are bundled with dependencies. */
-export async function createWebCanonicalSnapshot(deviceId:string,collections:("accounts"|"categories"|"transactions"|"budgets"|"savings_goals"|"goal_contributions")[]=["accounts","categories","transactions","budgets","savings_goals","goal_contributions"],exportedAt=new Date().toISOString()):Promise<CanonicalSnapshot>{
+export async function createWebCanonicalSnapshot(deviceId:string,collections:("accounts"|"categories"|"transactions"|"budgets"|"savings_goals"|"goal_contributions")[]=["accounts","categories","transactions","budgets","savings_goals","goal_contributions"],exportedAt=new Date().toISOString(), preserveWebTransactions=false):Promise<CanonicalSnapshot>{
  if(!deviceId.trim())throw new Error("A stable device ID is required.");
  const needsAccounts=collections.some(x=>["transactions","budgets","savings_goals","goal_contributions"].includes(x));
  const needsCategories=collections.some(x=>["transactions","budgets"].includes(x));
@@ -87,7 +87,7 @@ export async function createWebCanonicalSnapshot(deviceId:string,collections:("a
  const goals=collections.includes("savings_goals")?await db.goals.toArray():[];
  if(collections.includes("accounts"))snapshot.collections.accounts=accounts.map(webAccountToCanonical);
  if(collections.includes("categories"))snapshot.collections.categories=categories.map(webCategoryToCanonical);
- if(collections.includes("transactions")){const rows=(await db.transactions.toArray()).filter(x=>!isPlatformLinkedTransaction(x.id));const mapped=rows.map(x=>webTransactionToCanonical(x,accounts,categories));assertCanonicalTransferPairs(mapped);snapshot.collections.transactions=mapped;}
+ if(collections.includes("transactions")){const rows=(await db.transactions.toArray()).filter(x=>preserveWebTransactions||!isPlatformLinkedTransaction(x.id));const mapped=rows.map(x=>({...webTransactionToCanonical(x,accounts,categories),...(preserveWebTransactions?{webCategory:x.category}:{})}));assertCanonicalTransferPairs(mapped);snapshot.collections.transactions=mapped;}
  if(collections.includes("budgets")){
   const budgets=await db.budgets.toArray();
   // Preserve legacy budget categories that were removed or renamed by adding

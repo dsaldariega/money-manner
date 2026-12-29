@@ -78,3 +78,8 @@ test("canonical validation rejects broken transfer pairs", () => {
   });
   assert.throws(() => validateCanonicalSnapshot(base), /Transfer group group-1/);
 });
+
+test("signed opening balances are valid but negative transaction amounts are not", () => {
+  assert.doesNotThrow(()=>validateCanonicalSnapshot(snapshot({accounts:[account("credit",-12345)]})));
+  assert.throws(()=>validateCanonicalSnapshot(snapshot({transactions:[{...account("expense"),amountMinor:-100}]})), /non-negative/);
+});

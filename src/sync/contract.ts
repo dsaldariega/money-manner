@@ -70,8 +70,8 @@ export function validateCanonicalSnapshot(value: unknown): asserts value is Cano
       ids.add(row.id);
       for (const [field, fieldValue] of Object.entries(row)) {
         if (MONEY_FIELDS.has(field) && fieldValue !== undefined &&
-            (!Number.isSafeInteger(fieldValue) || (fieldValue as number) < 0)) {
-          throw new Error(`Money field ${field} must be a non-negative safe integer in minor units.`);
+            (!Number.isSafeInteger(fieldValue) || (field !== "openingBalanceMinor" && (fieldValue as number) < 0))) {
+          throw new Error(`Money field ${field} must be ${field === "openingBalanceMinor" ? "a signed" : "a non-negative"} safe integer in minor units.`);
         }
       }
     }
@@ -148,6 +148,13 @@ export function validateCanonicalSnapshot(value: unknown): asserts value is Cano
       }
     }
   }
+}
+
+/** Partial snapshots are valid for sync, not for destructive replacement. */
+export function validateCompleteCanonicalSnapshot(value: unknown): asserts value is CanonicalSnapshot {
+  validateCanonicalSnapshot(value);
+  const missing = SYNC_COLLECTIONS.filter(name => !Object.prototype.hasOwnProperty.call(value.collections, name));
+  if (missing.length) throw new Error("Incomplete backup: missing collections " + missing.join(", ") + ". Export a complete JSON backup before restoring.");
 }
 
 /** Converts a decimal major-unit value into integer minor units without binary-float drift. */

@@ -2,7 +2,7 @@
 
 import { ChangeEvent, useEffect, useState } from "react";
 import {
-  Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
+  Alert, Box, Button, CircularProgress,
   MenuItem, Paper, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from "@mui/material";
 import {
@@ -13,8 +13,8 @@ import { getLocalDatabase } from "@/database";
 import { useThemeMode } from "@/components/theme-provider";
 import { GoogleDriveSyncManager } from "@/components/google-drive-sync-manager";
 import { createCompleteWebCanonicalSnapshot } from "@/sync/complete-adapters";
-import { restoreCompleteWebCanonicalSnapshot } from "@/sync/complete-import";
-import { validateCanonicalSnapshot } from "@/sync/contract";
+import { downloadJsonBackup as downloadBackup, MAX_BACKUP_BYTES, prepareBrowserRestore, restoreBrowserBackup } from "@/sync/browser-restore";
+import { BackupRestoreDialog } from "@/components/backup-restore-dialog";
 import { SuccessToast } from "@/components/success-toast";
 
 const currencies = [
@@ -26,17 +26,6 @@ const currencies = [
   { code: "INR", name: "Indian Rupee" },
 ];
 
-function downloadBackup(filename: string, value: unknown) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], {
-    type: "application/json;charset=utf-8",
-  }));
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  URL.revokeObjectURL(url);
-}
-
 export function LocalSettingsManager() {
   const { preference, setPreference } = useThemeMode();
   const [currency, setCurrency] = useState("PHP");
@@ -46,12 +35,12 @@ export function LocalSettingsManager() {
   const [exportingBackup, setExportingBackup] = useState(false);
   const [importingBackup, setImportingBackup] = useState(false);
   const [recordCounts, setRecordCounts] = useState<Record<string, number>>({});
-  const [pendingBackupFile, setPendingBackupFile] = useState<File | null>(null);
+  const [pendingBackup, setPendingBackup] = useState<(ReturnType<typeof prepareBrowserRestore> & { name: string }) | null>(null);
 
   useEffect(() => {
     let active = true;
     const db = getLocalDatabase();
-    void Promise.all([
+    const refresh = () => { void Promise.all([
       db.settings.get("defaultCurrency"),
       Promise.all(db.tables.filter(table => !["syncChanges", "syncConflicts", "guestState"].includes(table.name))
         .map(async table => [table.name, await table.count()] as const)),
@@ -61,8 +50,10 @@ export function LocalSettingsManager() {
       setRecordCounts(Object.fromEntries(counts));
     }).catch(cause => {
       if (active) setToast({ severity: "error", message: cause instanceof Error ? cause.message : "Unable to load settings." });
-    }).finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+    }).finally(() => { if (active) setLoading(false); }); };
+    refresh();
+    window.addEventListener("budgetnest:data-changed", refresh);
+    return () => { active = false; window.removeEventListener("budgetnest:data-changed", refresh); };
   }, []);
 
   async function saveCurrency(value: string) {
@@ -102,55 +93,31 @@ export function LocalSettingsManager() {
     }
   }
 
-  function chooseFullBackup(event: ChangeEvent<HTMLInputElement>) {
+  async function chooseFullBackup(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
-    if (!file) return;
-    setPendingBackupFile(file);
+    if (!file || importingBackup) return;
+    setImportingBackup(true);
+    setPendingBackup(null);
+    try {
+      if (file.size > MAX_BACKUP_BYTES) throw new Error("Choose a MoneyManner or legacy BudgetNest JSON backup no larger than 10 MB.");
+      const prepared = prepareBrowserRestore(JSON.parse(await file.text()) as unknown);
+      setPendingBackup({ ...prepared, name: file.name });
+    } catch (cause) {
+      setToast({ severity: "error", message: cause instanceof Error ? cause.message : "Unable to read backup." });
+    } finally { setImportingBackup(false); }
   }
 
   async function importFullBackup() {
-    const file = pendingBackupFile;
-    if (!file) return;
-    setPendingBackupFile(null);
+    if (!pendingBackup || importingBackup) return;
     setImportingBackup(true);
-    let safetyBackupCreated = false;
     try {
-      if (file.size > 10 * 1024 * 1024) {
-        throw new Error("Choose a MoneyManner or legacy BudgetNest JSON backup smaller than 10 MB.");
-      }
-      const parsed = JSON.parse(await file.text()) as unknown;
-      validateCanonicalSnapshot(parsed);
-
-      // Keep a downloadable safety copy before replacing an occupied workspace.
-      const db = getLocalDatabase();
-      const existingCount = (await Promise.all(
-        db.tables.filter(table => !["syncChanges", "syncConflicts", "guestState"].includes(table.name))
-          .map(table => table.count()),
-      )).reduce((sum, count) => sum + count, 0);
-      if (existingCount > 0) {
-        const deviceSetting = await db.settings.get("syncDeviceId");
-        const deviceId = typeof deviceSetting?.value === "string" && deviceSetting.value
-          ? deviceSetting.value : crypto.randomUUID();
-        const safetySnapshot = await createCompleteWebCanonicalSnapshot(deviceId);
-        downloadBackup("moneymanner-before-restore-" + new Date().toISOString().slice(0, 10) + ".json", safetySnapshot);
-        safetyBackupCreated = true;
-      }
-
-      await restoreCompleteWebCanonicalSnapshot(parsed);
-      window.dispatchEvent(new Event("budgetnest:data-changed"));
-      setToast({
-        severity: "success",
-        message: safetyBackupCreated
-          ? "Backup restored. A safety copy of your previous workspace was downloaded."
-          : "Backup restored successfully.",
-      });
+      const safety = await restoreBrowserBackup(pendingBackup.snapshot);
+      setPendingBackup(null);
+      setToast({ severity: "success", message: safety ? "Backup restored. Check your downloads for the safety copy." : "Backup restored successfully." });
     } catch (cause) {
-      const message = cause instanceof Error ? cause.message : "Unable to import the MoneyManner backup.";
-      setToast({ severity: "error", message });
-    } finally {
-      setImportingBackup(false);
-    }
+      setToast({ severity: "error", message: cause instanceof Error ? cause.message : "Unable to restore backup." });
+    } finally { setImportingBackup(false); }
   }
 
   const totalRecords = Object.values(recordCounts).reduce((sum, count) => sum + count, 0);
@@ -287,7 +254,7 @@ export function LocalSettingsManager() {
                     sx={{ minWidth: 0 }}
                   >
                     Restore JSON backup
-                    <input hidden type="file" accept=".json,application/json" onChange={chooseFullBackup} />
+                    <input hidden type="file" accept=".json,application/json" onChange={event => void chooseFullBackup(event)} />
                   </Button>
                 </Stack>
                 <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
@@ -309,7 +276,7 @@ export function LocalSettingsManager() {
           </Stack>
 
           <Alert severity="warning">
-            JSON backups replace the complete workspace when restored. Before replacing existing data, MoneyManner automatically downloads a safety backup of the current workspace. Portable JSON backups are not encrypted, so store them securely.
+            JSON backups replace the complete workspace when restored. Before replacing existing data, MoneyManner requests a safety download of the current workspace. Verify your saved backup before restoring. Portable JSON backups are not encrypted, so store them securely.
           </Alert>
           <Typography variant="caption" color="text.secondary">
             {totalRecords.toLocaleString()} records currently stored on this device across {Object.keys(recordCounts).length} collections. Backups include supported accounts, transactions, budgets, goals, recurring schedules, subscriptions, loans, payments, activity history, and portable preferences.
@@ -317,37 +284,7 @@ export function LocalSettingsManager() {
         </Stack>
       </Paper>
 
-      <Dialog
-        open={Boolean(pendingBackupFile)}
-        onClose={() => { if (!importingBackup) setPendingBackupFile(null); }}
-        fullWidth
-        maxWidth="sm"
-      >
-        <DialogTitle fontWeight={700}>Restore JSON backup?</DialogTitle>
-        <DialogContent>
-          <Typography color="text.secondary">
-            {pendingBackupFile
-              ? `You selected “${pendingBackupFile.name}”. MoneyManner will validate this backup and replace the current workspace with its contents.`
-              : ""}
-          </Typography>
-          <Alert severity="warning" sx={{ mt: 2 }}>
-            This will replace all current MoneyManner data, including accounts, transactions, budgets, goals, loans, subscriptions, and settings. If your workspace already has data, a safety JSON backup will be downloaded automatically before replacement.
-          </Alert>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2.5 }}>
-          <Button color="inherit" onClick={() => setPendingBackupFile(null)} disabled={importingBackup}>
-            Cancel
-          </Button>
-          <Button
-            variant="contained"
-            onClick={() => void importFullBackup()}
-            disabled={importingBackup || !pendingBackupFile}
-            startIcon={importingBackup ? <CircularProgress size={16} color="inherit" /> : <BackupRounded />}
-          >
-            {importingBackup ? "Restoring…" : "Restore workspace"}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      {pendingBackup && <BackupRestoreDialog source={pendingBackup.name} preview={pendingBackup.preview} busy={importingBackup} onCancel={() => setPendingBackup(null)} onConfirm={() => void importFullBackup()} />}
     </Stack>
   );
 }

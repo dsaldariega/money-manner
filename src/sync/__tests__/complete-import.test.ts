@@ -176,3 +176,42 @@ test("downloadable sample backup validates and restores a populated workspace", 
   await closeLocalDatabase();
   await Dexie.delete("BudgetNest");
 });
+
+
+test("partial backups and safety-copy failures cannot clear existing records; signed balances round-trip", async () => {
+  Object.defineProperty(globalThis, "window", { value: { dispatchEvent() {} }, configurable: true });
+  await closeLocalDatabase();
+  await Dexie.delete("BudgetNest");
+  const db = getLocalDatabase();
+  const now = "2026-12-02T00:00:00.000Z";
+  await db.accounts.put({ id:"debt",name:"Credit",account_type:"credit",currency:"PHP",opening_balance:-123.45,is_archived:false,createdAt:now,updatedAt:now });
+  const snapshot = await createCompleteWebCanonicalSnapshot("test-device", now);
+  assert.equal(snapshot.collections.accounts?.[0]?.openingBalanceMinor,-12345);
+  await assert.rejects(restoreCompleteWebCanonicalSnapshot({...snapshot,collections:{accounts:[]}}), /Incomplete backup/);
+  assert.equal((await db.accounts.get("debt"))?.opening_balance,-123.45);
+  await assert.rejects(restoreCompleteWebCanonicalSnapshot(snapshot,()=>{throw new Error("Safety copy failed");}), /Safety copy failed/);
+  assert.equal((await db.accounts.get("debt"))?.opening_balance,-123.45);
+  let safety: CanonicalSnapshot | undefined;
+  await restoreCompleteWebCanonicalSnapshot(snapshot,previous=>{safety=previous;});
+  assert.equal(safety?.collections.accounts?.[0]?.openingBalanceMinor,-12345);
+  assert.equal((await db.accounts.get("debt"))?.opening_balance,-123.45);
+  await closeLocalDatabase();
+  await Dexie.delete("BudgetNest");
+});
+
+test("complete web backup retains linked ledger rows and original category names", async () => {
+  Object.defineProperty(globalThis, "window", { value: { dispatchEvent() {} }, configurable: true });
+  await closeLocalDatabase();
+  await Dexie.delete("BudgetNest");
+  const db = getLocalDatabase();
+  const now = "2026-12-02T00:00:00.000Z";
+  await db.accounts.put({id:"cash",name:"Cash",account_type:"cash",currency:"PHP",opening_balance:1000,is_archived:false,createdAt:now,updatedAt:now});
+  await db.transactions.put({id:"goal-contribution-test",account_id:"cash",transaction_type:"expense",amount:50,category:"Savings",description:"Savings goal",transaction_date:"2026-12-01",transfer_group_id:null,transfer_direction:null,createdAt:now,updatedAt:now});
+  const snapshot = await createCompleteWebCanonicalSnapshot("test-device",now);
+  assert.equal(snapshot.collections.transactions?.length,1);
+  await restoreCompleteWebCanonicalSnapshot(snapshot);
+  assert.equal((await db.transactions.get("goal-contribution-test"))?.amount,50);
+  assert.equal((await db.transactions.get("goal-contribution-test"))?.category,"Savings");
+  await closeLocalDatabase();
+  await Dexie.delete("BudgetNest");
+});

@@ -39,7 +39,7 @@ Important limitations:
 
 - JSON backups are **not encrypted**. Anyone who obtains an unprotected backup file may be able to read its financial records.
 - Drive backup is not automatic, scheduled, or live synchronization.
-- Drive restore validates and previews the selected backup and currently requires an empty local web workspace.
+- Local and Drive restore both validate and preview a complete backup, require confirmation, and request a safety download before replacing an occupied workspace. Always verify a separate backup before restoring.
 - Disconnecting Google Drive does not delete local browser data.
 - Mobile SQLite backup/restore parity is not implied by the web Drive workflow.
 
@@ -47,7 +47,7 @@ Important limitations:
 
 The public brand and repository name changed to MoneyManner. Existing database identifiers, backup formats (`budgetnest.sync-snapshot`), browser preference keys, and Google Drive folder and filename conventions remain unchanged for compatibility. A new browser origin has separate IndexedDB storage: export a backup from the old origin and restore it on the new origin only after the migration workflow has been validated. Do not delete or redirect the old origin before users can access their existing data.
 
-The Tailwind CSS migration, backup hardening, analytics, and production domain cutover are separate planned phases. The current development branch still uses Material UI.
+The Tailwind CSS migration, analytics, and production domain cutover are separate planned phases. The current development branch still uses Material UI.
 
 ## Tech stack
 

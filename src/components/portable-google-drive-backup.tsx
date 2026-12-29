@@ -2,26 +2,17 @@
 
 import { useEffect, useState } from "react";
 import {
-  Alert, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
+  Alert, Button, CircularProgress,
   Box, Paper, Stack, Typography,
 } from "@mui/material";
 import { CloudDownloadRounded, CloudUploadRounded } from "@mui/icons-material";
 import { createCompleteWebCanonicalSnapshot } from "@/sync/complete-adapters";
-import { restoreCompleteWebCanonicalSnapshot } from "@/sync/complete-import";
-import { createCanonicalBackupPreview, type CanonicalBackupPreview } from "@/sync/backup-preview";
-import type { CanonicalSnapshot } from "@/sync/contract";
+import { prepareBrowserRestore, restoreBrowserBackup } from "@/sync/browser-restore";
+import { BackupRestoreDialog } from "@/components/backup-restore-dialog";
 import {
   downloadPortableBudgetNestBackup, listPortableBudgetNestBackups, uploadPortableBudgetNestBackup,
   type DriveFile, type DriveFolder,
 } from "@/sync/google-drive";
-
-const collectionLabels: Record<string, string> = {
-  accounts: "Accounts", categories: "Categories", recurring_rules: "Recurring schedules",
-  transactions: "Transactions", budgets: "Budgets", savings_goals: "Savings goals",
-  goal_contributions: "Goal contributions", subscriptions: "Subscriptions",
-  subscription_payments: "Subscription payments", loans: "Loans", loan_payments: "Loan payments",
-  activity_logs: "Activity history", app_settings: "Portable settings",
-};
 
 export function PortableGoogleDriveBackup({ token }: { token: string }) {
   const [busy, setBusy] = useState(false);
@@ -30,8 +21,7 @@ export function PortableGoogleDriveBackup({ token }: { token: string }) {
   const [folder, setFolder] = useState<DriveFolder | null>(null);
   const [files, setFiles] = useState<DriveFile[]>([]);
   const [selectedId, setSelectedId] = useState("");
-  const [pendingSnapshot, setPendingSnapshot] = useState<CanonicalSnapshot | null>(null);
-  const [preview, setPreview] = useState<CanonicalBackupPreview | null>(null);
+  const [pending, setPending] = useState<(ReturnType<typeof prepareBrowserRestore> & { name: string }) | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -73,9 +63,8 @@ export function PortableGoogleDriveBackup({ token }: { token: string }) {
     setStatus("");
     try {
       const value = await downloadPortableBudgetNestBackup(token, selectedId);
-      const nextPreview = createCanonicalBackupPreview(value);
-      setPendingSnapshot(value as CanonicalSnapshot);
-      setPreview(nextPreview);
+      const prepared = prepareBrowserRestore(value);
+      setPending({ ...prepared, name: files.find(file => file.id === selectedId)?.name ?? "Google Drive backup" });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to prepare the Google Drive backup.");
     } finally {
@@ -84,16 +73,14 @@ export function PortableGoogleDriveBackup({ token }: { token: string }) {
   }
 
   async function confirmImport() {
-    if (!pendingSnapshot || busy) return;
+    if (!pending || busy) return;
     setBusy(true);
     setError("");
     setStatus("");
     try {
-      await restoreCompleteWebCanonicalSnapshot(pendingSnapshot);
-      window.dispatchEvent(new Event("budgetnest:data-changed"));
-      setStatus("Google Drive backup imported into this empty workspace.");
-      setPendingSnapshot(null);
-      setPreview(null);
+      const safety = await restoreBrowserBackup(pending.snapshot);
+      setStatus(safety ? "Google Drive backup restored. Check your downloads for the safety copy." : "Google Drive backup restored successfully.");
+      setPending(null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to import the Google Drive backup.");
     } finally {
@@ -103,8 +90,7 @@ export function PortableGoogleDriveBackup({ token }: { token: string }) {
 
   function cancelImport() {
     if (busy) return;
-    setPendingSnapshot(null);
-    setPreview(null);
+    setPending(null);
   }
 
   return (
@@ -165,34 +151,7 @@ export function PortableGoogleDriveBackup({ token }: { token: string }) {
         </Stack>
       </Box>
 
-      <Dialog open={Boolean(pendingSnapshot && preview)} onClose={cancelImport} fullWidth maxWidth="sm">
-        <DialogTitle>Review Google Drive backup</DialogTitle>
-        <DialogContent dividers>
-          {preview && (
-            <Stack spacing={1.5}>
-              <Alert severity="warning">
-                This backup can only be restored into an empty MoneyManner workspace. Review its contents before continuing.
-              </Alert>
-              <Typography variant="body2"><strong>Backup date:</strong> {new Date(preview.exportedAt).toLocaleString()}</Typography>
-              <Typography variant="body2"><strong>Source device:</strong> {preview.deviceId}</Typography>
-              <Typography variant="body2"><strong>Total records:</strong> {preview.totalRecords}</Typography>
-              <Typography variant="subtitle2">Included data</Typography>
-              {preview.collections.length ? preview.collections.map(item => (
-                <Stack key={item.name} direction="row" justifyContent="space-between">
-                  <Typography variant="body2">{collectionLabels[item.name] ?? item.name}</Typography>
-                  <Typography variant="body2" fontWeight={600}>{item.count}</Typography>
-                </Stack>
-              )) : <Typography variant="body2" color="text.secondary">This backup contains no records.</Typography>}
-            </Stack>
-          )}
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={cancelImport} disabled={busy}>Cancel</Button>
-          <Button variant="contained" onClick={() => void confirmImport()} disabled={busy || !pendingSnapshot}>
-            {busy ? "Importing…" : "Confirm import"}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      {pending && <BackupRestoreDialog source={pending.name} preview={pending.preview} busy={busy} onCancel={cancelImport} onConfirm={() => void confirmImport()} />}
     </Stack>
   );
 }
