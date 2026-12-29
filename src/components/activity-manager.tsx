@@ -164,11 +164,11 @@ export function ActivityManager() {
   ).length;
 
 
-  return <div className="flex min-w-0 flex-col gap-5">
+  return <div className="flex min-w-0 flex-col gap-6 @3xl:gap-8">
     <PageHeader title="Activity Log" description="A clear timeline of the changes you make across MoneyManner." actions={<Button variant="secondary" busy={loading} onClick={()=>void load()}><RefreshCw className="size-4"/>Refresh activity</Button>}/>
     {error&&<div role="alert" className="rounded-mm-control bg-mm-danger-surface p-3 text-sm text-mm-danger-text">{error}</div>}
-    <div className="grid gap-3 sm:grid-cols-2">{[["Activities in selected period",items.length],["Recorded today",todayCount]].map(([label,value])=><Card key={label}><div className="text-xs text-mm-muted">{label}</div><div className="mt-1 text-2xl font-bold tabular-nums">{value}</div></Card>)}</div>
-    <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_180px_160px]">
+    <div className="grid gap-4 @lg:grid-cols-2">{[["Activities in selected period",items.length],["Recorded today",todayCount]].map(([label,value])=><Card key={label}><div className="text-xs text-mm-muted">{label}</div><div className="mt-1 text-mm-figure font-bold tracking-tight tabular-nums">{value}</div></Card>)}</div>
+    <div className="mm-filter-bar grid gap-3 @lg:grid-cols-[minmax(0,1fr)_180px_160px]">
       <Input label="Search activity" placeholder="Search activity" value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}}/>
       <Select label="Activity type" value={entityFilter} onChange={e=>{setEntityFilter(e.target.value);setPage(0);}}><option value="all">All activity</option>{["account","transaction","budget","goal","loan","subscription","recurring"].map(value=><option key={value} value={value}>{titleCase(value)}</option>)}</Select>
       <Select label="Date range" value={periodFilter} onChange={e=>{setPeriodFilter(e.target.value);setPage(0);}}>{[["7","Last 7 days"],["30","Last 30 days"],["90","Last 90 days"],["365","Last year"],["all","All available"]].map(([value,label])=><option key={value} value={value}>{label}</option>)}</Select>
