@@ -458,7 +458,9 @@ export function TransactionsManager() {
     [accounts],
   );
   const activeAccounts = accounts.filter((a) => !a.is_archived);
-  const filtered = useMemo(()=>transactions.filter((t) => {
+  // Filter a new array; allow React Compiler to infer caching instead of forcing a manual memo boundary.
+  const query=search.toLowerCase();
+  const filtered = transactions.filter((t) => {
     const account = accountById.get(t.account_id);
     const text = [t.category, t.description, account?.name]
       .join(" ")
@@ -468,9 +470,9 @@ export function TransactionsManager() {
       (accountFilter === "all" || t.account_id === accountFilter) &&
       (monthFilter === "all" ||
         t.transaction_date.slice(0, 7) === monthFilter) &&
-      (!search || text.includes(search.toLowerCase()))
+      (!query || text.includes(query))
     );
-  }).sort((a,b)=>b.transaction_date.localeCompare(a.transaction_date)||b.created_at.localeCompare(a.created_at)),[transactions,accountById,typeFilter,accountFilter,monthFilter,search]);
+  }).sort((a,b)=>b.transaction_date.localeCompare(a.transaction_date)||b.created_at.localeCompare(a.created_at));
   const pageCount = Math.max(1, Math.ceil(filtered.length / rowsPerPage));
   const currentPage = Math.min(page, pageCount - 1);
   const paginatedFiltered = filtered.slice(currentPage * rowsPerPage, (currentPage + 1) * rowsPerPage);

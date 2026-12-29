@@ -7,7 +7,13 @@ export function ActionMenu({label,children}:{label:string;children:(close:()=>vo
   const [open,setOpen]=useState(false);
   const root=useRef<HTMLDivElement>(null);
   const trigger=useRef<HTMLButtonElement>(null);
-  const close=()=>{setOpen(false);trigger.current?.focus();};
+  const wasOpen=useRef(false);
+  // The render callback only receives a state update; refs stay in effects and event handlers.
+  const close=()=>setOpen(false);
+  useEffect(()=>{
+    if(wasOpen.current&&!open&&document.activeElement===document.body)trigger.current?.focus();
+    wasOpen.current=open;
+  },[open]);
   useEffect(()=>{
     if(!open)return;
     const pointer=(event:PointerEvent)=>{if(event.target instanceof Node&&!root.current?.contains(event.target))setOpen(false);};
