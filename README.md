@@ -49,7 +49,7 @@ Important limitations:
 
 The public brand and repository name changed to MoneyManner. Existing database identifiers, backup formats (`budgetnest.sync-snapshot`), browser preference keys, and Google Drive folder and filename conventions remain unchanged for compatibility. A new browser origin has separate IndexedDB storage: export a backup from the old origin and restore it on the new origin only after the migration workflow has been validated. Do not delete or redirect the old origin before users can access their existing data.
 
-The development branch uses Tailwind CSS v4 and Lucide across all pages; Material UI and Emotion have been removed. Build and browser validation, analytics and production domain cutover remain separate steps.
+The development branch uses Tailwind CSS v4 and Lucide across all pages; Material UI and Emotion have been removed. Current public brand assets live in `public/brand/`, and the Next.js application icon lives in `src/app/icon.svg`. Unreferenced historical artwork was removed from the active source tree; Git history retains the previous versions. Build and browser validation, analytics and production domain cutover remain separate steps.
 
 ## Tech stack
 
