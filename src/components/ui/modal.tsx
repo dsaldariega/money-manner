@@ -17,6 +17,7 @@ export function Modal({ titleId, children, onClose, className, busy = false, dra
     return () => {
       closing.current?.cancel();
       closing.current=null;
+      dialog.inert=false;
       dialog.close();
       if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
     };

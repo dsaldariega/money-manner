@@ -54,3 +54,22 @@ test("demo generation and reset never replace personal records; backup is guarde
  assert.equal((await getLocalDatabase().accounts.get("real-account"))?.opening_balance,12345);
  assert.equal(await getLocalDatabase().accounts.count(),1);
 });
+
+test("all approved demo sizes preserve exact ledger count and unique linked identifiers",()=>{
+ for(const size of [750,2000,10000] as const){
+  const data=buildDemoData(new Date(2026,11,29,12),size);
+  assert.equal(data.transactions.length,size);
+  const entries=new Map(data.transactions.map(row=>[row.id,row]));
+  assert.equal(entries.size,size);
+  for(const row of data.transactions.filter(row=>row.transfer_direction==="out")){
+   assert.equal(entries.get(row.transfer_group_id+"-in")?.amount,row.amount);
+  }
+  for(const row of data.contributions)assert.equal(entries.get("goal-contribution-"+row.id)?.amount,row.amount);
+ }
+});
+test("opening an existing demo with another size does not replace it",async()=>{
+ const now=new Date(2026,11,29,12);
+ assert.equal((await generateDemoData(false,now,750)).transactions,750);
+ assert.deepEqual(await generateDemoData(false,now,2000),{generated:false,transactions:750});
+ assert.equal((await generateDemoData(true,now,2000)).transactions,2000);
+});

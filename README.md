@@ -19,7 +19,9 @@ The web app is built with **Next.js, React, TypeScript, Tailwind CSS, Lucide, an
 - **Reports** — review income, expenses, net cash flow, category breakdowns, and monthly trends. Each currency is reported separately; no foreign-exchange conversion is applied.
 - **Activity and notifications** — review local activity history and in-app feedback.
 - **Import and export** — import/export supported transaction CSV files and create or restore complete versioned JSON backups.
-- **Appearance** — choose light, dark, or system appearance.
+- **Appearance** — choose light, dark, or system appearance (default for new users).
+- **Demo Space** — isolated fictional workspaces with 750, 2,000 or 10,000 ledger entries. Existing demo data is retained until an explicit reset.
+- **Planned activity** — future-dated entries remain visible but do not count toward actual balances, budget spending or reporting until their dates.
 
 ## Data storage and privacy
 
@@ -144,4 +146,4 @@ The production-only Analytics component is integrated using @vercel/analytics 2.
 
 ## Phase 8 verification
 
-Before releasing, complete the local lint, typecheck, test and production build checks. See `docs/architecture/moneymanner-phase-8-final-verification.md`. Transactions CSV exports are spreadsheet-safe and include a version marker; JSON backups remain the full-fidelity format. Populated workspace restore requires selecting a verified safety copy of the current records. Legacy loans remain tracker-only until separately reconciled.
+Before releasing, complete the local lint, typecheck, test and production build checks. See `docs/architecture/moneymanner-phase-8-11-regression-verification.md` for the current release checklist and `docs/architecture/moneymanner-phase-8-final-verification.md` for earlier verification notes. Transactions CSV exports are spreadsheet-safe and include a version marker; JSON backups remain the full-fidelity format. Populated workspace restore requires selecting a verified safety copy of the current records. Legacy loans remain tracker-only until separately reconciled.

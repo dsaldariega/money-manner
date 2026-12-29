@@ -51,3 +51,10 @@ test("monthly trend is year-to-date and does not merge different currencies", ()
     { month: "2026-12", currency: "USD", income: 0, expenses: 10 },
   ]);
 });
+
+test("shared reporting periods handle leap month and inclusive 90 days",()=>{
+ const now=new Date(2024,2,1,12);
+ assert.deepEqual(getReportRange("lastMonth",now),{start:"2024-02-01",end:"2024-02-29"});
+ assert.deepEqual(getReportRange("90days",now),{start:"2023-12-03",end:"2024-03-01"});
+ assert.deepEqual(getReportRange("all",now),{start:"0001-01-01",end:"2024-03-01"});
+});

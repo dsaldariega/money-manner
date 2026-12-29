@@ -225,7 +225,7 @@ test("account deletion tombstones account-owned records and both sides of transf
   const { deleteLocalAccount } = await import("../account-repository");
   const impact = await deleteLocalAccount(account.id);
   assert.deepEqual(impact, {
-    transactions: 3, budgets: 1, goals: 1, goalContributions: 1,
+    transactions: 3, pairedTransfers: 1, otherAccounts: [other.name+" ("+other.currency+")"], budgets: 1, goals: 1, goalContributions: 1,
     loans: 1, loanPayments: 1, subscriptions: 1, subscriptionPayments: 1, recurringRules: 1,
   });
   assert.ok((await db.accounts.get(account.id))?.deletedAt);
@@ -395,4 +395,35 @@ test("stale subscription dialog cannot record the next billing cycle",async()=>{
  await saveLocalSubscriptionPayment(sub.id,payment);
  await assert.rejects(saveLocalSubscriptionPayment(sub.id,payment),/changed since this dialog opened/);
  assert.equal(await getLocalDatabase().subscriptionPayments.where("subscription_id").equals(sub.id).count(),1);
+});
+
+test("archive blocks active commitments and resuming a paused goal on an archived account",async()=>{
+ const {updateLocalAccount,updateLocalGoal}=await import("../repository");
+ const account=await saveLocalAccount({name:"Archive test",account_type:"bank",currency:"PHP",opening_balance:1000,is_archived:false},false);
+ const goal=await saveLocalGoal({user_id:"local",account_id:account.id,name:"Goal",target_amount:500,current_amount:0,target_date:null,status:"active"});
+ await assert.rejects(updateLocalAccount(account.id,{is_archived:true}),/active commitments/i);
+ assert.equal((await getLocalDatabase().accounts.get(account.id))?.is_archived,false);
+ await updateLocalGoal(goal.id,{status:"paused"});
+ await updateLocalAccount(account.id,{is_archived:true});
+ await assert.rejects(updateLocalGoal(goal.id,{status:"active"}),/restore the linked account/i);
+ await updateLocalAccount(account.id,{is_archived:false});
+ assert.equal((await updateLocalGoal(goal.id,{status:"active"})).status,"active");
+});
+test("future goal contribution does not complete actual goal",async()=>{
+ const account=await saveLocalAccount({name:"Cash",account_type:"cash",currency:"PHP",opening_balance:500,is_archived:false},false);
+ const goal=await saveLocalGoal({user_id:"local",account_id:account.id,name:"Goal",target_amount:100,current_amount:0,target_date:null,status:"active"});
+ const future=new Date();future.setDate(future.getDate()+7);
+ const {localLedgerDate}=await import("../../domain/ledger-kind");
+ const item=await saveLocalGoalContribution({goal_id:goal.id,amount:100,contributed_at:localLedgerDate(future),note:null});
+ assert.equal((await getLocalDatabase().goals.get(goal.id))?.status,"active");
+ assert.equal((await getLocalDatabase().transactions.get("goal-contribution-"+item.id))?.amount,100);
+});
+test("indexed notification expenses exclude future, tombstoned and unrelated rows",async()=>{
+ const {listLocalBudgetExpenses}=await import("../repository");
+ const db=getLocalDatabase(),stamp="2026-12-01T12:00:00Z";
+ const row={account_id:"cash",transaction_type:"expense" as const,category:"Food",amount:10,description:null,transfer_group_id:null,transfer_direction:null,createdAt:stamp,updatedAt:stamp};
+ await db.transactions.bulkAdd([{...row,id:"actual",transaction_date:"2026-12-02"},{...row,id:"future",transaction_date:"2026-12-31"},{...row,id:"deleted",transaction_date:"2026-12-02",deletedAt:stamp},{...row,id:"other",account_id:"other",transaction_date:"2026-12-02"},{...row,id:"income",transaction_type:"income",transaction_date:"2026-12-02"}]);
+ const budget={account_id:"cash",category:"Food",period:"monthly" as const,start_date:"2026-12-01",end_date:null};
+ assert.deepEqual((await listLocalBudgetExpenses([budget],"2026-12-10")).map(row=>row.id),["actual"]);
+ assert.deepEqual(await listLocalBudgetExpenses([],"2026-12-10"),[]);
 });

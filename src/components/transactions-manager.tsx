@@ -420,10 +420,10 @@ export function TransactionsManager() {
   }
 
   async function confirmImport() {
+    if(!importPlan||importing)return;
     setImporting(true);
     setError("");
     try {
-      if(!importPlan)return;
       const selected=importPlan.units.filter(unit=>!unit.potentialDuplicate||reviewedKeys.includes(unit.key));
       const {imported,skipped}=await importLocalTransactionBatch(selected.flatMap(unit=>unit.rows),reviewedKeys);
       const previewSkipped=importPlan.exactDuplicates+importPlan.units.filter(unit=>unit.potentialDuplicate&&!reviewedKeys.includes(unit.key)).reduce((total,unit)=>total+unit.rows.length,0);

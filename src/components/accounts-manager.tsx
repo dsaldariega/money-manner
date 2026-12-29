@@ -102,6 +102,7 @@ function AccountDialog({
     if (!Number.isFinite(balance))
       return setFormError("Enter a valid starting balance.");
 
+    setFormError("");
     onSave({ ...form, name, opening_balance: String(balance) });
   }
 

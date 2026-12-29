@@ -272,6 +272,7 @@ export async function updateLocalLoan(id:string,patch:Partial<Omit<import("./loc
   if(payments.length&&changed)throw new Error("Loan calculation details cannot be changed after repayments have been recorded.");
   if(changed||patch.name!==undefined)await validateLoan(next,next.account_id===existing.account_id);
   if(!["active","paused","paid"].includes(next.status))throw new Error("Invalid loan status.");
+  if(next.status==="active"&&(existing.status!=="active"||next.account_id!==existing.account_id)){const account=await db.accounts.get(next.account_id);if(!account||account.deletedAt||account.is_archived)throw new Error("Restore the linked account before activating this loan.");}
   if(next.status==="paid"&&existing.status!=="paid"&&!loanIsPaid(calcLoan(next),calculateLoanPaymentState(calcLoan(next),payments.map(calcPayment))))throw new Error("The remaining loan obligation must be settled before marking it as paid.");
   const row=await new LocalRepository(db.loans).update(id,{...patch,...(changed?{due_date:calculateLoanDueDate(next.start_date,next.term_months)}:{})});await syncLoanDisbursement(row,timestamp());return row;
  });
@@ -356,8 +357,11 @@ export async function saveLocalSubscription(input:SubscriptionInput){
  await recordLocalActivity("subscription.created","subscription",row.id,{name:row.name});return row;
 }
 export async function updateLocalSubscription(id:string,patch:Partial<Omit<import("./local-database").SubscriptionRecord,"id"|"createdAt"|"updatedAt">>){
- const db=getLocalDatabase(),existing=await db.subscriptions.get(id);
+ const db=getLocalDatabase();
+ const row=await db.transaction("rw",db.accounts,db.subscriptions,db.subscriptionPayments,async()=>{
+ const existing=await db.subscriptions.get(id);
  if(!existing||existing.deletedAt)throw new Error("Subscription was not found.");
+ if(patch.is_active===true&&!existing.is_active){const account=await db.accounts.get(patch.account_id??existing.account_id);if(!account||account.deletedAt||account.is_archived)throw new Error("Restore the linked account before resuming this subscription.");}
  if(patch.account_id){const account=await db.accounts.get(patch.account_id);if(!account||account.deletedAt||account.is_archived)throw new Error("Choose an active account.");}
  if(patch.amount!==undefined||patch.account_id!==undefined){const account=await db.accounts.get(patch.account_id??existing.account_id);if(!account||account.deletedAt)throw new Error("Choose an active account.");assertCurrencyAmount(patch.amount??existing.amount,account.currency,"Subscription amount");}
  if(patch.billing_frequency!==undefined&&!["weekly","monthly","quarterly","yearly"].includes(patch.billing_frequency))throw new Error("Invalid billing frequency.");
@@ -367,7 +371,8 @@ export async function updateLocalSubscription(id:string,patch:Partial<Omit<impor
  if(payments.length&&((patch.account_id&&patch.account_id!==existing.account_id)||(patch.category!==undefined&&patch.category!==existing.category)))throw new Error("Linked account and category cannot be changed after payments have been recorded.");
  const nextDate=patch.next_billing_date??existing.next_billing_date;
  const anchor=nextDate!==existing.next_billing_date?subscriptionBillingAnchor(nextDate):existing.billing_anchor_day??subscriptionBillingAnchor(nextDate);
- const row=await new LocalRepository(db.subscriptions).update(id,{...patch,billing_anchor_day:anchor});
+ return new LocalRepository(db.subscriptions).update(id,{...patch,billing_anchor_day:anchor});
+ });
  await recordLocalActivity(patch.is_active!==undefined?"subscription.status_updated":"subscription.updated","subscription",row.id,{name:row.name,is_active:row.is_active});return row;
 }
 export async function removeLocalSubscription(id:string){
@@ -468,9 +473,13 @@ export async function saveLocalRecurringRule(input: RecurringRuleInput) {
   return record;
 }
 export async function setLocalRecurringRuleActive(id: string, active: boolean) {
-  const db = getLocalDatabase(), existing = await db.recurring_rules.get(id);
-  if (!existing || existing.deletedAt) throw new Error("Recurring schedule was not found.");
-  await db.recurring_rules.put({ ...existing, is_active: active, updatedAt: timestamp() });
+  const db = getLocalDatabase();
+  const existing=await db.transaction("rw",db.accounts,db.recurring_rules,async()=>{
+   const row=await db.recurring_rules.get(id);
+   if(!row||row.deletedAt)throw new Error("Recurring schedule was not found.");
+   if(active){const account=await db.accounts.get(row.account_id);if(!account||account.deletedAt||account.is_archived)throw new Error("Restore the linked account before resuming this schedule.");}
+   await db.recurring_rules.put({...row,is_active:active,updatedAt:timestamp()});return row;
+  });
   await recordLocalActivity(active ? "recurring.resumed" : "recurring.paused", "recurring", id, { name: existing.name });
 }
 export async function removeLocalRecurringRule(id: string) {
@@ -653,12 +662,16 @@ export async function saveLocalGoal(input: GoalInput) {
   return row;
 }
 export async function updateLocalGoal(id: string, patch: Partial<Omit<import("./local-database").GoalRecord, "id" | "createdAt" | "updatedAt">>) {
-  const db=getLocalDatabase(),existing=await db.goals.get(id);if(!existing||existing.deletedAt)throw new Error("Goal not found.");
+  const db=getLocalDatabase();
+  const row=await db.transaction("rw",db.accounts,db.goals,db.goal_contributions,async()=>{
+  const existing=await db.goals.get(id);if(!existing||existing.deletedAt)throw new Error("Goal not found.");
   const next={...existing,...patch},account=await db.accounts.get(next.account_id);if(!account||account.deletedAt||(account.is_archived&&next.account_id!==existing.account_id))throw new Error("Choose an active account.");
+  if(next.status==="active"&&existing.status!=="active"&&account.is_archived)throw new Error("Restore the linked account before resuming this goal.");
   if(!next.name.trim()||next.current_amount>next.target_amount||!["active","paused","completed"].includes(next.status))throw new Error("Enter valid savings goal details.");
   assertCurrencyAmount(next.target_amount,account.currency,"Goal target");assertCurrencyAmount(next.current_amount,account.currency,"Starting savings",true);if(next.target_date)assertValidTransactionDate(next.target_date,"target date");
   if(next.account_id!==existing.account_id&&(await db.goal_contributions.where("goal_id").equals(id).toArray()).some(p=>!p.deletedAt))throw new Error("The linked account cannot be changed after contributions have been recorded.");
-  const row = await new LocalRepository(db.goals).update(id, patch);
+  return new LocalRepository(db.goals).update(id, patch);
+  });
   await recordLocalActivity(patch.status ? "goal.status_updated" : "goal.updated", "goal", row.id, { name: row.name, status: row.status });
   return row;
 }
