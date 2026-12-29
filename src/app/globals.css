@@ -11,6 +11,7 @@
 @source "../components/budgets-manager.tsx";
 @source "../components/subscriptions-manager.tsx";
 @source "../components/loans-manager.tsx";
+@source "../components/dashboard-manager.tsx";
 @source "../components/activity-manager.tsx";
 @source "../components/reports-manager.tsx";
 @source "../components/backup-restore-dialog.tsx";
