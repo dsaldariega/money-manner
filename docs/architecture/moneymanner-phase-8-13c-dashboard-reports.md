@@ -1,0 +1,3 @@
+# Phase 8.13C — Dashboard and Reports
+
+Shared IncomeExpenseChart and CategoryBreakdown render supplied currency-specific aggregates. Dashboard and Reports share the reporting-period selector, metric grids and section headings. Reports uses full-width currency sections and grouped charts with exact values available in an accordion. Dashboard keeps its last-six-month trend; Reports keeps the existing year-to-date trend independently of the summary period. No financial calculations, date ranges or stored data changed. Period changes clear stale report output. Dashboard grid uses natural card heights. No runtime checks or deployments performed.
