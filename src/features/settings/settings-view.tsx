@@ -3,6 +3,7 @@ import {SectionHeader} from "@/components/patterns/section-header";
 import Link from "next/link";
 import {DemoSpaceCard} from "@/features/demo/demo-space-card";
 import {useDemoMode} from "@/hooks/use-demo-mode";
+import {recordGettingStartedBackupRequest} from "@/features/onboarding/getting-started";
 import type { CanonicalSnapshot } from "@/backup/contract/contract";
 import { type ChangeEvent, useEffect, useRef, useState } from "react";
 import { Download, Upload, FolderOpen, Monitor, Sun, Moon, Settings, Palette } from "lucide-react";
@@ -89,6 +90,7 @@ export function SettingsView() {
       const snapshot = await createCompleteWebCanonicalSnapshot(deviceId);
       const filename = "moneymanner-backup-" + new Date().toISOString().slice(0, 10) + ".json";
       downloadBackup(filename, snapshot);
+      recordGettingStartedBackupRequest();
       setToast({ severity: "success", message: "Backup download requested. Verify the file in your Downloads." });
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "Unable to create a complete backup. Check your local data for unresolved references.";
@@ -136,7 +138,7 @@ export function SettingsView() {
       <Card className="flex min-w-0 flex-col gap-3"><SectionHeader title={<span className="flex items-center gap-2"><Palette aria-hidden="true" className="size-5 text-mm-primary"/>Appearance</span>}/><p className="m-0 text-sm text-mm-muted">Choose how MoneyManner looks on this device.</p><div className="flex flex-wrap gap-2" aria-label="Appearance preference">{([{value:"system",label:"System",icon:Monitor},{value:"light",label:"Light",icon:Sun},{value:"dark",label:"Dark",icon:Moon}] as const).map(item=><Button key={item.value} variant={preference===item.value?"primary":"secondary"} aria-pressed={preference===item.value} onClick={()=>setPreference(item.value)}><item.icon className="size-4"/>{item.label}</Button>)}</div></Card>
     </div>
     <DemoSpaceCard/>
-    {demo===null?null:demo?<Card><h2 className="m-0 text-lg font-semibold">Backup &amp; Restore</h2><p className="mt-2 mb-0 text-sm text-mm-muted">Personal backups and Google Drive are unavailable in Demo Space. Return to your personal finances to manage backups.</p></Card>:<Card className="flex min-w-0 flex-col gap-3"><div><SectionHeader title={<span className="flex items-center gap-2"><Download aria-hidden="true" className="size-5 text-mm-primary"/>Backup &amp; Restore</span>}/><p className="mt-2 mb-0 text-sm leading-6 text-mm-muted">Save a complete copy of your MoneyManner data or restore it on another device. Choose your device or Google Drive as the backup location.</p></div>
+    {demo===null?null:demo?<Card><h2 className="m-0 text-lg font-semibold">Backup &amp; Restore</h2><p className="mt-2 mb-0 text-sm text-mm-muted">Personal backups and Google Drive are unavailable in Demo Space. Return to your personal finances to manage backups.</p></Card>:<Card id="backup-restore" className="flex min-w-0 scroll-mt-24 flex-col gap-3"><div><SectionHeader title={<span className="flex items-center gap-2"><Download aria-hidden="true" className="size-5 text-mm-primary"/>Backup &amp; Restore</span>}/><p className="mt-2 mb-0 text-sm leading-6 text-mm-muted">Save a complete copy of your MoneyManner data or restore it on another device. Choose your device or Google Drive as the backup location.</p></div>
       <div className="grid w-full min-w-0 items-stretch gap-mm-grid @4xl:grid-cols-2">
         <Card padding="compact" className="flex min-w-0 flex-col gap-3 shadow-none"><SectionHeader as="h3" title={<span className="flex items-center gap-2"><FolderOpen aria-hidden="true" className="size-5 text-mm-primary"/>On this device</span>}/><p className="m-0 text-sm leading-6 text-mm-muted">Export or restore a complete JSON backup. Restoring replaces the current workspace; transaction CSV imports remain additive from the Transactions page.</p>
           <div className="grid gap-2 @lg:grid-cols-2"><Button className="w-full" busy={exportingBackup} disabled={importingBackup} onClick={()=>void exportFullBackup()}><Download className="size-4"/>Export JSON backup</Button><Button className="w-full" variant="secondary" busy={importingBackup} disabled={exportingBackup} onClick={()=>fileInput.current?.click()}><Upload className="size-4"/>Restore JSON backup</Button><input ref={fileInput} type="file" hidden accept=".json,application/json" onChange={event=>void chooseFullBackup(event)}/></div>
