@@ -9,7 +9,7 @@ import {ScrollRegion} from "@/components/ui/scroll-region";
 import {cx} from "@/components/ui/classes";
 import {useNotifications} from "@/hooks/use-notifications";
 import type {NavigationState} from "@/hooks/use-navigation";
-import {iconButton,menuItem} from "./layout-styles";
+import {iconButton,menuItem,shellHeaderHeight} from "./layout-styles";
 const appearances = [{value:"system",label:"System",icon:Monitor},{value:"light",label:"Light",icon:Sun},{value:"dark",label:"Dark",icon:Moon}] as const;
 
 export function Header({navigation,mobileOpen,onOpenNavigation}:{navigation:NavigationState;mobileOpen:boolean;onOpenNavigation:()=>void}){
@@ -32,7 +32,7 @@ export function Header({navigation,mobileOpen,onOpenNavigation}:{navigation:Navi
   const panelClass="mm-popover absolute right-0 top-full z-40 mt-3 max-h-[calc(100dvh-5rem)] rounded-mm-card border border-solid border-mm-border bg-mm-surface p-2 text-mm-text shadow-xl";
 
  return (
-<header className="sticky top-0 z-20 flex h-16 items-center gap-1 border-b border-solid border-mm-border bg-mm-surface/95 px-3 backdrop-blur-md sm:h-[72px] sm:px-6">
+<header className={cx("sticky top-0 z-20 flex items-center gap-1 border-b border-solid border-mm-border bg-mm-surface/95 px-3 backdrop-blur-md sm:px-6",shellHeaderHeight)}>
           <button type="button" className={cx(iconButton,"min-[1200px]:hidden")} aria-label="Open navigation" aria-expanded={mobileOpen} onClick={()=>{setPanel(null);onOpenNavigation();}}><Menu className="size-6"/></button>
           <div className="mr-auto min-w-0 truncate text-sm font-semibold sm:text-base min-[1200px]:hidden">{BRAND_NAME}</div>
           <div ref={panelRoot} className="relative ml-auto flex items-center gap-1">

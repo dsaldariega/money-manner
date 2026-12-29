@@ -5,6 +5,7 @@ import {navItems} from "@/lib/navigation";
 import type {NavigationState} from "@/hooks/use-navigation";
 import {cx} from "@/components/ui/classes";
 import {Brand} from "./brand";
+import {shellHeaderHeight} from "./layout-styles";
 
 export function Navigation({navigation,onSelect}:{navigation:NavigationState;onSelect?:()=>void}){
  const {pathname,pendingHref,navigate}=navigation;
@@ -23,7 +24,7 @@ export function Navigation({navigation,onSelect}:{navigation:NavigationState;onS
 }
 export function Sidebar({navigation}:{navigation:NavigationState}){
  return <aside className="fixed inset-y-0 left-0 z-30 hidden w-[264px] flex-col border-r border-solid border-mm-border bg-mm-surface min-[1200px]:flex">
-  <div className="flex h-[68px] shrink-0 items-center border-b border-solid border-mm-border px-5"><Brand/></div>
+  <div className={cx("flex items-center border-b border-solid border-mm-border px-5",shellHeaderHeight)}><Brand/></div>
   <Navigation navigation={navigation}/>
  </aside>;
 }
