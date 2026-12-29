@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition, type MouseEvent, type ReactNode } from "react";
-import { useRouter, usePathname } from "next/navigation";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowLeftRight, Bell, CalendarClock, ChartNoAxesCombined, ChartPie, ChevronDown, LayoutDashboard, Menu, Monitor, Moon, PiggyBank, RefreshCw, Settings, ShieldCheck, Sun, TrendingUp, Wallet, X } from "lucide-react";
@@ -9,7 +9,6 @@ import { connectWorkspaceRefresh } from "@/lib/workspace-refresh";
 import { buildNotifications, type AppNotification } from "@/lib/notifications";
 import { getLocalDatabase, listLocalGoalContributions, listLocalAccounts, listLocalBudgets, listLocalGoals, listLocalSubscriptions, listLocalTransactions } from "@/database";
 import { useThemeMode } from "@/components/theme-provider";
-import { PageContentSkeleton } from "@/components/page-content-skeleton";
 import { BRAND_NAME, BRAND_TAGLINE } from "@/lib/brand";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
@@ -52,7 +51,7 @@ function Navigation({pathname,onSelect}:{pathname:string;onSelect?:()=>void}) {
       {group.label&&<button type="button" aria-expanded={expanded} onClick={()=>setOverride({path:pathname,open:!expanded})} className="mm-icon-action mm-focus flex min-h-11 w-full items-center justify-between rounded-mm-control px-3 text-sm font-semibold text-mm-muted hover:bg-mm-hover">{group.label}<ChevronDown className={cx("mm-icon-state size-4 transition-transform motion-reduce:transition-none",(expanded)&&"rotate-180")}/></button>}
       <div hidden={!!group.label&&!expanded} className={cx("flex flex-col gap-1",!!group.label&&!expanded&&"hidden")}>{group.items.map(item=>{
         const selected=pathname===item.href;
-        return <Link key={item.href} href={item.href} aria-current={selected?"page":undefined} onClick={onSelect}
+        return <Link key={item.href} href={item.href} aria-current={selected?"page":undefined} onNavigate={onSelect}
           className={cx("mm-focus flex min-h-[44px] items-center gap-3 rounded-mm-control px-3 py-2 text-sm no-underline transition-colors hover:bg-mm-hover mm-icon-action",selected?"bg-mm-selected font-semibold text-mm-primary":"text-mm-text")}>
           <item.icon aria-hidden="true" className={cx("size-5 shrink-0",item.href==="/settings"&&"mm-icon-rotate")}/><span>{item.label}</span>{selected&&<span aria-hidden="true" className="ml-auto size-1.5 rounded-full bg-mm-primary"/>}
         </Link>;
@@ -82,8 +81,6 @@ function Welcome({onClose}:{onClose:()=>void}) {
 export function AppShell({ children }: { children: ReactNode }) {
   useEffect(()=>connectWorkspaceRefresh(),[]);
   const pathname=usePathname();
-  const router=useRouter();
-  const [navigationLoading,startNavigation]=useTransition();
   const [notifications,setNotifications]=useState<AppNotification[]>([]);
   const [dismissedIds,setDismissedIds]=useState<string[]>([]);
   const [notificationsLoading,setNotificationsLoading]=useState(true);
@@ -189,21 +186,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     return ()=>{document.removeEventListener("pointerdown",close);document.removeEventListener("keydown",escape);};
   },[panel]);
   const closeMenus=()=>{setPanel(null);setMobileOpen(false);};
-  const handleNavigationClick=(event:MouseEvent<HTMLElement>)=>{
-    if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||!(event.target instanceof Element))return;
-    const anchor=event.target.closest("a");
-    if(!anchor||anchor.hasAttribute("download")||(anchor.target&&anchor.target!=="_self"))return;
-    const destination=new URL(anchor.href,window.location.href);
-    if(destination.origin!==window.location.origin||destination.pathname===pathname)return;
-    event.preventDefault();
-    closeMenus();
-    startNavigation(()=>router.push(destination.pathname+destination.search+destination.hash));
-  };
   const selectedAppearance=appearances.find(item=>item.value===preference)??appearances[0];
   const toggle=(value:NonNullable<typeof panel>)=>setPanel(current=>current===value?null:value);
   const panelClass="mm-popover absolute right-0 top-full z-40 mt-3 max-h-[calc(100dvh-5rem)] w-[min(380px,calc(100vw-2rem))] overflow-y-auto rounded-mm-card border border-solid border-mm-border bg-mm-surface p-2 text-mm-text shadow-xl";
   return (
-    <div onClick={handleNavigationClick} className="min-h-dvh bg-mm-background font-sans text-mm-text">
+    <div className="min-h-dvh bg-mm-background font-sans text-mm-text">
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-mm-control focus:bg-mm-surface focus:p-3 focus:text-mm-text">Skip to content</a>
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[264px] flex-col border-r border-solid border-mm-border bg-mm-surface min-[1200px]:flex">
         <div className="flex h-[68px] shrink-0 items-center border-b border-solid border-mm-border px-5"><Brand/></div>
@@ -224,16 +211,16 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div ref={panelRoot} className="relative ml-auto flex items-center gap-1">
             <button type="button" className={iconButton} aria-label={"Appearance: "+preference} aria-expanded={panel==="appearance"} onClick={()=>toggle("appearance")}><selectedAppearance.icon className="size-5"/></button>
             <button type="button" className={iconButton} aria-label={`Notifications (${visibleNotifications.length})`} aria-expanded={panel==="notifications"} onClick={()=>toggle("notifications")}><Bell className="size-5"/>{visibleNotifications.length>0&&<span className="absolute top-1 right-1 rounded-full bg-mm-danger-surface px-1 text-xs font-bold text-mm-danger-text">{Math.min(visibleNotifications.length,9)}{visibleNotifications.length>9?"+":""}</span>}</button>
-            <Link href="/settings" aria-label="Settings" aria-current={pathname==="/settings"?"page":undefined} onClick={closeMenus} className={cx(iconButton,"gap-2",pathname==="/settings"&&"bg-mm-selected text-mm-primary")}><Settings className="mm-icon-rotate size-5 shrink-0"/><span className="hidden text-sm font-semibold sm:block">Settings</span></Link>
+            <Link href="/settings" aria-label="Settings" aria-current={pathname==="/settings"?"page":undefined} onNavigate={closeMenus} className={cx(iconButton,"gap-2",pathname==="/settings"&&"bg-mm-selected text-mm-primary")}><Settings className="mm-icon-rotate size-5 shrink-0"/><span className="hidden text-sm font-semibold sm:block">Settings</span></Link>
             {panel==="appearance"&&<div className={cx(panelClass,"w-44")} aria-label="Appearance preferences">{appearances.map(item=><button key={item.value} type="button" aria-pressed={preference===item.value} className={cx(menuItem,preference===item.value&&"bg-mm-hover font-semibold text-mm-primary")} onClick={()=>{setPreference(item.value);setPanel(null);}}><item.icon className="size-4"/>{item.label}</button>)}</div>}
 
             {panel==="notifications"&&<section className={panelClass} aria-label="Notifications"><div className="flex items-center justify-between gap-2 px-3 py-2"><div><strong>Notifications</strong><p className="mt-1 mb-0 text-xs text-mm-muted">{visibleNotifications.length} active alerts</p></div>{visibleNotifications.length>0&&<Button variant="ghost" onClick={dismissAllNotifications}>Clear all</Button>}</div>
-              {notificationsLoading?<p className="p-4 text-sm text-mm-muted">Checking your budgets and goals…</p>:visibleNotifications.length===0?<p className="p-4 text-center text-sm text-mm-muted">You&apos;re all caught up!</p>:visibleNotifications.map(item=><div key={item.id} className="flex items-start gap-1 border-t border-solid border-mm-border p-2"><Link href={item.href} onClick={()=>{dismissNotification(item.id);closeMenus();}} className="mm-focus min-w-0 flex-1 rounded-mm-control p-2 hover:bg-mm-hover"><div className="flex items-center gap-2"><span aria-hidden="true" className={cx("size-2 shrink-0 rounded-full",item.severity==="error"?"bg-mm-expense":item.severity==="warning"?"bg-mm-warning":item.severity==="success"?"bg-mm-income":"bg-mm-savings")}/><strong className="text-sm">{item.title}</strong></div><p className="mt-1 mb-0 text-xs leading-5 text-mm-muted">{item.message}</p><span className="text-xs font-semibold text-mm-primary">View details</span></Link><button type="button" className={iconButton} aria-label={"Dismiss "+item.title} onClick={()=>dismissNotification(item.id)}><X className="size-4"/></button></div>)}
+              {notificationsLoading?<p className="p-4 text-sm text-mm-muted">Checking your budgets and goals…</p>:visibleNotifications.length===0?<p className="p-4 text-center text-sm text-mm-muted">You&apos;re all caught up!</p>:visibleNotifications.map(item=><div key={item.id} className="flex items-start gap-1 border-t border-solid border-mm-border p-2"><Link href={item.href} onNavigate={()=>{dismissNotification(item.id);closeMenus();}} className="mm-focus min-w-0 flex-1 rounded-mm-control p-2 hover:bg-mm-hover"><div className="flex items-center gap-2"><span aria-hidden="true" className={cx("size-2 shrink-0 rounded-full",item.severity==="error"?"bg-mm-expense":item.severity==="warning"?"bg-mm-warning":item.severity==="success"?"bg-mm-income":"bg-mm-savings")}/><strong className="text-sm">{item.title}</strong></div><p className="mt-1 mb-0 text-xs leading-5 text-mm-muted">{item.message}</p><span className="text-xs font-semibold text-mm-primary">View details</span></Link><button type="button" className={iconButton} aria-label={"Dismiss "+item.title} onClick={()=>dismissNotification(item.id)}><X className="size-4"/></button></div>)}
               <p className="m-0 px-3 py-2 text-xs text-mm-muted">Dismissed alerts may appear again when relevant.</p>
             </section>}
           </div>
         </header>
-        <main id="main-content" tabIndex={-1} aria-busy={navigationLoading} className="@container mx-auto w-full max-w-[1680px] min-w-0 flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">{navigationLoading?<PageContentSkeleton/>:<div key={pathname} className="page-transition min-w-0">{children}</div>}</main>
+        <main id="main-content" tabIndex={-1} className="@container mx-auto w-full max-w-[1680px] min-w-0 flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">{children}</main>
         <footer className="border-t border-solid border-mm-border px-4 py-3 text-xs text-mm-muted sm:px-6">{BRAND_NAME} · {BRAND_TAGLINE}</footer>
       </div>
       {welcomeOpen&&<Welcome onClose={dismissWelcome}/>}
