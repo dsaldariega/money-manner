@@ -1,0 +1,7 @@
+"use client";
+import { useId,type ComponentPropsWithRef } from "react";
+import { cx } from "./classes";
+export function Textarea({label,id,className,...props}:ComponentPropsWithRef<"textarea">&{label:string}) {
+ const generated=useId(),fieldId=id??generated;
+ return <div className="flex min-w-0 flex-col gap-1.5"><label htmlFor={fieldId} className="text-sm font-medium text-mm-text">{label}</label><textarea {...props} id={fieldId} className={cx("mm-focus w-full min-w-0 rounded-mm-control border border-solid border-mm-control-border bg-mm-surface p-3 font-sans text-sm text-mm-text",className)}/></div>;
+}
