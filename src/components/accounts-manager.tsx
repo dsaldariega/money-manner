@@ -12,6 +12,8 @@ import { LoadingState } from "@/components/ui/loading-state";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { cx } from "@/components/ui/classes";
+import { accountBalance } from "@/domain/ledger";
+import {sumCurrencyAmounts,formatCurrency} from "@/domain/currency";
 import { listLocalAccounts, listLocalTransactions, saveLocalAccount, updateLocalAccount, getLocalDatabase } from "@/database";
 import { deleteLocalAccount, getLocalAccountDeleteImpact, type LocalAccountDeleteImpact } from "@/database/account-repository";
 import { SuccessToast } from "@/components/success-toast";
@@ -71,17 +73,7 @@ const typeIcon: Record<AccountType, typeof Wallet> = {
   other: Wallet,
 };
 
-function formatMoney(amount: number, currency: string) {
-  try {
-    return new Intl.NumberFormat("en-PH", {
-      style: "currency",
-      currency,
-      maximumFractionDigits: 2,
-    }).format(amount);
-  } catch {
-    return `${currency} ${amount.toLocaleString("en-PH", { maximumFractionDigits: 2 })}`;
-  }
-}
+const formatMoney=formatCurrency;
 
 
 function AccountDialog({
@@ -267,28 +259,9 @@ export function AccountsManager() {
     (account) => showArchived || !account.is_archived,
   );
   const activeAccounts = accounts.filter((account) => !account.is_archived);
-  const currentBalance = (account: Account) =>
-    Number(account.opening_balance) +
-    transactions
-      .filter((transaction) => transaction.account_id === account.id)
-      .reduce((sum, transaction) => {
-        if (
-          transaction.transaction_type === "income" ||
-          (transaction.transaction_type === "transfer" &&
-            transaction.transfer_direction === "in")
-        )
-          return sum + Number(transaction.amount);
-        return sum - Number(transaction.amount);
-      }, 0);
-  const totalCurrentBalance = activeAccounts.reduce(
-    (sum, account) => sum + currentBalance(account),
-    0,
-  );
-  const currencies = new Set(activeAccounts.map((account) => account.currency));
-  const summaryBalance =
-    currencies.size <= 1
-      ? formatMoney(totalCurrentBalance, activeAccounts[0]?.currency ?? "PHP")
-      : "Multiple currencies";
+  const currentBalance=(account:Account)=>accountBalance(account,transactions);
+  const currencies=Array.from(new Set(activeAccounts.map(a=>a.currency)));
+  const summaryBalance=currencies.map(currency=>formatMoney(sumCurrencyAmounts(activeAccounts.filter(a=>a.currency===currency).map(currentBalance),currency),currency)).join(" · ")||formatMoney(0,"PHP");
 
 
   return <div className="flex min-w-0 flex-col gap-5">

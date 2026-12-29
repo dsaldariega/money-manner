@@ -10,6 +10,8 @@ import { LoadingState } from "@/components/ui/loading-state";
 import { Progress } from "@/components/ui/progress";
 import { cx } from "@/components/ui/classes";
 import { getLocalDatabase, listLocalAccounts, listLocalTransactions, listLocalBudgets, listLocalGoals, listLocalGoalContributions, listLocalSubscriptions } from "@/database";
+import { accountBalance } from "@/domain/ledger";
+import {sumCurrencyAmounts,formatCurrency} from "@/domain/currency";
 import { calculateGoalSavedAmount } from "@/domain/goal";
 
 type Account = {
@@ -94,21 +96,7 @@ function getRange(period: Period, now: Date) {
   }
   return { start: isoDate(start), end: isoDate(end) };
 }
-function money(value: number, currency: string) {
-  try {
-    return new Intl.NumberFormat("en-PH", {
-      style: "currency",
-      currency,
-      maximumFractionDigits: 2,
-    }).format(value);
-  } catch {
-    return (
-      currency +
-      " " +
-      value.toLocaleString("en-PH", { maximumFractionDigits: 2 })
-    );
-  }
-}
+const money=formatCurrency;
 function shortDate(value: string) {
   const date = new Date(value + "T12:00:00");
   return date.toLocaleDateString("en-PH", {
@@ -244,7 +232,7 @@ export function DashboardManager() {
   const currencies = useMemo(
     () =>
       Array.from(
-        new Set(accounts.filter((a) => !a.is_archived).map((a) => a.currency)),
+        new Set(accounts.map((a) => a.currency)),
       ).sort(),
     [accounts],
   );
@@ -263,21 +251,7 @@ export function DashboardManager() {
       !account.is_archived &&
       (selectedCurrency === "all" || account.currency === selectedCurrency),
   );
-  const balances = activeAccounts.map((account) => ({
-    ...account,
-    balance:
-      Number(account.opening_balance) +
-      transactions
-        .filter((t) => t.account_id === account.id)
-        .reduce((sum, t) => {
-          if (
-            t.transaction_type === "income" ||
-            (t.transaction_type === "transfer" && t.transfer_direction === "in")
-          )
-            return sum + Number(t.amount);
-          return sum - Number(t.amount);
-        }, 0),
-  }));
+  const balances=activeAccounts.map(account=>({...account,balance:accountBalance(account,transactions)}));
   const range = useMemo(() => now ? getRange(period, now) : null, [period, now]);
   const periodTransactions = useMemo(() => range
     ? transactions.filter(
@@ -349,9 +323,7 @@ export function DashboardManager() {
     )
     .map((currency) => ({
       currency,
-      total: balances
-        .filter((account) => account.currency === currency)
-        .reduce((sum, account) => sum + account.balance, 0),
+      total: sumCurrencyAmounts(balances.filter(account=>account.currency===currency).map(account=>account.balance),currency),
     }));
   const chartRows = useMemo(() => {
     if (!now) return [];
@@ -438,6 +410,8 @@ export function DashboardManager() {
         selectedCurrency === "all" ||
         accountMap.get(s.account_id)?.currency === selectedCurrency,
     )
+    .filter(s=>s.is_active)
+    .sort((a,b)=>a.next_billing_date.localeCompare(b.next_billing_date))
     .slice(0, 5);
   const recentTransactions = transactions
     .filter(
@@ -445,6 +419,7 @@ export function DashboardManager() {
         selectedCurrency === "all" ||
         accountMap.get(t.account_id)?.currency === selectedCurrency,
     )
+    .sort((a,b)=>b.transaction_date.localeCompare(a.transaction_date))
     .slice(0, 6);
   const dueSoonCount = now
     ? upcomingSubscriptions.filter((s) => {

@@ -15,6 +15,8 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
 import { DataTable } from "@/components/ui/data-table";
 import { cx } from "@/components/ui/classes";
+import { accountBalance } from "@/domain/ledger";
+import { formatCurrency } from "@/domain/currency";
 import { listLocalAccounts, listLocalTransactions, saveLocalTransaction, saveLocalTransfer, updateLocalTransaction, removeLocalTransaction, recordLocalActivity } from "@/database";
 import { parseTransactionsCsv, serializeTransactionsCsv, type TransactionCsvRow } from "@/sync/transaction-csv";
 import { SuccessToast } from "@/components/success-toast";
@@ -92,21 +94,7 @@ const blankForm = (): FormValue => ({
   description: "",
   transaction_date: todayLocal(),
 });
-function money(amount: number, currency: string) {
-  try {
-    return new Intl.NumberFormat("en-PH", {
-      style: "currency",
-      currency,
-      maximumFractionDigits: 2,
-    }).format(amount);
-  } catch {
-    return (
-      currency +
-      " " +
-      amount.toLocaleString("en-PH", { maximumFractionDigits: 2 })
-    );
-  }
-}
+const money=formatCurrency;
 function dateLabel(value: string) {
   return new Date(value + "T00:00:00").toLocaleDateString("en-PH", {
     year: "numeric",
@@ -194,6 +182,7 @@ export function TransactionsManager() {
   const router = useRouter();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [ledger,setLedger]=useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -228,6 +217,7 @@ export function TransactionsManager() {
       if (signal.aborted) return;
       setError("");
       setAccounts(localAccounts.map((a) => ({ ...a, created_at: a.createdAt })) as Account[]);
+      setLedger(localTransactions.map(t=>({...t,created_at:t.createdAt,user_id:"local"})) as Transaction[]);
       setTransactions(localTransactions.filter((t) => !t.id.startsWith("loan-") && !t.id.startsWith("loan-payment-") && !t.id.startsWith("subscription-payment-") && !t.id.startsWith("goal-contribution-") && !t.id.startsWith("recurring-")).map((t) => ({ ...t, created_at: t.createdAt, user_id: "local" })) as Transaction[]);
     } catch (loadError) {
       if (!signal.aborted) setError(
@@ -516,7 +506,7 @@ export function TransactionsManager() {
     .sort()
     .reverse();
   const monthStart = todayLocal().slice(0, 7);
-  const currentMonth = transactions.filter(
+  const currentMonth = ledger.filter(
     (t) => t.transaction_date.slice(0, 7) === monthStart,
   );
   const totalByCurrency = (
@@ -536,18 +526,7 @@ export function TransactionsManager() {
       ) || "—"
     );
   };
-  const balanceFor = (account: Account) =>
-    Number(account.opening_balance) +
-    transactions
-      .filter((t) => t.account_id === account.id)
-      .reduce((sum, t) => {
-        if (
-          t.transaction_type === "income" ||
-          (t.transaction_type === "transfer" && t.transfer_direction === "in")
-        )
-          return sum + Number(t.amount);
-        return sum - Number(t.amount);
-      }, 0);
+  const balanceFor=(account:Account)=>accountBalance(account,ledger);
   const monthsLabel = (m: string) =>
     new Date(m + "-01T00:00:00").toLocaleDateString("en-PH", {
       month: "long",
@@ -622,8 +601,8 @@ export function TransactionsManager() {
     {error&&<Alert tone="error" onClose={()=>setError("")}>{error}</Alert>}<SuccessToast message={notice} onClose={()=>setNotice("")}/>
     {!activeAccounts.length&&!loading&&<Alert><div className="flex flex-wrap items-center justify-between gap-2">Add an active account before recording transactions.<Button variant="ghost" onClick={()=>router.push("/accounts")}>Go to accounts</Button></div></Alert>}
     <div className="grid gap-3 md:grid-cols-3">{[["Income this month",totalByCurrency(currentMonth,"income"),<ArrowDown key="in" className="size-5 text-mm-income"/>],["Expenses this month",totalByCurrency(currentMonth,"expense"),<ArrowUp key="out" className="size-5 text-mm-expense"/>],["Transactions this month",currentMonth.filter(t=>t.transfer_direction!=="in").length,<ArrowLeftRight key="transfer" className="size-5 text-mm-primary"/>]].map(([label,value,icon],i)=><Card key={i} className="flex items-center gap-3"><div className="grid size-10 shrink-0 place-items-center rounded-mm-control bg-mm-hover">{icon}</div><div className="min-w-0"><p className="m-0 text-xs text-mm-muted">{label}</p><p className="mt-1 mb-0 break-words text-lg font-bold tabular-nums">{value}</p></div></Card>)}</div>
-    {activeAccounts.length>0&&<section><h2 className="mt-0 mb-3 text-lg font-bold">Account balances</h2><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{activeAccounts.map(a=><Card key={a.id}><p className="m-0 text-sm text-mm-muted">{a.name}</p><p className="mt-1 mb-0 break-words text-lg font-bold tabular-nums">{money(balanceFor(a),a.currency)}</p><p className="mt-1 mb-0 text-xs text-mm-muted">Starting balance + manual transactions</p></Card>)}</div></section>}
-    <div><h2 className="m-0 text-lg font-bold">Transaction history</h2><p className="mt-1 mb-0 text-sm text-mm-muted">{filtered.length} records</p></div>
+    {activeAccounts.length>0&&<section><h2 className="mt-0 mb-3 text-lg font-bold">Account balances</h2><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{activeAccounts.map(a=><Card key={a.id}><p className="m-0 text-sm text-mm-muted">{a.name}</p><p className="mt-1 mb-0 break-words text-lg font-bold tabular-nums">{money(balanceFor(a),a.currency)}</p><p className="mt-1 mb-0 text-xs text-mm-muted">Starting balance + all ledger entries</p></Card>)}</div></section>}
+    <div><h2 className="m-0 text-lg font-bold">Transaction history</h2><p className="mt-1 mb-0 text-sm text-mm-muted">{filtered.length} manual records · Generated entries are managed in their source modules.</p></div>
     <div className="grid items-end gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,140px)_minmax(0,160px)_minmax(0,150px)_auto]">
       <Input label="Search transactions" placeholder="Search transactions" value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}}/>
       <Select label="Type" value={typeFilter} onChange={e=>{setTypeFilter(e.target.value);setPage(0);}}><option value="all">All types</option><option value="income">Income</option><option value="expense">Expense</option><option value="transfer">Transfer</option></Select>
