@@ -189,6 +189,37 @@ html[data-theme="dark"] {
   dialog[open]::backdrop { animation: backdrop-enter 180ms ease-out both; }
   .mm-dialog-actions { position: sticky; bottom: 0; background: var(--mm-surface); padding-block: 1rem .25rem; border-top: 1px solid var(--mm-border); z-index: 1; }
   .mm-filter-bar { border: 1px solid var(--mm-border); border-radius: var(--mm-radius-card); background: var(--mm-surface); padding: .75rem; }
+  /* Responsive financial collections: use available content width rather than device width. */
+  .mm-record-grid { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--spacing-mm-grid,12px); width:100%; min-width:0; }
+  .mm-filter-fields { grid-template-columns: minmax(0,1fr); }
+  @container (min-width: 32rem) {
+    .mm-filter-fields { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .mm-filter-fields[data-filter-layout="search-one"] { grid-template-columns: minmax(0,3fr) minmax(0,2fr); }
+    .mm-filter-fields[data-filter-layout="search-two"] > :first-child { grid-column: 1 / -1; }
+  }
+  @container (min-width: 36rem) {
+    .mm-record-grid[data-layout="accounts"], .mm-record-grid[data-layout="schedules"] { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  }
+  @container (min-width: 42rem) {
+    .mm-record-grid[data-layout="progress"] { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  }
+  @container (min-width: 48rem) {
+    .mm-filter-fields[data-filter-layout="search-two"] { grid-template-columns: minmax(0,1.7fr) minmax(0,1.1fr) minmax(0,1fr); }
+    .mm-filter-fields[data-filter-layout="search-two"] > :first-child { grid-column: auto; }
+  }
+  @container (min-width: 52rem) {
+    .mm-filter-fields[data-filter-layout="search-three"] { grid-template-columns: minmax(0,2fr) minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr); }
+    .mm-record-grid[data-layout="loans"] { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  }
+  @container (min-width: 60rem) {
+    .mm-record-grid[data-layout="accounts"], .mm-record-grid[data-layout="schedules"] { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  }
+  @container (min-width: 66rem) {
+    .mm-record-grid[data-layout="progress"] { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  }
+  @container (min-width: 84rem) {
+    .mm-record-grid[data-layout="accounts"] { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  }
   /* Native financial tables: a single flat frame and continuous, square-edged rows.
      Keep selectors scoped so other cards and form controls retain their visual identity. */
   .mm-table-frame {
