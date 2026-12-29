@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import "./globals.css";
 import { BRAND_NAME, BRAND_DESCRIPTION } from "@/lib/brand";
-import { AppRouterCacheProvider } from "@mui/material-nextjs/v16-appRouter";
 import { Roboto } from "next/font/google";
 import { AppShell } from "@/components/app-shell";
 import { ThemeProvider, type ThemePreference } from "@/components/theme-provider";
@@ -31,13 +30,11 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const initialPreference: ThemePreference = savedTheme === "system" || savedTheme === "dark" ? savedTheme : "light";
 
   return (
-    <html lang="en">
+    <html lang="en" data-theme={initialPreference === "dark" ? "dark" : "light"}>
       <body className={roboto.variable}>
-        <AppRouterCacheProvider options={{ enableCssLayer: true }}>
-          <ThemeProvider initialPreference={initialPreference}>
-            <AppShell>{children}</AppShell>
-          </ThemeProvider>
-        </AppRouterCacheProvider>
+        <ThemeProvider initialPreference={initialPreference}>
+          <AppShell>{children}</AppShell>
+        </ThemeProvider>
       </body>
     </html>
   );

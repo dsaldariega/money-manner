@@ -1,0 +1,9 @@
+# Phase 4 — full UI source migration
+
+All 13 routes, shell, navigation, onboarding, notifications, settings, backup dialogs, and shared primitives now use Tailwind CSS and Lucide. Loans retain both interest methods and allocation previews; subscriptions retain billing, payment and deletion behavior; Transactions retain paired transfers, manual history, CSV import/export, template and 1,500-row sample; Dashboard retains currency/period filters and the existing metrics and sections. Shared native tables scroll internally, and pagination clamps display pages after deletion.
+
+Root layout uses the standalone theme context, preserving the legacy cookie/storage keys and system mode; Tailwind Preflight is enabled, MUI-specific CSS is removed, and two historical SVG wrappers are framework-independent. Static historical brand assets remain for reference. Removed direct MUI/Emotion packages and pruned their unreachable dependency closure from the existing lockfile without changing retained package versions. Fresh npm install/resolution is not verified.
+
+Scope decisions: direct action buttons in scrollable tables avoid clipped dropdowns; existing income/expense transaction edit cannot convert to transfer because paired transfers must be created together; existing manual-transaction balance subtotal is explicitly labelled; dashboard savings progress includes contributions. No database schema or repository calculations changed. Phase 5 must address recurring category IDs, account balance consistency, validation, repayment concurrency/status and billing anchors.
+
+Per owner instruction, no manual CI investigation or test/build run in this implementation pass. The code is committed to dev only. Local npm ci, lint, typecheck, tests, build, mobile/desktop browser and financial-flow regressions remain required before release. No main merge, production deploy or domain assignment.
