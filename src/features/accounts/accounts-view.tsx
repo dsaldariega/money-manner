@@ -9,7 +9,7 @@ import {RecordCard} from "@/components/patterns/record-card";
 import {MetricCard} from "@/components/ui/metric-card";
 import {SummaryGrid} from "@/components/patterns/summary-grid";
 import { useCallback,useEffect,useState,useRef,useMemo } from "react";
-import { Wallet, Landmark, Banknote, CreditCard, PiggyBank, Plus, Archive, Trash2, Pencil, RefreshCw } from "lucide-react";
+import { Wallet, Landmark, Banknote, CreditCard, PiggyBank, Plus, Archive, Trash2, Pencil, RefreshCw, FilterX } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -295,9 +295,9 @@ export function AccountsView() {
     <SuccessToast message={notice} type={noticeType} onClose={()=>setNotice("")}/>
     <SummaryGrid><MetricCard title="Current balance of active accounts" values={summaryBalances.length?summaryBalances:[formatMoney(0,"PHP")]} detail={currencies.length>1?"Separate totals by currency · excludes archived accounts":"Excludes archived accounts"} layout="inline" icon={<Wallet className="size-5"/>}/><MetricCard title="Active accounts" values={[activeAccounts.length]} layout="inline"/><MetricCard title="Archived accounts" values={[archivedCount]} detail="History retained" layout="inline"/></SummaryGrid>
     <div className="flex min-w-0 flex-col gap-2">
-      <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="m-0 text-xl font-semibold tracking-tight">Your accounts</h2><p className="mt-1 mb-0 text-sm text-mm-muted">{visibleAccounts.length} {visibleAccounts.length===1?"account":"accounts"} in this view</p></div><div className="flex min-w-0 flex-wrap items-center gap-1">{!(!search&&statusFilter==="active")&&<Button variant="ghost" onClick={()=>{setSearch("");setStatusFilter("active");setPage(0);}}>Clear filters</Button>}<Button variant="ghost" busy={loading} iconOnly aria-label="Refresh accounts" onClick={()=>{invalidateWorkspaceQueries();void loadAccounts();}}><RefreshCw className="size-4"/></Button></div></div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="m-0 text-xl font-semibold tracking-tight">Your accounts</h2><p className="mt-1 mb-0 text-sm text-mm-muted">{visibleAccounts.length} {visibleAccounts.length===1?"account":"accounts"} in this view</p></div><div className="flex min-w-0 flex-wrap items-center gap-1">{!(statusFilter==="active")&&<Button variant="ghost" iconOnly aria-label="Reset all filters" title="Reset all filters" onClick={()=>{setSearch("");setStatusFilter("active");setPage(0);}}><FilterX aria-hidden="true" className="size-4"/></Button>}<Button variant="ghost" busy={loading} iconOnly aria-label="Refresh accounts" title="Refresh accounts" onClick={()=>{invalidateWorkspaceQueries();void loadAccounts();}}><RefreshCw className="size-4"/></Button></div></div>
       <FilterToolbar label="Filter accounts" fieldsClassName="@lg:grid-cols-[minmax(0,1fr)_minmax(0,180px)]">
-        <Input label="Search accounts" placeholder="Search name, type or currency" value={search} onChange={event=>{setSearch(event.target.value);setPage(0);}}/>
+        <Input label="Search accounts" placeholder="Search name, type or currency" value={search} onClear={()=>{setSearch("");setPage(0);}} onChange={event=>{setSearch(event.target.value);setPage(0);}}/>
         <Select label="Status" value={statusFilter} onValueChange={value=>{setStatusFilter(value as typeof statusFilter);setPage(0);}}><option value="active">Active ({activeAccounts.length})</option><option value="archived">Archived ({archivedCount})</option><option value="all">All ({accounts.length})</option></Select>
       </FilterToolbar>
       {statusFilter!=="active"&&<p className="m-0 text-xs text-mm-muted">Archived accounts retain their financial history and are excluded from the active balance summary. Restore an account from its actions menu.</p>}
