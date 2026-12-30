@@ -28,7 +28,7 @@ const CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_DRIVE_CLIENT_ID ?? "";
 const GOOGLE_DRIVE_STATUS_EVENT = "budgetnest:google-drive-status";
 const GOOGLE_DRIVE_DISCONNECT_EVENT = "budgetnest:google-drive-disconnect";
 
-export function GoogleDriveSyncManager() {
+export function GoogleDriveSyncManager({embedded=false}:{embedded?:boolean}={}) {
   const [token, setToken] = useState(() => getGoogleDriveSession().token);
   const [email, setEmail] = useState(() => getGoogleDriveSession().email);
   const [ready, setReady] = useState(false);
@@ -161,9 +161,10 @@ export function GoogleDriveSyncManager() {
   }
 
 
-  return <Card className="flex min-w-0 flex-col gap-4 shadow-none"><div><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="m-0 flex items-center gap-2 text-base font-semibold"><Cloud className="size-5 text-mm-primary"/>Google Drive</h3>{token&&!expired&&<Button variant="ghost" busy={disconnecting} disabled={connecting} onClick={()=>window.dispatchEvent(new Event(GOOGLE_DRIVE_DISCONNECT_EVENT))}><Unplug className="size-4"/>{disconnecting?"Disconnecting…":"Disconnect"}</Button>}</div><p className="mt-2 mb-0 text-sm leading-6 text-mm-muted">Save backups to your own Google Drive or import a backup you saved there.</p>{token&&!expired&&<p className="mt-2 flex flex-wrap items-center gap-2 text-sm"><span className="rounded-full bg-mm-selected px-2.5 py-1 text-xs font-semibold text-mm-primary">Connected</span>{email&&<span className="min-w-0 break-all text-mm-muted">{email}</span>}</p>}</div>
+  const Container=embedded?"section":Card;
+  return <Container aria-label="Google Drive" className={embedded?"flex min-w-0 flex-col gap-3 border-t border-mm-border pt-4 @4xl:border-t-0 @4xl:border-l @4xl:pl-4 @4xl:pt-0":"flex min-w-0 flex-col gap-4 shadow-none"}><div><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="m-0 flex items-center gap-2 text-base font-semibold"><Cloud className="size-5 text-mm-primary"/>Google Drive</h3>{token&&!expired&&<Button variant="ghost" busy={disconnecting} disabled={connecting} onClick={()=>window.dispatchEvent(new Event(GOOGLE_DRIVE_DISCONNECT_EVENT))}><Unplug className="size-4"/>{disconnecting?"Disconnecting…":"Disconnect"}</Button>}</div><p className="mt-2 mb-0 text-sm leading-6 text-mm-muted">Save backups to your own Google Drive or import a backup you saved there.</p><p className="mt-2 mb-0 flex flex-wrap items-center gap-2 text-sm">{token&&!expired?<><span className="rounded-full bg-mm-selected px-2.5 py-1 text-xs font-semibold text-mm-primary">Connected</span>{email&&<span className="min-w-0 break-all text-mm-muted">{email}</span>}</>:<span className="text-xs font-medium text-mm-muted">{connecting?"Connecting…":token?"Session expired":"Not connected"}</span>}</p></div>
     {error&&<div role="alert" className="flex items-center justify-between gap-2 rounded-mm-control bg-mm-danger-surface p-3 text-sm text-mm-danger-text">{error}<button type="button" className="mm-focus border-0 bg-transparent text-mm-danger-text" aria-label="Dismiss error" onClick={()=>setError("")}><X className="size-4"/></button></div>}
-    {!token||expired?<Button variant="secondary" busy={connecting} disabled={!ready||disconnecting} onClick={connect}><Cloud className="size-4"/>{connecting?"Connecting to Google…":token?"Reconnect Google Drive":"Connect Google Drive"}</Button>:<PortableGoogleDriveBackup token={token}/>}
+    {!token||expired?<Button className="self-start" variant="secondary" busy={connecting} disabled={!ready||disconnecting} onClick={connect}><Cloud className="size-4"/>{connecting?"Connecting to Google…":token?"Reconnect Google Drive":"Connect Google Drive"}</Button>:<PortableGoogleDriveBackup token={token}/>}
     {toast&&<SuccessToast message={toast.message} type={toast.severity} onClose={()=>setToast(null)}/>}
-  </Card>;
+  </Container>;
 }
